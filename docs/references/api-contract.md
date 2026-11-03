@@ -49,6 +49,25 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não |
 | `SystemUserRestService`, `SystemUserGroupRestService` | CRUD do template Adianti | não |
 
+### `BilheteRestService::registrar`
+
+Body: `{ terminal_id, nome_cliente?, fone_cliente?, jogos: [...] }`. Cada jogo:
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| `sorteio_id` | int | sorteio aberto para a área do vendedor |
+| `modalidade_id` | int | |
+| `palpites` | string[] | |
+| `colocacao_inicial`, `colocacao_final` | int | padrão 1 |
+| `valor_palpite` | number | valor digitado **por palpite** (> 0) |
+| `rateado` | bool | opcional, padrão `true`. `true` = valor dividido entre as colocações; `false` = "por cada", valor cobrado em cada colocação |
+
+O backend calcula `total_sorteio` e `valor_palpites` (valor de uma aposta numa colocação, base
+de previsão e pagamento) — regra em
+[dominio.md § Valor do palpite](../product-specs/dominio.md). A resposta (igual a `detalhe`)
+traz por item `valor_palpites`, `total_sorteio` e `previsao_premio`; para exibir o valor pago
+pelo item use `total_sorteio`.
+
 Testes de contrato: `tests/rest-endpoints-contract.test.php`, `tests/rest-services-validation.test.php`.
 
-Última verificação contra o código: 2026-10-05.
+Última verificação contra o código: 2026-10-24.

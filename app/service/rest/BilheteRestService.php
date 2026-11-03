@@ -23,7 +23,9 @@ class BilheteRestService
      *         "palpites": ["1234", "5678"],
      *         "colocacao_inicial": 1,
      *         "colocacao_final": 5,
-     *         "valor_palpite": 2.00
+     *         "valor_palpite": 2.00,
+     *         "rateado": true             // opcional (padrão true): valor dividido entre as colocações;
+     *                                     // false = "por cada", valor cobrado em cada colocação
      *       }
      *     ]
      *   }
@@ -59,6 +61,7 @@ class BilheteRestService
                 $col_ini       = (int) ($jogo['colocacao_inicial'] ?? 1);
                 $col_fim       = (int) ($jogo['colocacao_final'] ?? 1);
                 $valor_palpite = (float) ($jogo['valor_palpite'] ?? 0);
+                $rateado       = filter_var($jogo['rateado'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
                 if (!$sorteio_id)    throw new Exception('sorteio_id inválido');
                 if (!$modalidade_id) throw new Exception('modalidade_id inválido');
@@ -68,7 +71,13 @@ class BilheteRestService
                 self::validarSorteioAberto($sorteio_id, $vendedor->area_id);
                 self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
 
-                $total_jogo = $valor_palpite * count($palpites);
+                $jogo_info = self::getJogoDaModalidade($modalidade_id);
+                $valores   = ApostaValorCalculator::calcular(
+                    $jogo_info['abreviacao'], (int) $jogo_info['qtd_colocacao_premio'],
+                    $palpites, $col_ini, $col_fim, $valor_palpite, $rateado
+                );
+
+                $total_jogo = $valores['total_sorteio'];
                 $totalBilhete += $total_jogo;
 
                 $sorteiosMap[$sorteio_id][] = [
@@ -76,7 +85,7 @@ class BilheteRestService
                     'palpites'         => $palpites,
                     'colocao_inicial'  => $col_ini,
                     'colocao_final'    => $col_fim,
-                    'valor_palpite'    => $valor_palpite,
+                    'valor_palpites'   => $valores['valor_palpites'],
                     'total_jogo'       => $total_jogo,
                 ];
             }
@@ -126,7 +135,8 @@ class BilheteRestService
                     $jbSorteio->palpites_quantidade = count($mod['palpites']);
                     $jbSorteio->colocao_inicial   = $mod['colocao_inicial'];
                     $jbSorteio->colocao_final      = $mod['colocao_final'];
-                    $jbSorteio->valor_palpites     = $mod['valor_palpite'];
+                    // valor de uma aposta numa colocação: base das triggers de previsão e de pagamento
+                    $jbSorteio->valor_palpites     = $mod['valor_palpites'];
                     $jbSorteio->total_sorteio      = $mod['total_jogo'];
                     $jbSorteio->comissao_sorteio   = 0; // trigger calcula
                     $jbSorteio->sorteado           = 'N';
@@ -445,6 +455,22 @@ class BilheteRestService
             }
             throw $e;
         }
+    }
+
+    private static function getJogoDaModalidade($modalidade_id)
+    {
+        $conn = TTransaction::get();
+        $stmt = $conn->prepare(
+            "SELECT trim(j.abreviacao) AS abreviacao, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio
+             FROM cad_modalidade m
+             JOIN int_jogo j ON j.jogo_id = m.jogo_id
+             WHERE m.modalidade_id = :mid"
+        );
+        $stmt->execute([':mid' => $modalidade_id]);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        if (!$row) throw new Exception("Modalidade {$modalidade_id} não encontrada");
+        return $row;
     }
 
     private static function validarSorteioAberto($sorteio_id, $area_id)

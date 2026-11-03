@@ -94,7 +94,7 @@ class ConsultaVendasList extends TPage
 
         $col_nsu->setTransformer(function($v, $object) {
             $nsu_str = str_pad($v, 6, '0', STR_PAD_LEFT);
-            return "<a generator='adianti' href='index.php?class=ConsultaVendasList&method=onView&nsu={$v}' class='text-primary font-weight-bold' style='text-decoration:underline; cursor:pointer;'>{$nsu_str}</a>";
+            return "<a generator='adianti' href='index.php?class=ConsultaVendasList&method=onView&jb_sorteio_id={$object->jb_sorteio_id}' class='text-primary font-weight-bold' style='text-decoration:underline; cursor:pointer;'>{$nsu_str}</a>";
         });
 
         $col_situacao->setTransformer(function($v) {
@@ -111,7 +111,7 @@ class ConsultaVendasList extends TPage
         $action_view->setButtonClass('btn btn-default btn-sm');
         $action_view->setLabel('Detalhes');
         $action_view->setImage('fa:eye blue');
-        $action_view->setField('nsu');
+        $action_view->setField('jb_sorteio_id');
         $this->datagrid->addAction($action_view);
 
         $this->datagrid->createModel();
@@ -234,21 +234,22 @@ class ConsultaVendasList extends TPage
     public function onView($param)
     {
         try {
-            if (empty($param['nsu'])) {
-                throw new Exception('NSU não informado.');
+            // vw_vendajb tem uma linha por item (mov_jb_sorteio): o NSU se repete entre os itens
+            if (empty($param['jb_sorteio_id'])) {
+                throw new Exception('Item da venda não informado.');
             }
 
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
-            $sql = 'SELECT * FROM vw_vendajb WHERE nsu = :nsu LIMIT 1';
+            $sql = 'SELECT * FROM vw_vendajb WHERE jb_sorteio_id = :jb_sorteio_id';
             $stmt = $conn->prepare($sql);
-            $stmt->execute([':nsu' => (int) $param['nsu']]);
+            $stmt->execute([':jb_sorteio_id' => (int) $param['jb_sorteio_id']]);
             $venda = $stmt->fetch(\PDO::FETCH_OBJ);
             TTransaction::close();
 
             if (!$venda) {
-                throw new Exception('Venda não encontrada para o NSU informado.');
+                throw new Exception('Venda não encontrada.');
             }
 
             // Status de pagamento conforme regra original

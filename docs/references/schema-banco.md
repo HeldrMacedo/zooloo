@@ -50,9 +50,18 @@
 - `trg_mv_sorteio_verifica_ganhadores` — ao registrar resultado, calcula premiados
 - `trg_mv_sorteio_verifica_ganhadores_lotinha` — versão Lotinha
 - `trg_mv_sorteio_verifica_ganhadores_qui_sen` — versão Quininha/Seninha
+- `trg_mv_jb_sorteio_previsao` (`func_trg_mov_jb_sorteio_previsao`, BEFORE INSERT em
+  `mov_jb_sorteio`) — `previsao_premio = multiplicador × valor_palpites`
+- `trg_mv_jb_sorteio` (`func_trg_mv_jb_sorteio_atualiza_palpites`) — expande os palpites em
+  `mov_jb_sort_palpite` com o prêmio de cada colocação (`multiplicador × valor_palpites`).
+  `valor_palpites` precisa ser o valor de uma aposta numa colocação — ver
+  [dominio.md § Valor do palpite](../product-specs/dominio.md)
 
 ## Migrations versionadas
 
 - `app/migrations/etapa2_auth.sql` — cria `mob_auth_token` (idempotente)
+- `app/migrations/2026-10-24_previsao_lotinha.sql` — `func_trg_mov_jb_sorteio_previsao` igual
+  ao legado: Lotinha (jogo 37) usa `multiplicador_colocacao_01` (idempotente; aplicada em
+  `applications` e `teste`)
 
 DDL parcial antigo (só `system_users`, `cad_vendedor`): `docs/references/ddl-parcial.md`.

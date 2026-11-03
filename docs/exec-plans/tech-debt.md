@@ -41,3 +41,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] `ResultadoForm`: verificar o horário limite da extração (data + hora) antes de salvar.
 - [ ] Auth pré-produção: `debug='0'`, `cors_allowed_origins` explícito, binding
       `terminal_id`/serial no JWT, auditoria de refresh/logoutAll.
+- [ ] Bilhetes gravados antes de 2026-10-24 têm `mov_jb_sorteio.valor_palpites` = valor digitado
+      (sem dividir por colocações/apostas), logo `previsao_premio` e os prêmios em
+      `mov_jb_sort_palpite` estão inflados quando há mais de uma colocação ou jogo expandido
+      (MC, MI...). Se algum desses dados for real, recalcular com `ApostaValorCalculator`;
+      `UPDATE` de `valor_palpites` reexpande os palpites pela trigger, mas `previsao_premio`
+      (trigger só BEFORE INSERT) precisa ser atualizado junto.
+- [ ] `validarLimitePalpite` compara o limite com o valor digitado; confirmar no legado se o
+      limite é sobre o valor digitado, o total do item ou `valor_palpites`.
