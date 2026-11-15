@@ -46,7 +46,17 @@
 
 ## Triggers importantes
 
-- `trg_mv_cad_extracao_cria_sorteios` — ao inserir/atualizar extração, cria sorteios
+- **7 sorteios abertos por extração** — `func_mantem_sorteios_abertos(extracao_id)` completa até 7
+  sorteios `situacao = 'A'` por extração ativa não instantânea, só nos dias da semana marcados,
+  com `hora_sorteio = hora_limite`, numeração seguindo a ordem das datas. Parte da maior data já
+  existente da extração (+1 dia) e pula hoje se a hora limite (America/Sao_Paulo) já passou.
+  Sorteio vencido ainda sem resultado conta entre os 7. Índice único parcial
+  `uq_mov_sorteio_aberto_extracao_data (extracao_id, data_sorteio) WHERE situacao = 'A'`.
+- `trg_mv_cad_extracao_cria_sorteios` (`func_trg_cad_extracao_criar_sorteio`) — ao criar/ativar
+  a extração gera os 7; ao mudar dias da semana apaga abertos futuros **sem aposta** do dia
+  desmarcado e completa; ao mudar `hora_limite` atualiza `hora_sorteio` dos abertos futuros.
+- `trg_mv_sorteio_cria_sorteio_aberto` (`func_trg_mv_sorteio_cria_novo_sorteio_aberto`) — sorteio
+  `A → F` (resultado lançado) repõe para manter 7 abertos.
 - `trg_mv_sorteio_verifica_ganhadores` — ao registrar resultado, calcula premiados
 - `trg_mv_sorteio_verifica_ganhadores_lotinha` — versão Lotinha
 - `trg_mv_sorteio_verifica_ganhadores_qui_sen` — versão Quininha/Seninha
@@ -62,6 +72,9 @@
 - `app/migrations/etapa2_auth.sql` — cria `mob_auth_token` (idempotente)
 - `app/migrations/2026-10-24_previsao_lotinha.sql` — `func_trg_mov_jb_sorteio_previsao` igual
   ao legado: Lotinha (jogo 37) usa `multiplicador_colocacao_01` (idempotente; aplicada em
+  `applications` e `teste`)
+- `app/migrations/2026-11-15_sorteios_abertos.sql` — 7 sorteios abertos por extração (função,
+  triggers acima e índice único); aborta se já houver abertos duplicados (idempotente; aplicada em
   `applications` e `teste`)
 
 DDL parcial antigo (só `system_users`, `cad_vendedor`): `docs/references/ddl-parcial.md`.

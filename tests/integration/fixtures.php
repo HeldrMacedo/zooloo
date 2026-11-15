@@ -21,8 +21,32 @@ function fx_pdo(): PDO
             $cfg['pass'],
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
         );
+        fx_sincronizar_sequencias($pdo);
     }
     return $pdo;
+}
+
+/**
+ * O banco `teste` foi populado com IDs explícitos e algumas sequências ficaram atrás do MAX(id);
+ * sem isso o INSERT das fixtures colide com a PK.
+ */
+function fx_sincronizar_sequencias(PDO $pdo): void
+{
+    $tabelas = [
+        'cad_extracao' => 'extracao_id',
+        'cfg_area_extracao' => 'area_extracao_id',
+        'mov_sorteio' => 'sorteio_id',
+        'mov_jb' => 'jb_id',
+        'mov_jb_sorteio' => 'jb_sorteio_id',
+        'mov_jb_sort_palpite' => 'jb_palpites_id',
+    ];
+    foreach ($tabelas as $tabela => $pk) {
+        $pdo->query(
+            "SELECT setval(pg_get_serial_sequence('{$tabela}', '{$pk}'),
+                           GREATEST((SELECT COALESCE(MAX({$pk}), 0) FROM {$tabela}),
+                                    (SELECT last_value FROM " . "{$tabela}_{$pk}_seq), 1))"
+        );
+    }
 }
 
 /** Hoje em America/Sao_Paulo, `Y-m-d`. */
@@ -113,4 +137,49 @@ function fx_abertos(PDO $pdo, int $extracaoId): array
     );
     $stmt->execute([$extracaoId]);
     return $stmt->fetchAll();
+}
+
+/** Registra uma aposta mínima (Milhar Brinde/MBP) no sorteio. Devolve jb_id. */
+function fx_aposta(PDO $pdo, int $sorteioId): int
+{
+    $v = fx_vendedor($pdo);
+    $terminal = (int) $pdo->query('SELECT terminal_id FROM cad_terminal ORDER BY terminal_id LIMIT 1')->fetchColumn();
+    $modalidade = (int) $pdo->query(
+        "SELECT m.modalidade_id FROM cad_modalidade m JOIN int_jogo j ON j.jogo_id = m.jogo_id
+         WHERE trim(j.abreviacao) IN ('MB', 'MBP') ORDER BY m.modalidade_id LIMIT 1"
+    )->fetchColumn();
+    if (!$terminal || !$modalidade) {
+        throw new RuntimeException('banco teste sem cad_terminal ou modalidade Milhar Brinde');
+    }
+
+    $stmt = $pdo->prepare(
+        "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
+                             bilhete_numero, data_hora, total_bilhete, comissao_valor)
+         VALUES (?, ?, ?, ?, 1, ?, 999999, now(), 1, 0) RETURNING jb_id"
+    );
+    $stmt->execute([$v['area_id'], $v['coletor_id'], $terminal, (string) $sorteioId, $v['vendedor_id']]);
+    $jbId = (int) $stmt->fetchColumn();
+
+    $pdo->prepare(
+        "INSERT INTO mov_jb_sorteio (jb_id, sorteio_id, modalidade_id, palpites, palpites_quantidade,
+                                     colocao_inicial, colocao_final, valor_palpites, total_sorteio,
+                                     comissao_sorteio, sorteado_valor, previsao_premio)
+         VALUES (?, ?, ?, '1234', 1, 1, 1, 1, 1, 0, 0, 0)"
+    )->execute([$jbId, $sorteioId, $modalidade]);
+
+    return $jbId;
+}
+
+/** Encerra o sorteio como o lançamento de resultado faz (situacao A -> F). */
+function fx_encerrar(PDO $pdo, int $sorteioId): void
+{
+    $pdo->prepare(
+        "UPDATE mov_sorteio SET situacao = 'F', numeros_sorteados = '1111,2222,3333,4444,5555' WHERE sorteio_id = ?"
+    )->execute([$sorteioId]);
+}
+
+/** Dia da semana (0 = domingo ... 6 = sábado) de uma data Y-m-d. */
+function fx_dow(string $data): int
+{
+    return (int) (new DateTime($data))->format('w');
 }
