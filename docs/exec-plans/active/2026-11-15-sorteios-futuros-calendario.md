@@ -60,7 +60,7 @@ saída não ser comprimida).
 
 ---
 
-### Tarefa 1: Infra de testes de integração e cobertura (backend)
+### Task 1: Infra de testes de integração e cobertura (backend)
 
 **Arquivos:**
 - Criar: `tests/integration/run.php`, `tests/integration/fixtures.php`,
@@ -109,7 +109,7 @@ saída não ser comprimida).
 - [ ] **Passo 8:** Atualizar a seção de testes do `ARCHITECTURE.md` (duas suítes, banco `teste`,
   pcov, gate de 90% nos alvos). Commit: `test: suíte de integração e gate de cobertura com pcov`.
 
-### Tarefa 2: Manter 7 sorteios abertos por extração (banco)
+### Task 2: Manter 7 sorteios abertos por extração (banco)
 
 **Arquivos:**
 - Criar: `app/migrations/2026-11-15_sorteios_abertos.sql`, `tests/integration/sorteios-abertos.test.php`
@@ -183,7 +183,7 @@ saída não ser comprimida).
   triggers (inclui: sorteio vencido sem resultado conta entre os 7).
   Commit: `feat(sorteio): manter 7 sorteios abertos por extração`.
 
-### Tarefa 3: `SorteioDisponibilidade` — regra única de sorteio vendável
+### Task 3: `SorteioDisponibilidade` — regra única de sorteio vendável
 
 **Arquivos:**
 - Criar: `app/service/jb/SorteioDisponibilidade.php`, `tests/integration/sorteio-disponibilidade.test.php`
@@ -223,7 +223,7 @@ saída não ser comprimida).
 - [ ] **Passo 5:** Atualizar `docs/references/comparativo-allsystem-zooloo.md` (nota "só compara
   `H:i:s`" deixa de valer). Commit: `fix(bilhete): validar sorteio por data e hora limite`.
 
-### Tarefa 4: REST `abertos`/`datas` e bloqueio no painel
+### Task 4: REST `abertos`/`datas` e bloqueio no painel
 
 **Arquivos:**
 - Modificar: `app/service/rest/SorteioRestService.php`, `app/control/relatorio/VendasPorSorteioList.php:249-259`,
@@ -261,14 +261,14 @@ saída não ser comprimida).
   Teste manual do painel: alterar data de um sorteio para a data de outro aberto da mesma
   extração mostra a mensagem. Commits (um por repo): `feat(sorteio): endpoint de datas e bloqueio de data duplicada`.
 
-### Tarefa 5: Docs backend
+### Task 5: Docs backend
 
 - [ ] Atualizar `docs/product-specs/dominio.md` (venda antecipada, 7 sorteios abertos),
   `docs/QUALITY_SCORE.md` (linha REST de aposta / resultado), `docs/exec-plans/tech-debt.md`
   (registrar: gate de 90% ainda não global; `BilheteRestService`, `PuleTermica.tsx` e telas
   Adianti fora do gate). `composer check` verde. Commit: `docs: venda antecipada e 7 sorteios abertos`.
 
-### Tarefa 6 (app): serviço e utilitários de data
+### Task 6 (app): serviço e utilitários de data
 
 **Arquivos:**
 - Criar: `utils/datasSorteio.ts`, `__tests__/utils/datasSorteio.test.ts`
@@ -289,7 +289,7 @@ saída não ser comprimida).
 - [ ] **Passo 3:** Implementar.
 - [ ] **Passo 4:** Mesmo comando → PASS. Commit: `feat(aposta): serviço e utilitários de datas de sorteio`.
 
-### Tarefa 7 (app): componente `SeletorDataSorteio`
+### Task 7 (app): componente `SeletorDataSorteio`
 
 **Arquivos:**
 - Criar: `components/aposta/SeletorDataSorteio.tsx`, `__tests__/components/SeletorDataSorteio.test.tsx`
@@ -315,7 +315,7 @@ saída não ser comprimida).
 - [ ] **Passo 3:** Rodar → FALHA. **Passo 4:** Implementar. **Passo 5:** PASS.
   Commit: `feat(aposta): seletor de data com calendário`.
 
-### Tarefa 8 (app): integrar calendário no Preview
+### Task 8 (app): integrar calendário no Preview
 
 **Arquivos:**
 - Modificar: `app/aposta/preview.tsx`
@@ -345,7 +345,7 @@ saída não ser comprimida).
   `calendar-outline`, desabilitada sem datas.
 - [ ] **Passo 4:** PASS. Commit: `feat(aposta): escolher data do sorteio no preview`.
 
-### Tarefa 9 (app): comprovante com data por sorteio
+### Task 9 (app): comprovante com data por sorteio
 
 **Arquivos:**
 - Criar: `utils/comprovante.ts`, `__tests__/utils/comprovante.test.ts`
@@ -364,7 +364,7 @@ saída não ser comprimida).
 - [ ] **Passo 2:** FALHA. **Passo 3:** Mover a função, adicionar a linha. **Passo 4:** PASS.
   Commit: `feat(pule): mostrar extração e data de cada sorteio`.
 
-### Tarefa 10 (app): gate de cobertura e docs
+### Task 10 (app): gate de cobertura e docs
 
 - [ ] **Passo 1:** `package.json` → `collectCoverageFrom` inclui `app/aposta/preview.tsx`,
   `components/aposta/**/*.tsx`, `utils/datasSorteio.ts`, `utils/comprovante.ts`;
