@@ -40,7 +40,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
 | `BilheteRestService` | `registrar`, `cancelar`, `detalhe`, `lista` | só `registrar` |
-| `SorteioRestService` | `abertos` | sim |
+| `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis` | só `listar` |
 | `ResultadoRestService` | `recentes` | não |
 | `CaixaRestService` | `resumo` | não |
@@ -68,6 +68,24 @@ de previsão e pagamento) — regra em
 traz por item `valor_palpites`, `total_sorteio` e `previsao_premio`; para exibir o valor pago
 pelo item use `total_sorteio`.
 
+### `SorteioRestService::abertos` e `::datas`
+
+Sorteio **vendável** = `situacao = 'A'`, extração ativa e ligada (ativa) à área do vendedor, e
+`data_sorteio + hora_limite` ainda no futuro em America/Sao_Paulo. Regra única em
+`app/service/jb/SorteioDisponibilidade.php`, também usada por `BilheteRestService::registrar`
+(`validarSorteioAberto`), que recusa com `Sorteio N não disponível para esta área ou já encerrado`.
+
+- `abertos` — body `{ data_sorteio?: "AAAA-MM-DD" }` (padrão: hoje em São Paulo). Devolve os
+  sorteios vendáveis daquela data, por hora limite: `sorteio_id`, `sorteio_numero`,
+  `data_sorteio`, `hora_sorteio`, `situacao`, `extracao_id`, `descricao_mobile`, `descricao`,
+  `hora_limite`, `extracao_instantanea`, `minutos_restantes`, `urgente` (≤ 30 min).
+  Erros: `data_sorteio inválida`; `Data do sorteio não pode ser anterior a hoje`.
+- `datas` — sem body. Devolve `string[]` com as datas (`AAAA-MM-DD`, crescentes, sem repetir) que
+  têm ao menos um sorteio vendável na área. Alimenta o calendário do app (venda antecipada).
+
+Cada extração mantém 7 sorteios abertos (ver `schema-banco.md`), então `datas` cobre em geral os
+próximos 7 dias de sorteio de cada extração.
+
 Testes de contrato: `tests/rest-endpoints-contract.test.php`, `tests/rest-services-validation.test.php`.
 
-Última verificação contra o código: 2026-10-24.
+Última verificação contra o código: 2026-11-15.

@@ -8,62 +8,30 @@ use Adianti\Database\TFilter;
 class SorteioRestService
 {
     /**
-     * Retorna os sorteios abertos disponíveis para a área do vendedor autenticado.
-     * Filtra por:
-     *   - situacao = 'A' (Aberto)
-     *   - extração ativa na área via cfg_area_extracao
-     *   - hora_limite da extração ainda não atingida
+     * Sorteios vendáveis da área do vendedor autenticado na data pedida (padrão: hoje).
+     * Regra de "vendável" em SorteioDisponibilidade: situacao = 'A', extração ativa e ligada à
+     * área, e data_sorteio + hora_limite ainda no futuro (America/Sao_Paulo).
+     * Data anterior a hoje é recusada.
      */
     public static function abertos($param)
     {
         try {
-
             $usuario_id = $param['_auth']['id'] ?? null;
-            // var_dump($usuario_id);
             if (!$usuario_id) {
                 throw new Exception('Usuário não autenticado');
             }
 
-            $data_sorteio = $param['data']['data_sorteio'] ?? date('Y-m-d');
+            $data_sorteio = self::validarData($param['data']['data_sorteio'] ?? self::hoje());
 
             TTransaction::open('permission');
-            // var_dump($param);
-            $vendedor = self::getVendedor($usuario_id);
-            $area_id = $vendedor->area_id;
-            // var_dump($area_id);
             $conn = TTransaction::get();
-            $sql = "
-                SELECT
-                    ms.sorteio_id,
-                    ms.sorteio_numero,
-                    ms.data_sorteio,
-                    ms.hora_sorteio,
-                    ms.situacao,
-                    e.extracao_id,
-                    COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao,
-                    e.descricao                               AS extracao_descricao_completa,
-                    e.hora_limite,
-                    e.extracao_instantanea
-                FROM mov_sorteio ms
-                JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
-                JOIN cfg_area_extracao ae ON ae.extracao_id = e.extracao_id
-                    AND ae.area_id = :area_id
-                    AND ae.ativo = true
-                WHERE ms.situacao = 'A'
-                  AND e.ativo = 'S'
-                  AND ms.data_sorteio = :data_sorteio
-                ORDER BY e.hora_limite ASC
-            ";
+            $vendedor = self::getVendedor($usuario_id);
 
-            $stmt = $conn->prepare($sql);
-            $stmt->execute([
-                ':area_id' => $area_id,
-                ':data_sorteio' => $data_sorteio
+            if (SorteioDisponibilidade::dataAnteriorAHoje($conn, $data_sorteio)) {
+                throw new Exception('Data do sorteio não pode ser anterior a hoje');
+            }
 
-            ]);
-            $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
-            // var_dump($rows);
-
+            $rows = SorteioDisponibilidade::listarAbertos($conn, (int) $vendedor->area_id, $data_sorteio);
             TTransaction::close();
 
             $sorteios = [];
@@ -92,6 +60,44 @@ class SorteioRestService
         }
     }
 
+    /**
+     * Datas (Y-m-d, crescentes) com ao menos um sorteio vendável na área do vendedor.
+     * Alimenta o calendário do app.
+     */
+    public static function datas($param)
+    {
+        try {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            if (!$usuario_id) {
+                throw new Exception('Usuário não autenticado');
+            }
+
+            TTransaction::open('permission');
+            $vendedor = self::getVendedor($usuario_id);
+            $datas = SorteioDisponibilidade::listarDatas(TTransaction::get(), (int) $vendedor->area_id);
+            TTransaction::close();
+
+            return $datas;
+        } catch (Exception $e) {
+            TTransaction::rollback();
+            throw $e;
+        }
+    }
+
+    private static function hoje(): string
+    {
+        return (new \DateTime('now', new \DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+    }
+
+    private static function validarData($data): string
+    {
+        $d = is_string($data) ? \DateTime::createFromFormat('!Y-m-d', $data) : false;
+        if (!$d || $d->format('Y-m-d') !== $data) {
+            throw new Exception('data_sorteio inválida');
+        }
+        return $data;
+    }
+
     private static function getVendedor($usuario_id)
     {
         $repo = new TRepository('Vendedor');
@@ -108,8 +114,9 @@ class SorteioRestService
 
     private static function minutosAteHoraLimite($data_sorteio, $hora_limite)
     {
-        $agora = new \DateTime('now');
-        $limite = \DateTime::createFromFormat('Y-m-d H:i:s', $data_sorteio . ' ' . $hora_limite);
+        $fuso = new \DateTimeZone('America/Sao_Paulo');
+        $agora = new \DateTime('now', $fuso);
+        $limite = \DateTime::createFromFormat('Y-m-d H:i:s', $data_sorteio . ' ' . $hora_limite, $fuso);
         if (!$limite) {
             return 0;
         }

@@ -79,6 +79,10 @@ test('sorteio.abertos exige autenticação', function () {
     assertThrows(fn () => SorteioRestService::abertos([]), 'Usuário não autenticado');
 });
 
+test('sorteio.datas exige autenticação', function () {
+    assertThrows(fn () => SorteioRestService::datas([]), 'Usuário não autenticado');
+});
+
 test('terminal.registrar exige serial', function () {
     assertThrows(
         fn () => TerminalRestService::registrar(['_auth' => ['id' => 1], 'data' => []]),

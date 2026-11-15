@@ -256,6 +256,10 @@ class VendasPorSorteioList extends TPage
                 throw new Exception('A data não pode ser maior que 30 dias a partir da data original do sorteio!');
             }
 
+            if (SorteioDisponibilidade::existeOutroAbertoNaData($conn, $sorteio_id, $nova_data)) {
+                throw new Exception('Já existe sorteio desta extração nessa data.');
+            }
+
             $stmtUpdate = $conn->prepare("UPDATE mov_sorteio SET data_sorteio = :data WHERE sorteio_id = :sorteio_id");
             $stmtUpdate->execute([
                 ':data'       => $nova_data,
