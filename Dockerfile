@@ -36,6 +36,11 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 RUN pecl install mongodb && \
     echo "extension=mongodb.so" >> /usr/local/etc/php/php.ini
 
+# Cobertura de testes (composer coverage)
+RUN pecl install pcov && \
+    docker-php-ext-enable pcov && \
+    printf 'pcov.enabled=1\npcov.directory=/var/www/html/app\n' > /usr/local/etc/php/conf.d/zz-pcov.ini
+
 # Composer
 RUN wget -qO composer-setup.php https://getcomposer.org/installer
 RUN php composer-setup.php --install-dir=/usr/bin --filename=composer

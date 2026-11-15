@@ -50,7 +50,19 @@ rest.php             roteador REST (Classe::metodo)
 rest/                scripts de baixo nível do roteador (jwt.php, get-token.php...)
 menu.xml             menu do painel — fonte da verdade da navegação (não copie para docs)
 tests/               harness próprio; *.test.php rodam no composer test
+tests/integration/   testes com Adianti real + banco `teste` (composer test:integration)
 ```
+
+## Testes
+
+- **Unitários** (`tests/*.test.php`, `composer test`): mocks das classes Adianti, sem banco.
+- **Integração** (`tests/integration/*.test.php`, `composer test:integration`): Adianti real e
+  banco `teste` (nunca `applications`). Helpers `fx_*` em `tests/integration/fixtures.php`; cada
+  teste cria os próprios dados e limpa no `finally`. É aqui que triggers e SQL são testados.
+- **Cobertura** (`composer coverage`, usa pcov do `Dockerfile`): roda as duas suítes e exige
+  ≥ 90% de linhas em cada arquivo de `tests/coverage-targets.php`. Código de regra de negócio
+  criado/alterado entra nessa lista. Triggers PL/pgSQL não são medidas — cubra com integração.
+- `composer check` = lint + coverage + docs:check.
 
 ## Padrões Adianti
 

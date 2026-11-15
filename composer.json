@@ -2,10 +2,12 @@
   "scripts": {
     "lint": "php scripts/lint.php",
     "test": "php tests/run.php",
+    "test:integration": "php tests/integration/run.php",
+    "coverage": "php scripts/coverage.php",
     "docs:check": "php scripts/check-docs.php",
     "check": [
       "@lint",
-      "@test",
+      "@coverage",
       "@docs:check"
     ]
   },
