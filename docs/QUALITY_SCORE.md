@@ -1,14 +1,14 @@
 # Nota de qualidade por área
 
 A (sólido, testado, documentado) a D (frágil, sem teste ou sem versionamento).
-Última revisão: 2026-10-05. Detalhe de paridade: `docs/references/comparativo-allsystem-zooloo.md`.
+Última revisão: 2026-11-15. Detalhe de paridade: `docs/references/comparativo-allsystem-zooloo.md`.
 
 | Área | Nota | Por quê | Próximo passo |
 |---|---|---|---|
 | Auth REST / JWT | A- | Rotação, replay detection, rate limit, testes | Alinhar TTL; segredos em env |
-| REST de aposta (Bilhete/Sorteio/Modalidade) | B | Teste de contrato e validação | Registrar payloads no api-contract |
+| REST de aposta (Bilhete/Sorteio/Modalidade) | B+ | Contrato e validação; `SorteioRestService` e `SorteioDisponibilidade` com integração no banco `teste` e gate de 90% | Integração de `BilheteRestService::registrar` (falta seed de modalidades) |
 | Cadastros | B- | Esqueleto completo; vários "parcial" na paridade | Fechar gaps do comparativo §1 |
-| Resultado / premiação | C | Lógica em triggers não versionadas | Versionar schema; testes de integração |
+| Resultado / premiação | C+ | Geração de sorteios versionada (migration 2026-11-15) e testada; apuração ainda em triggers não versionadas | Versionar schema completo; integração da apuração |
 | Descarrego | D | Gap crítico na paridade | Exec-plan próprio |
 | Bilhetinho | D | Stack não implementado | Exec-plan próprio |
 | Relatórios | C+ | Telas existem; correções recentes | Testes de totais |

@@ -16,9 +16,15 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 - [ ] CI (GitHub Actions) com Postgres de serviço rodando `composer check` no banco `teste`.
 - [ ] Análise estática (phpstan nível baixo) no `composer check`.
-- [ ] `tests/bilhete-palpites-trigger.integration.php` não casa com o glob `*.test.php` e
-      nunca roda. Decidir: renomear ou criar `composer test:integration`.
-- [ ] Seeds/fixtures para o banco `teste`.
+- [ ] `tests/bilhete-palpites-trigger.integration.php` (script solto, não roda em suíte) usa a regra
+      antiga de hora limite. Migrar para `tests/integration/` (já existe `composer test:integration`)
+      ou apagar.
+- [ ] Seeds para o banco `teste`: hoje os testes de integração criam os próprios dados com `fx_*`
+      (`tests/integration/fixtures.php`), mas o banco não tem modalidade Milhar/Centena etc., então
+      a venda ponta a ponta (`BilheteRestService::registrar`) não tem teste de integração.
+- [ ] **Gate de 90% só nos arquivos de `tests/coverage-targets.php`.** Elevar para o projeto
+      inteiro exige cobrir `BilheteRestService` (cancelar, detalhe, lista, reimpressão) e as telas
+      Adianti. Triggers PL/pgSQL não são medidas por pcov — cobrir com testes de integração.
 
 ## Docs e código divergentes
 

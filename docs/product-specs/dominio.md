@@ -12,7 +12,7 @@ Sistema de banca de Jogo do Bicho e derivados.
 | **Terminal** | Dispositivo de venda (serial pré-cadastrado em `cad_terminal`) |
 | **Bilhete / JB** | Registro de aposta (`mov_jb` = jogo do bicho, `mov_bilhetinho` = bilhetinho) |
 | **Palpite** | Número apostado em um bilhete |
-| **Sorteio** | Ocorrência de uma extração numa data (`mov_sorteio`) |
+| **Sorteio** | Ocorrência de uma extração numa data (`mov_sorteio`). Cada extração mantém 7 sorteios abertos, nos dias da semana dela |
 | **Resultado** | Números sorteados (`mov_sorteio.numeros_sorteados`) |
 | **Cotação** | Multiplicador do prêmio por área/modalidade (`cfg_area_cotacao`) |
 | **Comissão** | Percentual do vendedor sobre as vendas |
@@ -56,3 +56,17 @@ Entrada do app por item: `valor_palpite` (valor digitado por palpite) e `rateado
   MCD = 3; MI/CI = permutações distintas de 4/3 dígitos; MCI = permutações de 4 + de 3.
 - Exemplo: Milhar 1º ao 5º, 2 palpites, R$ 1,00 rateado: total R$ 2,00, `valor_palpites` 0,20,
   previsão `4000 × 0,20` = R$ 800 por colocação. Por cada: total R$ 10,00, `valor_palpites` 1,00.
+
+## Venda antecipada
+
+O vendedor pode apostar em sorteios de hoje ou de datas futuras (escolhe a data num calendário
+no app; uma data por bilhete). Cada extração ativa e não instantânea mantém **7 sorteios
+abertos**, só nos dias da semana configurados (ex.: só sábado → 7 sábados seguidos), todos com a
+hora limite cadastrada na extração. Ao lançar o resultado de um, nasce outro no próximo dia válido.
+
+Um sorteio é **vendável** enquanto `data_sorteio + hora_limite` estiver no futuro (horário de
+Brasília) e a extração estiver ativa e ligada à área do vendedor. A mesma regra vale para listar
+e para registrar a venda (`SorteioDisponibilidade`). No painel, mover um sorteio para uma data em
+que a extração já tem outro aberto é bloqueado. Detalhes técnicos:
+[schema-banco.md](../references/schema-banco.md),
+[api-contract.md](../references/api-contract.md).
