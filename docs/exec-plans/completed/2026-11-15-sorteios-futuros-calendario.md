@@ -417,3 +417,13 @@ sessão (branch em vez de worktree; pcov instalado no container em execução �
 `docker compose build www` para persistir; geração vale também para Quininha/Seninha/Lotinha;
 `cad_extracao.ativo = 'S'` passa a ser exigido na venda).
 
+**2026-11-15 — pendências da revisão resolvidas antes do merge no `main`.**
+
+- App: relógio do aparelho adiantado não esconde mais o dia de hoje do servidor
+  (`referenciaHoje` em `utils/datasSorteio.ts`: vale a menor data entre aparelho e servidor,
+  porque o servidor só devolve datas vendáveis).
+- App: erro ao registrar o bilhete (ex.: "Sorteio N não disponível") relê datas e extrações;
+  mantém a data escolhida se ela ainda tiver sorteio aberto, senão vai para a primeira disponível.
+- Backend: `tests/bilhete-palpites-trigger.integration.php` usa a regra de data + hora limite.
+- `.gitignore`: `tmp/coverage-*.json` estava colado na linha de comentário e não era ignorado.
+- App 212/212 testes; `preview.tsx` 95,9% linhas / 93,2% branches.

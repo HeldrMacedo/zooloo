@@ -1,4 +1,5 @@
 allsystem/
 bolao/
 venda-online/
-#adianti7pdf_compress.pdftmp/coverage-*.json
+#adianti7pdf_compress.pdf
+tmp/coverage-*.json

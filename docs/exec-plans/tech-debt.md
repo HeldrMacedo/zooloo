@@ -16,9 +16,9 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 - [ ] CI (GitHub Actions) com Postgres de serviço rodando `composer check` no banco `teste`.
 - [ ] Análise estática (phpstan nível baixo) no `composer check`.
-- [ ] `tests/bilhete-palpites-trigger.integration.php` (script solto, não roda em suíte) usa a regra
-      antiga de hora limite. Migrar para `tests/integration/` (já existe `composer test:integration`)
-      ou apagar.
+- [ ] `tests/bilhete-palpites-trigger.integration.php` é script solto, fora de `composer check`
+      (já usa a regra de data + hora limite). Migrar para `tests/integration/` quando o banco
+      `teste` tiver seeds de modalidade (item abaixo).
 - [ ] Seeds para o banco `teste`: hoje os testes de integração criam os próprios dados com `fx_*`
       (`tests/integration/fixtures.php`), mas o banco não tem modalidade Milhar/Centena etc., então
       a venda ponta a ponta (`BilheteRestService::registrar`) não tem teste de integração.
