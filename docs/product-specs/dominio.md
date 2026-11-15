@@ -60,7 +60,8 @@ Entrada do app por item: `valor_palpite` (valor digitado por palpite) e `rateado
 ## Venda antecipada
 
 O vendedor pode apostar em sorteios de hoje ou de datas futuras (escolhe a data num calendário
-no app; uma data por bilhete). Cada extração ativa e não instantânea mantém **7 sorteios
+no app). Um bilhete pode ter sorteios de várias datas: cada sorteio é validado e gravado com a
+própria data. Cada extração ativa e não instantânea mantém **7 sorteios
 abertos**, só nos dias da semana configurados (ex.: só sábado → 7 sábados seguidos), todos com a
 hora limite cadastrada na extração. Ao lançar o resultado de um, nasce outro no próximo dia válido.
 
