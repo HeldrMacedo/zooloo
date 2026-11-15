@@ -42,9 +42,6 @@ class ModalidadeForm extends TPage
         $criteriaJogo->add(new TFilter('jogo_id', 'NOT IN', "(SELECT jogo_id FROM cad_modalidade)"));
         $jogo = new TDBCombo('jogo_id', 'permission', 'IntJogo', 'jogo_id', 'descricao', 'descricao', $criteriaJogo);
         $jogo->setId('jogo_id');
-        $jogoLabel = new TEntry('jogo_descricao');
-        $jogoLabel->setEditable(false);
-        $jogoLabel->setId('jogo_descricao');
 
         $apresentacao = new TEntry('apresentacao');
         $multiplicador = new TNumeric('multiplicador', 2, ',', '.', true);
@@ -75,7 +72,7 @@ class ModalidadeForm extends TPage
         $valor_palpite->setId('valor_palpite');
 
         $this->form->addFields([new TLabel('Id')], [$id]);
-        $this->form->addFields([new TLabel('Modalidade <span class="text-danger">*</span>')], [$jogo], [$jogoLabel]);
+        $this->form->addFields([new TLabel('Modalidade <span class="text-danger">*</span>')], [$jogo]);
         $this->form->addFields([new TLabel('Apresentação <span class="text-danger">*</span>')], [$apresentacao]);
         $this->form->addFields([new TLabel('Multiplicador <span class="text-danger">*</span>')], [$multiplicador]);
         $this->form->addFields([new TLabel('Valor Palpite')], [$valor_palpite]);
@@ -178,17 +175,12 @@ class ModalidadeForm extends TPage
                 $modalidade->store();
             } else {
                 $modalidade_atual = Modalidade::find($data->modalidade_id);
+                // O jogo não muda na edição: a modalidade já tem cotações, limites e apostas.
+                $jogo_atual = $modalidade_atual->jogo_id;
 
-                 // Update the current modalidade with new data
                     $modalidade_atual->fromArray((array) $data);
+                    $modalidade_atual->jogo_id = $jogo_atual;
                     $modalidade_atual->ativo = $data->ativo == 'S' ? 'S' : 'N';
-
-                    // echo '<pre>';
-                    // var_dump($modalidade_atual);
-                    // echo '<br />';
-                    // var_dump($data);
-                    // echo '</pre>';
-                    // exit;
                     $modalidade_atual->store();
 
                     $modalidade = $modalidade_atual;
@@ -215,21 +207,15 @@ class ModalidadeForm extends TPage
                 $key = $param['key'];
                 $object = new Modalidade($key);
 
-                // Converte S/N para checkbox
-                $data = $object->toArray();
-                $data['jogo_descricao'] = $object->jogo->descricao;
+                // O combo só lista jogos sem modalidade; na edição ele precisa do jogo atual,
+                // senão fica vazio e o "obrigatório" impede salvar. O jogo não muda na edição.
+                $combo = $this->form->getField('jogo_id');
+                $combo->addItems([$object->jogo_id => $object->jogo->descricao]);
+                $combo->setEditable(false);
 
-                
-                //$data['ativo'] = ($object->ativo == 'S') ? true : false;
-
-                $this->form->setData((object) $data);
-                TQuickForm::hideField('form_modalidade', 'jogo_id');
-                TQuickForm::showField('form_modalidade', 'jogo_descricao');
+                $this->form->setData((object) $object->toArray());
             } else {
-                
                 $this->form->clear();
-                TQuickForm::showField('form_modalidade', 'jogo_id');
-                TQuickForm::hideField('form_modalidade', 'jogo_descricao');
             }
             TTransaction::close();
         } catch (Exception $e) {

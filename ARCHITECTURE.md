@@ -44,7 +44,7 @@ app/
   service/auth/      ApplicationAuthenticationRestService (JWT), AuthRateLimiter
   service/rest/      serviços REST de negócio, expostos por rest.php
   service/{cli,jobs,log,system}/
-  migrations/        SQL versionado (hoje só etapa2_auth.sql)
+  migrations/        SQL versionado; lista e onde já foi aplicada em docs/references/schema-banco.md
   view/
 rest.php             roteador REST (Classe::metodo)
 rest/                scripts de baixo nível do roteador (jwt.php, get-token.php...)
