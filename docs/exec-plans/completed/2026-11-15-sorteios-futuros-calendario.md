@@ -1,3 +1,8 @@
+---
+created: 2026-11-15
+status: concluido
+branch: feat/sorteios-futuros-calendario
+---
 # Sorteios futuros + calendário no app — Plano de implementação
 
 > **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:subagent-driven-development (recomendado)
@@ -381,10 +386,34 @@ saída não ser comprimida).
 
 ### Fechamento
 
-- [ ] `composer check` (backend) e `npm run check` + `npm run test:coverage` (app) verdes; colar a
+- [x] `composer check` (backend) e `npm run check` + `npm run test:coverage` (app) verdes; colar a
   saída no log de progresso abaixo.
-- [ ] Mover este plano e o ponteiro do app para `completed/`.
+- [x] Mover este plano e o ponteiro do app para `completed/`.
 
 ## Log de progresso
 
-_(preencher durante a execução)_
+**2026-11-15 — concluído** (branch `feat/sorteios-futuros-calendario` nos dois repos).
+
+- Tasks 1–5 (backend): pcov + suíte `composer test:integration`; migration
+  `2026-11-15_sorteios_abertos.sql` aplicada em `teste` e `applications` (7 abertos por extração);
+  `SorteioDisponibilidade` (regra única de sorteio vendável) usada por `abertos`, `datas` e
+  `validarSorteioAberto`; bloqueio de data duplicada no painel; docs.
+- Tasks 6–10 (app): `listarDatasSorteio`, `utils/datasSorteio.ts`, `SeletorDataSorteio`
+  (react-native-calendars), Preview com calendário, pule com extração e data por sorteio,
+  gate de 90% por arquivo.
+- Revisão final (autor, sem subagente): corrigida corrida no Preview — resposta atrasada da
+  data anterior aparecia sob a data nova.
+
+Verificação final:
+
+- Backend `composer check`: unitários 114/114, integração 38/38,
+  `SorteioDisponibilidade.php` 100%, `SorteioRestService.php` 96,9% de linhas, docs ok.
+- App `npm run check` e `npm run test:coverage`: 206/206; `preview.tsx` 95,5% linhas / 92,85%
+  branches, `SeletorDataSorteio.tsx` 100%, `datasSorteio.ts` 100%, `comprovante.ts` 100% linhas /
+  95,38% branches, `apostaService.ts` 100%.
+
+Decisões registradas fora do plano: ver o ledger de execução resumido na mensagem final da
+sessão (branch em vez de worktree; pcov instalado no container em execução — rodar
+`docker compose build www` para persistir; geração vale também para Quininha/Seninha/Lotinha;
+`cad_extracao.ativo = 'S'` passa a ser exigido na venda).
+
