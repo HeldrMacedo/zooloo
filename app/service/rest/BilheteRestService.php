@@ -475,19 +475,11 @@ class BilheteRestService
 
     private static function validarSorteioAberto($sorteio_id, $area_id)
     {
-        $conn = TTransaction::get();
-        $stmt = $conn->prepare(
-            "SELECT ms.sorteio_id FROM mov_sorteio ms
-             JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
-             JOIN cfg_area_extracao ae ON ae.extracao_id = e.extracao_id
-                AND ae.area_id = :area_id AND ae.ativo = true
-             WHERE ms.sorteio_id = :sid
-               AND ms.situacao = 'A'
-               AND e.hora_limite > (NOW() AT TIME ZONE 'America/Sao_Paulo')::time"
-        );
-        $stmt->execute([':area_id' => $area_id, ':sid' => $sorteio_id]);
-
-        if (!$stmt->fetch()) throw new Exception("Sorteio {$sorteio_id} não disponível para esta área ou já encerrado");
+        // data do sorteio + hora limite da extração (regra única em SorteioDisponibilidade)
+        if (!SorteioDisponibilidade::estaVendavel(TTransaction::get(), (int) $sorteio_id, (int) $area_id))
+        {
+            throw new Exception("Sorteio {$sorteio_id} não disponível para esta área ou já encerrado");
+        }
     }
 
     private static function validarLimitePalpite($sorteio_id, $modalidade_id, $area_id, $valor)
