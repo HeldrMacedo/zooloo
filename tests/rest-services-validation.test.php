@@ -29,6 +29,7 @@ namespace Adianti\Database {
 namespace {
 require_once __DIR__ . '/../app/service/rest/BilheteRestService.php';
 require_once __DIR__ . '/../app/service/rest/CaixaRestService.php';
+require_once __DIR__ . '/../app/service/rest/FechamentoDiaRestService.php';
 require_once __DIR__ . '/../app/service/rest/ModalidadeRestService.php';
 require_once __DIR__ . '/../app/service/rest/ResultadoRestService.php';
 require_once __DIR__ . '/../app/service/rest/SorteioRestService.php';
@@ -97,6 +98,14 @@ test('caixa.resolverPeriodo: sem parâmetros usa hoje; `data` legado vale para o
     assertSameValue(['2026-11-20', '2026-11-20'], CaixaRestService::resolverPeriodo(['data' => '2026-11-20']));
     assertSameValue(['2026-11-01', '2026-11-20'], CaixaRestService::resolverPeriodo(['data_inicio' => '2026-11-01', 'data_fim' => '2026-11-20']));
     assertSameValue(['2026-11-05', '2026-11-05'], CaixaRestService::resolverPeriodo(['data_inicio' => '2026-11-05']));
+});
+
+test('fechamentoDia.situacao exige autenticação', function () {
+    assertThrows(fn () => FechamentoDiaRestService::situacao([]), 'Usuário não autenticado');
+});
+
+test('fechamentoDia.fechar exige autenticação', function () {
+    assertThrows(fn () => FechamentoDiaRestService::fechar([]), 'Usuário não autenticado');
 });
 
 test('modalidade.disponiveis exige sorteio_id', function () {

@@ -44,6 +44,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | `ModalidadeRestService` | `listar`, `disponiveis` | só `listar` |
 | `ResultadoRestService` | `recentes` | não |
 | `CaixaRestService` | `resumo` | sim (menu → Relatórios) |
+| `FechamentoDiaRestService` | `situacao`, `fechar` | sim (menu → Fechamento do dia) |
 | `VendedorRestService` | `me` | não |
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não |
@@ -67,6 +68,20 @@ Resposta: `data` (= `data_inicio`), `data_inicio`, `data_fim`, `vendedor_id`, `v
 Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma prêmios pagos dos
 bilhetes **vendidos** no período (data da venda, não do pagamento); `por_extracao` e
 `por_modalidade` só contam bilhetes ativos.
+
+### `FechamentoDiaRestService`
+
+Fechamento manual do dia do **vendedor autenticado** (legado: `FechamentoDiaManualActivity`).
+Sem parâmetros; o dia é sempre hoje em America/Sao_Paulo.
+
+- `situacao` → `{ data, fechado, fechado_em, ja_fechado: false }`.
+- `fechar` → idempotente. Mesma forma, mais `resumo` (= `CaixaRestService::resumo` de hoje, para o
+  comprovante). `ja_fechado: true` quando o dia já estava fechado; `fechado_em` mantém o instante
+  original.
+
+Efeito: com o dia fechado, `BilheteRestService::registrar` responde erro `Dia fechado. Novas vendas
+só a partir do próximo dia.` A trava é por vendedor e por data: o dia seguinte abre sozinho e não há
+"reabrir" pela API. Cancelamento e reimpressão **não** são bloqueados (ver `tech-debt.md`).
 
 ### `BilheteRestService::registrar`
 

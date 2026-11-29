@@ -18,6 +18,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   endpoints; relatórios do vendedor usam `CaixaRestService::resumo`. Escopar por `_auth` ou
   restringir a perfil administrativo antes de qualquer uso pelo app.
 
+- [ ] **Fechamento do dia (`mov_fechamento_dia`):** só bloqueia **venda**. Cancelamento de bilhete
+      do dia já fechado continua permitido (o resumo impresso no fechamento pode mudar depois) e não
+      há como reabrir o dia sem SQL. Decidir com o negócio: bloquear cancelamento? tela no painel
+      Adianti para reabrir? (o legado reabria por nova autenticação / primeiro login do dia seguinte).
+
 ## Verificação mecânica
 
 - [ ] CI (GitHub Actions) com Postgres de serviço rodando `composer check` no banco `teste`.

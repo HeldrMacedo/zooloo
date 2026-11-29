@@ -84,4 +84,9 @@
   ... INTO` sem `ORDER BY`); mesma regra de `ModalidadeRestService::listar` (idempotente;
   aplicada em `applications` e `teste`)
 
+- `app/migrations/2026-11-29_fechamento_dia.sql` — cria `mov_fechamento_dia` (um registro por
+  `vendedor_id` + `data_referencia`, único); o registro bloqueia novas vendas do vendedor no dia
+  (`FechamentoDiaRestService`, `BilheteRestService::registrar`) (idempotente; aplicada em
+  `applications` e `teste`)
+
 DDL parcial antigo (só `system_users`, `cad_vendedor`): `docs/references/ddl-parcial.md`.

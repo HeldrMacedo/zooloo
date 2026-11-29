@@ -53,6 +53,12 @@ class BilheteRestService
             TTransaction::open('permission');
 
             $vendedor = self::getVendedor($usuario_id);
+
+            if (FechamentoDiaRestService::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id))
+            {
+                throw new Exception('Dia fechado. Novas vendas só a partir do próximo dia.');
+            }
+
             self::validarTerminal($terminal_id, $vendedor->vendedor_id);
 
             // Valida e agrupa jogos por sorteio
