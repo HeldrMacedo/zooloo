@@ -43,11 +43,30 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis` | só `listar` |
 | `ResultadoRestService` | `recentes` | não |
-| `CaixaRestService` | `resumo` | não |
+| `CaixaRestService` | `resumo` | sim (menu → Relatórios) |
 | `VendedorRestService` | `me` | não |
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não |
 | `SystemUserRestService`, `SystemUserGroupRestService` | CRUD do template Adianti | não |
+
+### `CaixaRestService::resumo`
+
+Resumo financeiro do **vendedor autenticado** (nunca aceita `vendedor_id` do cliente). Base de
+Caixa, Movimento do dia e Comissão do app.
+
+Body (todos opcionais): `data_inicio`, `data_fim` (`YYYY-MM-DD`; `data_fim` ausente = `data_inicio`),
+ou `data` (contrato antigo, vale para os dois extremos). Sem nada = hoje. Erros: formato inválido,
+`data_inicio` posterior a `data_fim`, período acima de 93 dias.
+
+Resposta: `data` (= `data_inicio`), `data_inicio`, `data_fim`, `vendedor_id`, `vendedor_nome`,
+`exibe_comissao` (`S`/`N` — o app esconde comissão quando `N`), `qtde_bilhetes`, `qtde_cancelados`,
+`total_vendido`, `total_cancelado`, `total_liquido`, `total_comissao`, `total_premios_pagos`,
+`saldo_liquido`, `por_extracao[]` (`extracao_descricao`, `qtde_bilhetes`, `total_vendido`),
+`por_modalidade[]` (`modalidade`, `sigla`, `qtde_bilhetes`, `total_vendido`).
+
+Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma prêmios pagos dos
+bilhetes **vendidos** no período (data da venda, não do pagamento); `por_extracao` e
+`por_modalidade` só contam bilhetes ativos.
 
 ### `BilheteRestService::registrar`
 

@@ -64,6 +64,41 @@ test('caixa.resumo exige autenticação', function () {
     assertThrows(fn () => CaixaRestService::resumo([]), 'Usuário não autenticado');
 });
 
+test('caixa.resumo recusa data_inicio inválida', function () {
+    assertThrows(
+        fn () => CaixaRestService::resumo(['_auth' => ['id' => 1], 'data_inicio' => '26/11/2026']),
+        'data_inicio inválida'
+    );
+});
+
+test('caixa.resumo recusa data_fim inválida', function () {
+    assertThrows(
+        fn () => CaixaRestService::resumo(['_auth' => ['id' => 1], 'data_fim' => '2026-02-30']),
+        'data_fim inválida'
+    );
+});
+
+test('caixa.resumo recusa período invertido', function () {
+    assertThrows(
+        fn () => CaixaRestService::resumo(['_auth' => ['id' => 1], 'data_inicio' => '2026-11-10', 'data_fim' => '2026-11-01']),
+        'data_inicio não pode ser posterior a data_fim'
+    );
+});
+
+test('caixa.resumo recusa período maior que 93 dias', function () {
+    assertThrows(
+        fn () => CaixaRestService::resumo(['_auth' => ['id' => 1], 'data_inicio' => '2026-01-01', 'data_fim' => '2026-11-01']),
+        'Período máximo de 93 dias'
+    );
+});
+
+test('caixa.resolverPeriodo: sem parâmetros usa hoje; `data` legado vale para os dois extremos', function () {
+    assertSameValue([date('Y-m-d'), date('Y-m-d')], CaixaRestService::resolverPeriodo([]));
+    assertSameValue(['2026-11-20', '2026-11-20'], CaixaRestService::resolverPeriodo(['data' => '2026-11-20']));
+    assertSameValue(['2026-11-01', '2026-11-20'], CaixaRestService::resolverPeriodo(['data_inicio' => '2026-11-01', 'data_fim' => '2026-11-20']));
+    assertSameValue(['2026-11-05', '2026-11-05'], CaixaRestService::resolverPeriodo(['data_inicio' => '2026-11-05']));
+});
+
 test('modalidade.disponiveis exige sorteio_id', function () {
     assertThrows(
         fn () => ModalidadeRestService::disponiveis(['_auth' => ['id' => 1]]),

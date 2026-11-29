@@ -12,6 +12,12 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       env e rotacionar (já estão no histórico do git).
 - [ ] CORS `['*']` e `debug` — garantir valores de produção por env.
 
+- [ ] **`VendasJbRestService::relVendasJb`/`getNsu`/`pegarDetalhesVendas` não escopam pelo vendedor
+  autenticado:** aceitam `vendedor`, `area`, `combo` do cliente e leem `vw_vendajb` da banca inteira.
+  Qualquer token válido (inclusive de vendedor) vê vendas de outros. O app **não** usa esses
+  endpoints; relatórios do vendedor usam `CaixaRestService::resumo`. Escopar por `_auth` ou
+  restringir a perfil administrativo antes de qualquer uso pelo app.
+
 ## Verificação mecânica
 
 - [ ] CI (GitHub Actions) com Postgres de serviço rodando `composer check` no banco `teste`.
