@@ -157,10 +157,6 @@ class GeralCaixaJbList extends TPage
             }
 
             RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
-
-            if ($result['total'] === 0) {
-                new TMessage('info', 'Não existe resultado para esta data!');
-            }
         } catch (Exception $e) {
             TTransaction::rollback();
             new TMessage('error', $e->getMessage());

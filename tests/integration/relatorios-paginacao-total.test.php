@@ -158,3 +158,79 @@ test('ConsultaVendasList: total nas colunas exclui itens CANCELADO no tfoot', fu
         fx_limpar_extracao($pdo, $idExtracao);
     }
 });
+
+test('relatorios: abertura inicial e consulta vazia não exibem TMessage de resultado vazio', function () {
+    $classes = [
+        'ApuracaoList',
+        'BilheteList',
+        'DescarregoList',
+        'MovimentoExtracaoList',
+        'GeralFinanceiroList',
+        'GeralComissaoList',
+        'MovimentoVendasModalidadeList',
+        'MovimentoVendasExtracaoList',
+        'MovimentoVendasVendedorList',
+        'MapaApostasList',
+        'GeralCaixaJbList',
+    ];
+
+    foreach ($classes as $cls) {
+        TSession::setValue($cls . '_filter', null);
+        TSession::setValue($cls . '_filter_data', null);
+        ob_start();
+        try {
+            $page = new $cls();
+            $page->show();
+        } finally {
+            $html = (string) ob_get_clean();
+        }
+
+        assertContainsText('Nenhum registro encontrado', $html, "{$cls} deve mostrar Nenhum registro encontrado na entrada");
+        assertTrue(strpos($html, '__adianti_message') === false, "{$cls} não deve exibir TMessage ao entrar");
+        assertTrue(strpos($html, 'Não existe resultado') === false, "{$cls} não deve exibir aviso de resultado vazio ao entrar");
+        assertTrue(strpos($html, 'Selecione uma extração') === false, "{$cls} não deve exibir aviso de extração ao entrar");
+    }
+
+    // Consulta explícita com filtro sem registros também não deve exibir TMessage
+    $pdo = fx_pdo();
+    $idExtracao = fx_criar_extracao($pdo, [
+        'segunda' => 'S', 'terca' => 'S', 'quarta' => 'S', 'quinta' => 'S',
+        'sexta' => 'S', 'sabado' => 'S', 'domingo' => 'S',
+    ]);
+
+    try {
+        $filtrosVazios = [
+            'ApuracaoList'                 => ['data' => '2099-01-01'],
+            'BilheteList'                  => ['data_ini' => '2099-01-01'],
+            'DescarregoList'               => ['data' => '2099-01-01', 'extracao_id' => $idExtracao],
+            'MovimentoExtracaoList'        => ['data_ini' => '2099-01-01', 'data_fim' => '2099-01-01'],
+            'GeralFinanceiroList'          => ['data_ini' => '2099-01-01', 'data_fim' => '2099-01-01'],
+            'GeralComissaoList'            => ['data_ini' => '2099-01-01', 'data_fim' => '2099-01-01'],
+            'MovimentoVendasModalidadeList'=> ['data_ini' => '2099-01-01', 'data_fim' => '2099-01-01'],
+            'MovimentoVendasExtracaoList'  => ['data_ini' => '2099-01-01', 'data_fim' => '2099-01-01'],
+            'MovimentoVendasVendedorList'  => ['data_ini' => '2099-01-01', 'data_fim' => '2099-01-01'],
+            'MapaApostasList'              => ['data' => '2099-01-01'],
+            'GeralCaixaJbList'             => ['data_ini' => '2099-01-01', 'data_fim' => '2099-01-01'],
+        ];
+
+        foreach ($filtrosVazios as $cls => $filtro) {
+            TSession::setValue($cls . '_filter', $filtro);
+            ob_start();
+            try {
+                $page = new $cls();
+                $page->onReload([]);
+                $page->show();
+            } finally {
+                $html = (string) ob_get_clean();
+                TSession::setValue($cls . '_filter', null);
+                TSession::setValue($cls . '_filter_data', null);
+            }
+
+            assertContainsText('Nenhum registro encontrado', $html, "{$cls} deve mostrar Nenhum registro encontrado em busca vazia");
+            assertTrue(strpos($html, '__adianti_message') === false, "{$cls} não deve exibir TMessage em busca sem registros");
+            assertTrue(strpos($html, 'Não existe resultado') === false, "{$cls} não deve exibir aviso de resultado vazio em busca sem registros");
+        }
+    } finally {
+        fx_limpar_extracao($pdo, $idExtracao);
+    }
+});

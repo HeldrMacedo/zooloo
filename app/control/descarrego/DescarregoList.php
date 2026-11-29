@@ -157,8 +157,18 @@ class DescarregoList extends TPage
         $this->modo = $data->tipo_consulta ?? self::MODO_PENDENTE_DETALHADA;
         TSession::setValue(__CLASS__.'_modo', $this->modo);
         TSession::setValue(__CLASS__.'_filter_data', $data);
-        TSession::setValue(__CLASS__.'_filter', (array) $data);
         $this->form->setData($data);
+
+        if (empty($data->extracao_id)) {
+            TSession::setValue(__CLASS__.'_filter', null);
+            $this->datagrid->clear();
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
+            $this->loaded = true;
+            new TMessage('info', 'Selecione uma extração!');
+            return;
+        }
+
+        TSession::setValue(__CLASS__.'_filter', (array) $data);
         $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
@@ -183,12 +193,10 @@ class DescarregoList extends TPage
     public function onReload($param = [])
     {
         $filter = TSession::getValue(__CLASS__.'_filter');
-        if (empty($filter)) {
-            $filter = ['data' => date('Y-m-d')];
-        }
-
-        if (empty($filter['extracao_id'])) {
-            new TMessage('info', 'Selecione uma extração!');
+        if (empty($filter) || empty($filter['extracao_id'])) {
+            $this->datagrid->clear();
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
+            $this->loaded = true;
             return;
         }
 
@@ -232,10 +240,6 @@ class DescarregoList extends TPage
             RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
 
             $this->loaded = true;
-
-            if ($result['total'] === 0) {
-                new TMessage('info', 'Não existe resultado para esta consulta!');
-            }
 
         } catch (Exception $e) {
             TTransaction::rollback();

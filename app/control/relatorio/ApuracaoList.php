@@ -185,10 +185,6 @@ class ApuracaoList extends TPage
 
             $this->loaded = true;
 
-            if ($result['total'] === 0) {
-                new TMessage('info', 'Não existe resultado para esta data!');
-            }
-
         } catch (Exception $e) {
             TTransaction::rollback();
             new TMessage('error', $e->getMessage());
