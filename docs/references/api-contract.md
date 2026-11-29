@@ -39,7 +39,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
-| `BilheteRestService` | `registrar`, `cancelar`, `detalhe`, `lista` | só `registrar` |
+| `BilheteRestService` | `registrar`, `cancelar`, `detalhe`, `lista` | `registrar`, `lista`, `detalhe`, `cancelar` |
 | `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis` | só `listar` |
 | `ResultadoRestService` | `recentes` | não |

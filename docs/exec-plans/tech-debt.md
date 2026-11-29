@@ -60,3 +60,7 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       (trigger só BEFORE INSERT) precisa ser atualizado junto.
 - [ ] `validarLimitePalpite` compara o limite com o valor digitado; confirmar no legado se o
       limite é sobre o valor digitado, o total do item ou `valor_palpites`.
+- [ ] `BilheteRestService::lista` aceita `situacao=premiados` (comentário no código) mas não
+      filtra: devolve todos. O app (`app-zooloo`, aba Bilhetes) não oferece o filtro por isso.
+      Implementar (`EXISTS` em `mov_jb_sorteio` com `sorteado = 'S'`, bilhete não cancelado) com
+      teste de integração e documentar em `api-contract.md`.
