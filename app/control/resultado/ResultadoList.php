@@ -47,6 +47,11 @@ class ResultadoList extends TStandardList
         parent::setDefaultOrder('data_sorteio', 'desc');
         parent::addFilterField('data_sorteio', '=', 'data_sorteio');
         parent::addFilterField('extracao_id', '=', 'extracao_id');
+
+        $criteria = new TCriteria;
+        $criteria->add(new TFilter('extracao_id', 'IN', '(SELECT extracao_id FROM cad_extracao WHERE filtro_banca = 1)'));
+        parent::setCriteria($criteria);
+
         // Cria o formulário de busca
         $this->form = new BootstrapFormBuilder('form_search_resultado');
         $this->form->setFormTitle('Resultado dos Sorteios');
@@ -63,6 +68,7 @@ class ResultadoList extends TStandardList
             $rows = $conn->query(
                 "SELECT DISTINCT extracao_id, descricao FROM vw_sorteio " .
                 "WHERE data_sorteio = CURRENT_DATE AND situacao = 'A' " .
+                "AND filtro_banca = 1 " .
                 "ORDER BY descricao"
             );
             $opcoes = [];

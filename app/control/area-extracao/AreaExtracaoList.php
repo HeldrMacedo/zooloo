@@ -28,6 +28,7 @@ class AreaExtracaoList extends TPage
 {
     protected $form;
     protected $datagrid;
+    protected $pageNavigation;
     protected $loaded;
     protected $filter_criteria;
 
@@ -94,9 +95,12 @@ class AreaExtracaoList extends TPage
 
         $this->datagrid->createModel();
 
+        $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onLoadAreaExtracoes', $this->datagrid->getWidth());
+
         // Painel principal
         $panel = new TPanelGroup();
         $panel->add($this->datagrid)->style = 'overflow-x:auto';
+        $panel->addFooter($this->pageNavigation);
 
         // Container principal
         $container = new TVBox;
@@ -124,6 +128,8 @@ class AreaExtracaoList extends TPage
     public function onLoadAreaExtracoes($param = null)
     {
         try {
+            $pag = RelatorioPaginacaoHelper::resolveParams($param);
+
             // Pegar área do parâmetro ou do formulário
             $area_id = $param['area_id'] ?? null;
 
@@ -132,8 +138,13 @@ class AreaExtracaoList extends TPage
                 $area_id = $data->area_id ?? null;
             }
 
+            if (empty($area_id) && isset($param['offset'])) {
+                $area_id = TSession::getValue('area_extracao_area_id');
+            }
+
             if (empty($area_id)) {
                 $this->datagrid->clear();
+                RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
                 return;
             }
 
@@ -156,27 +167,24 @@ class AreaExtracaoList extends TPage
                     WHERE e.ativo = 'S'
                     ORDER BY e.descricao";
 
-            $conn = TTransaction::get();
-            $result = $conn->prepare($sql);
-            $result->bindValue(':area_id', $area_id);
-            $result->execute();
-
-            $rows = $result->fetchAll(PDO::FETCH_ASSOC);
-
+            $conn   = TTransaction::get();
+            $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, [':area_id' => $area_id], $pag['limit'], $pag['offset']);
+            $rows   = $result['rows'];
 
             $this->datagrid->clear();
 
             if ($rows) {
                 foreach ($rows as $row) {
                     $item = new stdClass;
-                    $item->extracao_id = $row['extracao_id'];
-                    $item->extracao = $row['extracao'];
-                    $item->ativo = $row['ativo'] ? 'S' : 'N';
-                    $item->area_extracao_id = $row['area_extracao_id'];
+                    $item->extracao_id = $row->extracao_id;
+                    $item->extracao = $row->extracao;
+                    $item->ativo = $row->ativo ? 'S' : 'N';
+                    $item->area_extracao_id = $row->area_extracao_id;
                     $this->datagrid->addItem($item);
                 }
             }
 
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
 
             TTransaction::close();
 

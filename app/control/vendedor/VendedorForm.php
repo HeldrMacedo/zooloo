@@ -68,6 +68,11 @@ class VendedorForm extends TPage
         $pode_reimprimir_qtde = new TEntry('pode_reimprimir_qtde');
         $pode_reimprimir_tempo = new TTime('pode_reimprimir_tempo');
 
+        $nome->forceUppercase();
+        $rua->forceUppercase();
+        $bairro->forceUppercase();
+        $cidade->forceUppercase();
+
         
         // Configurações de exibição
         $exibe_comissao = new TCombo('exibe_comissao');

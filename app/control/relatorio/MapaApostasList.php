@@ -6,7 +6,6 @@ use Adianti\Database\TCriteria;
 use Adianti\Database\TFilter;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
-use Adianti\Widget\Base\TElement;
 use Adianti\Widget\Container\TPanelGroup;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Datagrid\TDataGrid;
@@ -24,8 +23,8 @@ class MapaApostasList extends TPage
 {
     protected $form;
     protected $datagrid;
+    protected $pageNavigation;
     protected $panel;
-    protected $footerTotal;
     protected $loaded;
 
     public function __construct()
@@ -94,18 +93,18 @@ class MapaApostasList extends TPage
 
         $col_bicho->setTransformer(fn($v) => $v ?: '<em class="text-muted">—</em>');
         $col_total->setTransformer(fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.'));
+        $col_total->setTotalFunction(fn($values) => array_sum((array) $values));
 
         foreach ([$col_bicho, $col_palpite, $col_jogos, $col_total] as $c) {
             $this->datagrid->addColumn($c);
         }
         $this->datagrid->createModel();
 
-        $this->footerTotal = new TElement('div');
-        $this->footerTotal->style = 'text-align:right;padding:8px;font-weight:bold;';
+        $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onReload', $this->datagrid->getWidth());
 
         $panel = new TPanelGroup();
         $panel->add($this->datagrid)->style = 'overflow-x:auto';
-        $panel->addFooter($this->footerTotal);
+        $panel->addFooter($this->pageNavigation);
         $this->panel = $panel;
 
         $container = new TVBox;
@@ -122,7 +121,7 @@ class MapaApostasList extends TPage
         TSession::setValue(__CLASS__.'_filter_data', $data);
         TSession::setValue(__CLASS__.'_filter', (array) $data);
         $this->form->setData($data);
-        $this->onReload($param);
+        $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
     public function onClear($param)
@@ -131,7 +130,7 @@ class MapaApostasList extends TPage
         TSession::setValue(__CLASS__.'_filter', null);
         $this->form->clear();
         $this->datagrid->clear();
-        $this->footerTotal->clearChildren();
+        RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
 
         $data = (object) [
             'data_ini'      => date('Y-m-d'),
@@ -155,6 +154,8 @@ class MapaApostasList extends TPage
         }
 
         try {
+            $pag = RelatorioPaginacaoHelper::resolveParams($param);
+
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
@@ -220,26 +221,20 @@ class MapaApostasList extends TPage
                 ORDER BY {$orderBy}
             ";
 
-            $stmt = $conn->prepare($sql);
-            $stmt->execute($params);
-            $rows = $stmt->fetchAll(\PDO::FETCH_OBJ);
+            $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $rows   = $result['rows'];
             TTransaction::close();
 
             $this->datagrid->clear();
-            $total_geral = 0;
-
             foreach ($rows as $row) {
                 $this->datagrid->addItem($row);
-                $total_geral += (float)$row->total;
             }
 
-            $fmt = fn($v) => 'R$ ' . number_format($v, 2, ',', '.');
-            $this->footerTotal->clearChildren();
-            $this->footerTotal->add("Total Apostas: {$fmt($total_geral)}");
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
 
             $this->loaded = true;
 
-            if (empty($rows)) {
+            if ($result['total'] === 0) {
                 new TMessage('info', 'Não existe resultado para esta data!');
             }
 

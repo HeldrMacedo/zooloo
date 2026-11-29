@@ -4,7 +4,6 @@ use Adianti\Control\TPage;
 use Adianti\Control\TAction;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
-use Adianti\Widget\Base\TElement;
 use Adianti\Widget\Container\TPanelGroup;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Datagrid\TDataGrid;
@@ -21,8 +20,8 @@ class GeralComissaoList extends TPage
 {
     protected $form;
     protected $datagrid;
+    protected $pageNavigation;
     protected $panel;
-    protected $footerTotal;
     protected $loaded;
     protected $mode;
 
@@ -97,21 +96,22 @@ class GeralComissaoList extends TPage
         $col_liquido     = new TDataGridColumn('liquido', 'Líquido', 'right', '14%');
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $col_total->setTransformer($fmt_brl);
-        $col_comissao->setTransformer($fmt_brl);
-        $col_liquido->setTransformer($fmt_brl);
+        $sum     = fn($values) => array_sum((array) $values);
+        foreach ([$col_total, $col_comissao, $col_liquido] as $c) {
+            $c->setTransformer($fmt_brl);
+            $c->setTotalFunction($sum);
+        }
 
         foreach ([$col_agrupador, $col_extracao, $col_modal, $col_total, $col_comissao, $col_liquido] as $c) {
             $this->datagrid->addColumn($c);
         }
         $this->datagrid->createModel();
 
-        $this->footerTotal = new TElement('div');
-        $this->footerTotal->style = 'text-align:right;padding:8px;font-weight:bold;';
+        $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onReload', $this->datagrid->getWidth());
 
         $panel = new TPanelGroup();
         $panel->add($this->datagrid)->style = 'overflow-x:auto';
-        $panel->addFooter($this->footerTotal);
+        $panel->addFooter($this->pageNavigation);
         $this->panel = $panel;
 
         $container = new TVBox;
@@ -129,7 +129,7 @@ class GeralComissaoList extends TPage
         TSession::setValue(__CLASS__.'_filter', (array) $data);
         TSession::setValue(__CLASS__.'_mode', 'vendedor');
         $this->form->setData($data);
-        $this->onReload($param);
+        $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
     public function onSearchArea($param)
@@ -139,7 +139,7 @@ class GeralComissaoList extends TPage
         TSession::setValue(__CLASS__.'_filter', (array) $data);
         TSession::setValue(__CLASS__.'_mode', 'area');
         $this->form->setData($data);
-        $this->onReload($param);
+        $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
     public function onClear($param)
@@ -149,7 +149,7 @@ class GeralComissaoList extends TPage
         TSession::setValue(__CLASS__.'_mode', 'vendedor');
         $this->form->clear();
         $this->datagrid->clear();
-        $this->footerTotal->clearChildren();
+        RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
 
         $data = (object) [
             'data_ini'      => date('Y-m-d'),
@@ -175,6 +175,8 @@ class GeralComissaoList extends TPage
         $this->mode = TSession::getValue(__CLASS__.'_mode') ?? 'vendedor';
 
         try {
+            $pag = RelatorioPaginacaoHelper::resolveParams($param);
+
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
@@ -236,34 +238,20 @@ class GeralComissaoList extends TPage
                 ORDER BY {$agrupador_campo}, e.descricao, m.apresentacao
             ";
 
-            $stmt = $conn->prepare($sql);
-            $stmt->execute($params);
-            $rows = $stmt->fetchAll(\PDO::FETCH_OBJ);
+            $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $rows   = $result['rows'];
             TTransaction::close();
 
             $this->datagrid->clear();
-            $tot_total    = 0;
-            $tot_comissao = 0;
-            $tot_liquido  = 0;
-
             foreach ($rows as $row) {
                 $this->datagrid->addItem($row);
-                $tot_total    += (float) $row->total;
-                $tot_comissao += (float) $row->comissao;
-                $tot_liquido  += (float) $row->liquido;
             }
 
-            $fmt = fn($v) => 'R$ ' . number_format($v, 2, ',', '.');
-            $this->footerTotal->clearChildren();
-            $this->footerTotal->add(
-                "Total: {$fmt($tot_total)} | " .
-                "Comissão: {$fmt($tot_comissao)} | " .
-                "Líquido: {$fmt($tot_liquido)}"
-            );
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
 
             $this->loaded = true;
 
-            if (empty($rows)) {
+            if ($result['total'] === 0) {
                 new TMessage('info', 'Não existe resultado para este período!');
             }
 

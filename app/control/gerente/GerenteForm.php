@@ -47,6 +47,7 @@ class GerenteForm extends TPage
         $id->setSize('50%');
         $id->setEditable(false);
         $nome->setSize('100%');
+        $nome->forceUppercase();
         $nome->addValidation('nome', new TRequiredValidator);
         $login->setSize('100%');
         $login->addValidation('login', new TRequiredValidator);

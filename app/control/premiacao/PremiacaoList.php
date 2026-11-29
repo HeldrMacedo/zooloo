@@ -4,7 +4,6 @@ use Adianti\Control\TPage;
 use Adianti\Control\TAction;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
-use Adianti\Widget\Base\TElement;
 use Adianti\Widget\Container\TPanelGroup;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Datagrid\TDataGrid;
@@ -29,8 +28,8 @@ class PremiacaoList extends TPage
 
     protected $form;
     protected $datagrid;
+    protected $pageNavigation;
     protected $panel;
-    protected $footerTotal;
     protected $loaded;
 
     public function __construct()
@@ -91,8 +90,11 @@ class PremiacaoList extends TPage
         $col_pago      = new TDataGridColumn('sorteado_pago', 'Pago', 'center', '7%');
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $sum     = fn($values) => array_sum((array) $values);
         $col_apostado->setTransformer($fmt_brl);
         $col_premio->setTransformer($fmt_brl);
+        $col_apostado->setTotalFunction($sum);
+        $col_premio->setTotalFunction($sum);
         $col_data->setTransformer(fn($v) => $v ? date('d/m/Y H:i', strtotime($v)) : '');
         $col_nsu->setTransformer(fn($v) => str_pad($v, 6, '0', STR_PAD_LEFT));
         $col_pago->setTransformer(function($v) {
@@ -114,12 +116,11 @@ class PremiacaoList extends TPage
 
         $this->datagrid->createModel();
 
-        $this->footerTotal = new TElement('div');
-        $this->footerTotal->style = 'text-align:right;padding:8px;font-weight:bold;';
+        $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onReload', $this->datagrid->getWidth());
 
         $panel = new TPanelGroup();
         $panel->add($this->datagrid)->style = 'overflow-x:auto';
-        $panel->addFooter($this->footerTotal);
+        $panel->addFooter($this->pageNavigation);
         $this->panel = $panel;
 
         $container = new TVBox;
@@ -136,7 +137,7 @@ class PremiacaoList extends TPage
         TSession::setValue(__CLASS__.'_filter_data', $data);
         TSession::setValue(__CLASS__.'_filter', (array) $data);
         $this->form->setData($data);
-        $this->onReload($param);
+        $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
     public function onClear($param)
@@ -145,7 +146,7 @@ class PremiacaoList extends TPage
         TSession::setValue(__CLASS__.'_filter', null);
         $this->form->clear();
         $this->datagrid->clear();
-        $this->footerTotal->clearChildren();
+        RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
 
         $data = (object) [
             'data_ini' => date('Y-m-d'),
@@ -161,6 +162,8 @@ class PremiacaoList extends TPage
         if (empty($filter)) return;
 
         try {
+            $pag = RelatorioPaginacaoHelper::resolveParams($param);
+
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
@@ -199,28 +202,23 @@ class PremiacaoList extends TPage
 
             // vw_vendajb não expõe jogo_id; o join com cad_modalidade traz o jogo
             // necessário para a exibição de colocação de Quininha/Seninha.
-            $sql  = 'SELECT v.*, m.jogo_id FROM vw_vendajb v'
-                  . ' LEFT JOIN cad_modalidade m ON m.modalidade_id = v.modalidade_id'
-                  . ' WHERE ' . implode(' AND ', $where)
-                  . ' ORDER BY v.data_hora DESC LIMIT 500';
-            $stmt = $conn->prepare($sql);
-            $stmt->execute($params);
-            $rows = $stmt->fetchAll(\PDO::FETCH_OBJ);
+            $sql = 'SELECT v.*, m.jogo_id FROM vw_vendajb v'
+                 . ' LEFT JOIN cad_modalidade m ON m.modalidade_id = v.modalidade_id'
+                 . ' WHERE ' . implode(' AND ', $where)
+                 . ' ORDER BY v.data_hora DESC';
+
+            $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $rows   = $result['rows'];
             TTransaction::close();
 
             $this->datagrid->clear();
-            $total_apostado = 0; $total_premio = 0;
             foreach ($rows as $row) {
                 // Substituição de colocação para Quininha/Seninha
                 $row->sorteado_colocacao = $this->formatarColocacao($row->sorteado_colocacao, $row->jogo_id ?? 0);
                 $this->datagrid->addItem($row);
-                $total_apostado += (float)$row->total_sorteio;
-                $total_premio   += (float)$row->sorteado_valor;
             }
 
-            $fmt = fn($v) => 'R$ ' . number_format($v, 2, ',', '.');
-            $this->footerTotal->clearChildren();
-            $this->footerTotal->add("Total Apostado: {$fmt($total_apostado)} | Total Prêmio: {$fmt($total_premio)}");
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
 
             $this->loaded = true;
         } catch (Exception $e) {

@@ -36,6 +36,7 @@ class AreaForm extends TPage
 
         $id->setSize('50%');
         $descricao->setSize('100%');
+        $descricao->forceUppercase();
         $ativo->setSize('50%');
 
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);

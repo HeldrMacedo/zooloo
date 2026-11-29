@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+use Adianti\Registry\TSession;
+use Adianti\Wrapper\BootstrapFormBuilder;
+
+test('resultadoList: lista apenas resultados de extrações com filtro_banca = 1 e popula combo só com banca 1', function () {
+    $pdo = fx_pdo();
+    $prefixo = 'TESTE-RESLIST-' . uniqid();
+    $extracaoIds = [];
+
+    try {
+        foreach ([1, 2, 3, 4] as $banca) {
+            $extracaoIds[$banca] = fx_criar_extracao($pdo, [
+                'filtro_banca' => $banca,
+                'descricao'    => "{$prefixo}-BANCA-{$banca}",
+            ]);
+
+            $stmt = $pdo->prepare(
+                "INSERT INTO mov_sorteio (extracao_id, data_sorteio, hora_sorteio, sorteio_numero, situacao)
+                 VALUES (?, '2099-12-31', '23:59:00', 1, 'A'),
+                        (?, CURRENT_DATE, '23:59:00', 2, 'A')"
+            );
+            $stmt->execute([$extracaoIds[$banca], $extracaoIds[$banca]]);
+        }
+
+        $sorteios = [];
+        foreach ([1, 2, 3, 4] as $banca) {
+            $stmt = $pdo->prepare("SELECT sorteio_id FROM mov_sorteio WHERE extracao_id = ? AND data_sorteio = '2099-12-31'");
+            $stmt->execute([$extracaoIds[$banca]]);
+            $sorteios[$banca] = (int) $stmt->fetchColumn();
+        }
+
+        TSession::setValue('MovSorteio_filter_data', null);
+        TSession::setValue('ResultadoList_filter_data', null);
+        TSession::setValue('MovSorteio_filter_0', null);
+        TSession::setValue('MovSorteio_filter_1', null);
+
+        $page = new ResultadoList();
+        $objects = $page->onReload();
+
+        $retornados = array_map(fn ($o) => (int) $o->sorteio_id, $objects ?: []);
+        assertTrue(in_array($sorteios[1], $retornados, true), 'sorteio com filtro_banca = 1 deveria ser listado');
+
+        foreach ([2, 3, 4] as $banca) {
+            assertTrue(!in_array($sorteios[$banca], $retornados, true), "sorteio com filtro_banca = {$banca} não deveria ser listado");
+        }
+
+        $ref = new ReflectionProperty(ResultadoList::class, 'form');
+        /** @var BootstrapFormBuilder $form */
+        $form = $ref->getValue($page);
+        $comboItems = $form->getField('extracao_id')->getItems();
+
+        assertTrue(array_key_exists($extracaoIds[1], $comboItems), 'extração filtro_banca = 1 deveria estar no combo');
+        foreach ([2, 3, 4] as $banca) {
+            assertTrue(!array_key_exists($extracaoIds[$banca], $comboItems), "extração filtro_banca = {$banca} não deveria estar no combo");
+        }
+    } finally {
+        foreach ($extracaoIds as $id) {
+            fx_limpar_extracao($pdo, $id);
+        }
+    }
+});

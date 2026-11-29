@@ -60,10 +60,12 @@ class ModalidadeForm extends TPage
         $id->setSize('50%');
         $jogo->setSize('100%');
         $apresentacao->setSize('100%');
+        $apresentacao->forceUppercase();
         $multiplicador->setSize('100%');
         $limite_descarga->setSize('100%');
         $limite_palpite->setSize('100%');
         $valor_palpite->setSize('100%');
+        
 
         $jogo->setChangeAction(new TAction([$this, 'onChangeJogo']));
         $multiplicador->setId('multiplicador');

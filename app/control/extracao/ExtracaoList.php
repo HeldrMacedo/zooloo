@@ -4,6 +4,8 @@ use Adianti\Base\TStandardList;
 use Adianti\Control\TAction;
 use Adianti\Control\TPage;
 use Adianti\Core\AdiantiCoreApplication;
+use Adianti\Database\TCriteria;
+use Adianti\Database\TFilter;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
 use Adianti\Widget\Base\TElement;
@@ -41,6 +43,10 @@ class ExtracaoList extends TStandardList
         parent::setDefaultOrder('descricao');
         parent::addFilterField('descricao', 'like', 'descricao');
         parent::addFilterField('ativo', '=', 'ativo');
+
+        $criteria = new TCriteria;
+        $criteria->add(new TFilter('filtro_banca', '=', 1));
+        parent::setCriteria($criteria);
 
         parent::setAfterSearchCallback([$this, 'onAfterSearch']);
 

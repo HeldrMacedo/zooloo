@@ -4,7 +4,6 @@ use Adianti\Control\TPage;
 use Adianti\Control\TAction;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
-use Adianti\Widget\Base\TElement;
 use Adianti\Widget\Container\TPanelGroup;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Datagrid\TDataGrid;
@@ -22,8 +21,8 @@ class GeralFinanceiroList extends TPage
 {
     protected $form;
     protected $datagrid;
+    protected $pageNavigation;
     protected $panel;
-    protected $footerTotal;
     protected $loaded;
 
     public function __construct()
@@ -90,8 +89,10 @@ class GeralFinanceiroList extends TPage
         $col_diferenca   = new TDataGridColumn('diferenca', 'Diferença', 'right', '10%');
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $sum     = fn($values) => array_sum((array) $values);
         foreach ([$col_apurado, $col_comissao, $col_total, $col_premio, $col_total_geral, $col_pago, $col_diferenca] as $c) {
             $c->setTransformer($fmt_brl);
+            $c->setTotalFunction($sum);
         }
 
         foreach ([$col_area, $col_vendedor, $col_apurado, $col_comissao, $col_total, $col_premio, $col_total_geral, $col_pago, $col_diferenca] as $c) {
@@ -99,12 +100,11 @@ class GeralFinanceiroList extends TPage
         }
         $this->datagrid->createModel();
 
-        $this->footerTotal = new TElement('div');
-        $this->footerTotal->style = 'text-align:right;padding:8px;font-weight:bold;';
+        $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onReload', $this->datagrid->getWidth());
 
         $panel = new TPanelGroup();
         $panel->add($this->datagrid)->style = 'overflow-x:auto';
-        $panel->addFooter($this->footerTotal);
+        $panel->addFooter($this->pageNavigation);
         $this->panel = $panel;
 
         $container = new TVBox;
@@ -121,7 +121,7 @@ class GeralFinanceiroList extends TPage
         TSession::setValue(__CLASS__.'_filter_data', $data);
         TSession::setValue(__CLASS__.'_filter', (array) $data);
         $this->form->setData($data);
-        $this->onReload($param);
+        $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
     public function onClear($param)
@@ -130,7 +130,7 @@ class GeralFinanceiroList extends TPage
         TSession::setValue(__CLASS__.'_filter', null);
         $this->form->clear();
         $this->datagrid->clear();
-        $this->footerTotal->clearChildren();
+        RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
 
         $data = (object) [
             'data_ini' => date('Y-m-d'),
@@ -153,6 +153,8 @@ class GeralFinanceiroList extends TPage
         }
 
         try {
+            $pag = RelatorioPaginacaoHelper::resolveParams($param);
+
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
@@ -204,46 +206,20 @@ class GeralFinanceiroList extends TPage
                 ORDER BY cad_vendedor.nome
             ";
 
-            $stmt = $conn->prepare($sql);
-            $stmt->execute($params);
-            $rows = $stmt->fetchAll(\PDO::FETCH_OBJ);
+            $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $rows   = $result['rows'];
             TTransaction::close();
 
             $this->datagrid->clear();
-            $tot_apurado     = 0;
-            $tot_comissao    = 0;
-            $tot_total       = 0;
-            $tot_premio      = 0;
-            $tot_total_geral = 0;
-            $tot_pago        = 0;
-            $tot_diferenca   = 0;
-
             foreach ($rows as $row) {
                 $this->datagrid->addItem($row);
-                $tot_apurado     += (float) $row->apurado;
-                $tot_comissao    += (float) $row->comissao;
-                $tot_total       += (float) $row->total;
-                $tot_premio      += (float) $row->premio;
-                $tot_total_geral += (float) $row->total_geral;
-                $tot_pago        += (float) $row->premio_pago;
-                $tot_diferenca   += (float) $row->diferenca;
             }
 
-            $fmt = fn($v) => 'R$ ' . number_format($v, 2, ',', '.');
-            $this->footerTotal->clearChildren();
-            $this->footerTotal->add(
-                "Apurado: {$fmt($tot_apurado)} | " .
-                "Comissão: {$fmt($tot_comissao)} | " .
-                "Total: {$fmt($tot_total)} | " .
-                "Prêmio: {$fmt($tot_premio)} | " .
-                "Total Geral: {$fmt($tot_total_geral)} | " .
-                "Prêmio Pago: {$fmt($tot_pago)} | " .
-                "Diferença: {$fmt($tot_diferenca)}"
-            );
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
 
             $this->loaded = true;
 
-            if (empty($rows)) {
+            if ($result['total'] === 0) {
                 new TMessage('info', 'Não existe resultado para este período!');
             }
 

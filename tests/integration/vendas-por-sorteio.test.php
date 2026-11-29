@@ -38,3 +38,52 @@ test('painel: alterar data para dia livre continua permitido', function () {
         assertSameValue($livre, vs_data_do_sorteio($pdo, $sid));
     });
 });
+
+function vs_renderizar_pagina(array $param = []): string
+{
+    ob_start();
+    try {
+        $page = new VendasPorSorteioList();
+        $page->onLoad($param);
+        $page->show();
+    } finally {
+        $html = (string) ob_get_clean();
+    }
+    return $html;
+}
+
+test('painel: listagem de vendas por sorteio pagina com limite de 10 registros por página', function () {
+    sd_com_extracao([], function (PDO $pdo, int $id) {
+        for ($d = 10; $d <= 14; $d++) {
+            sd_inserir_sorteio($pdo, $id, fx_hoje($d), 1000 + $d);
+        }
+
+        $totalAbertos = (int) $pdo->query("SELECT COUNT(*) FROM vw_sorteio WHERE situacao = 'A'")->fetchColumn();
+        assertTrue($totalAbertos >= 12, "Esperava >= 12 sorteios abertos, obteve {$totalAbertos}");
+
+        $contarLinhas = function (string $html): int {
+            if (!preg_match('/<tbody[^>]*>(.*?)<\/tbody>/s', $html, $m)) {
+                return 0;
+            }
+            preg_match_all('/<tr\b/', $m[1], $rows);
+            return count($rows[0]);
+        };
+
+        $htmlPag1 = vs_renderizar_pagina();
+        assertContainsText('tpagenavigation', $htmlPag1);
+        assertContainsText('method=onLoad', $htmlPag1);
+        assertContainsText('offset=10', $htmlPag1);
+        assertContainsText('tdatagrid_footer', $htmlPag1);
+        assertSameValue(10, $contarLinhas($htmlPag1), 'Página 1 deve exibir exatamente 10 linhas');
+
+        $htmlPag2 = vs_renderizar_pagina(['offset' => 10, 'page' => 2]);
+        assertContainsText('tdatagrid_footer', $htmlPag2);
+        assertSameValue(min(10, $totalAbertos - 10), $contarLinhas($htmlPag2), 'Página 2 deve exibir o restante até o limite de 10');
+
+        preg_match_all('/sorteio_id=(\d+)/', $htmlPag1, $matchesPag1);
+        preg_match_all('/sorteio_id=(\d+)/', $htmlPag2, $matchesPag2);
+        $idsPag1 = array_values(array_unique($matchesPag1[1]));
+        $idsPag2 = array_values(array_unique($matchesPag2[1]));
+        assertSameValue([], array_values(array_intersect($idsPag1, $idsPag2)), 'Páginas 1 e 2 não devem repetir sorteios');
+    });
+});

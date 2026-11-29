@@ -47,6 +47,8 @@ class ExtracaoForm extends TPage
             'S' => 'Sim',
             'N' => 'Não',
         ]);
+        $descricao->forceUppercase();
+        $abreviacao->forceUppercase();
 
         $descricao->addValidation('Descricão', new TRequiredValidator);
         $abreviacao->addValidation('descricao_mobile', new TRequiredValidator);

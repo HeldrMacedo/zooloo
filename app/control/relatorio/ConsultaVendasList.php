@@ -25,8 +25,8 @@ class ConsultaVendasList extends TPage
 {
     protected $form;
     protected $datagrid;
+    protected $pageNavigation;
     protected $panel;
-    protected $footerTotal;
     protected $loaded;
 
     public function __construct()
@@ -85,10 +85,24 @@ class ConsultaVendasList extends TPage
         $col_total     = new TDataGridColumn('total_sorteio', 'Total', 'right', '9%');
         $col_previsto  = new TDataGridColumn('previsao_premio', 'Prev. Prêmio', 'right', '9%');
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl   = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $sumAtivos = function(string $campo) {
+            return function($values, $objects) use ($campo) {
+                $soma = 0.0;
+                foreach ($objects as $obj) {
+                    if (($obj->situacao ?? '') !== 'CANCELADO') {
+                        $soma += (float) ($obj->{$campo} ?? 0);
+                    }
+                }
+                return $soma;
+            };
+        };
         $col_comissao->setTransformer($fmt_brl);
         $col_total->setTransformer($fmt_brl);
         $col_previsto->setTransformer($fmt_brl);
+        $col_comissao->setTotalFunction($sumAtivos('comissao_sorteio'));
+        $col_total->setTotalFunction($sumAtivos('total_sorteio'));
+        $col_previsto->setTotalFunction($sumAtivos('previsao_premio'));
 
         $col_data->setTransformer(fn($v) => $v ? date('d/m/Y H:i:s', strtotime($v)) : '');
 
@@ -116,12 +130,11 @@ class ConsultaVendasList extends TPage
 
         $this->datagrid->createModel();
 
-        $this->footerTotal = new TElement('div');
-        $this->footerTotal->style = 'text-align:right;padding:8px;font-weight:bold;';
+        $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onReload', $this->datagrid->getWidth());
 
         $panel = new TPanelGroup();
         $panel->add($this->datagrid)->style = 'overflow-x:auto';
-        $panel->addFooter($this->footerTotal);
+        $panel->addFooter($this->pageNavigation);
         $this->panel = $panel;
 
         $container = new TVBox;
@@ -138,7 +151,7 @@ class ConsultaVendasList extends TPage
         TSession::setValue(__CLASS__.'_filter_data', $data);
         TSession::setValue(__CLASS__.'_filter', (array) $data);
         $this->form->setData($data);
-        $this->onReload($param);
+        $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
     public function onClear($param)
@@ -147,7 +160,7 @@ class ConsultaVendasList extends TPage
         TSession::setValue(__CLASS__.'_filter', null);
         $this->form->clear();
         $this->datagrid->clear();
-        $this->footerTotal->clearChildren();
+        RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
 
         $data = (object) [
             'data_ini' => date('Y-m-d'),
@@ -163,6 +176,8 @@ class ConsultaVendasList extends TPage
         if (empty($filter)) return;
 
         try {
+            $pag = RelatorioPaginacaoHelper::resolveParams($param);
+
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
@@ -200,29 +215,17 @@ class ConsultaVendasList extends TPage
                 }
             }
 
-            $sql = 'SELECT * FROM vw_vendajb WHERE ' . implode(' AND ', $where) . ' ORDER BY data_hora DESC LIMIT 500';
-            $stmt = $conn->prepare($sql);
-            $stmt->execute($params);
-            $rows = $stmt->fetchAll(\PDO::FETCH_OBJ);
+            $sql = 'SELECT * FROM vw_vendajb WHERE ' . implode(' AND ', $where) . ' ORDER BY data_hora DESC';
+            $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $rows   = $result['rows'];
             TTransaction::close();
 
             $this->datagrid->clear();
-            $total_comissao = 0;
-            $total_venda = 0;
-            $total_previsto = 0;
-
             foreach ($rows as $row) {
                 $this->datagrid->addItem($row);
-                if ($row->situacao !== 'CANCELADO') {
-                    $total_comissao += (float)$row->comissao_sorteio;
-                    $total_venda    += (float)$row->total_sorteio;
-                    $total_previsto += (float)$row->previsao_premio;
-                }
             }
 
-            $fmt = fn($v) => 'R$ ' . number_format($v, 2, ',', '.');
-            $this->footerTotal->clearChildren();
-            $this->footerTotal->add("Comissão: {$fmt($total_comissao)} | Total: {$fmt($total_venda)} | Prev. Prêmio: {$fmt($total_previsto)}");
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
 
             $this->loaded = true;
         } catch (Exception $e) {

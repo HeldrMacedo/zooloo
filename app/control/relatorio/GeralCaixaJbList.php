@@ -20,6 +20,7 @@ class GeralCaixaJbList extends TPage
 {
     protected $form;
     protected $datagrid;
+    protected $pageNavigation;
 
     public function __construct()
     {
@@ -69,8 +70,11 @@ class GeralCaixaJbList extends TPage
         }
         $this->datagrid->createModel();
 
+        $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onReload', $this->datagrid->getWidth());
+
         $panel = new TPanelGroup();
         $panel->add($this->datagrid)->style = 'overflow-x:auto';
+        $panel->addFooter($this->pageNavigation);
 
         $container = new TVBox;
         $container->style = 'width: 100%';
@@ -85,7 +89,7 @@ class GeralCaixaJbList extends TPage
         $data = $this->form->getData();
         TSession::setValue(__CLASS__.'_filter_data', $data);
         TSession::setValue(__CLASS__.'_filter', (array) $data);
-        $this->onReload($param);
+        $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
     public function onClear($param)
@@ -94,6 +98,7 @@ class GeralCaixaJbList extends TPage
         TSession::setValue(__CLASS__.'_filter', null);
         $this->form->clear();
         $this->datagrid->clear();
+        RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, 0);
     }
 
     public function onReload($param = [])
@@ -102,6 +107,8 @@ class GeralCaixaJbList extends TPage
         if (empty($filter)) return;
 
         try {
+            $pag = RelatorioPaginacaoHelper::resolveParams($param);
+
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
@@ -140,9 +147,8 @@ class GeralCaixaJbList extends TPage
                 ORDER BY a.descricao, v.nome
             ";
 
-            $stmt = $conn->prepare($sql);
-            $stmt->execute($params);
-            $rows = $stmt->fetchAll(\PDO::FETCH_OBJ);
+            $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $rows   = $result['rows'];
             TTransaction::close();
 
             $this->datagrid->clear();
@@ -150,7 +156,9 @@ class GeralCaixaJbList extends TPage
                 $this->datagrid->addItem($row);
             }
 
-            if (empty($rows)) {
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
+
+            if ($result['total'] === 0) {
                 new TMessage('info', 'Não existe resultado para esta data!');
             }
         } catch (Exception $e) {

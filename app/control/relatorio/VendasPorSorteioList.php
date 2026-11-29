@@ -21,8 +21,8 @@ use Adianti\Wrapper\BootstrapFormBuilder;
 class VendasPorSorteioList extends TPage
 {
     protected $datagrid;
+    protected $pageNavigation;
     protected $panel;
-    protected $footerTotal;
     protected $loaded;
 
     public function __construct()
@@ -62,9 +62,11 @@ class VendasPorSorteioList extends TPage
         });
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $col_total->setTransformer($fmt_brl);
-        $col_comissao->setTransformer($fmt_brl);
-        $col_liquido->setTransformer($fmt_brl);
+        $sum     = fn($values) => array_sum((array) $values);
+        foreach ([$col_total, $col_comissao, $col_liquido] as $c) {
+            $c->setTransformer($fmt_brl);
+            $c->setTotalFunction($sum);
+        }
 
         foreach ([$col_numero, $col_extracao, $col_data, $col_hora, $col_status, $col_total, $col_comissao, $col_liquido] as $c) {
             $this->datagrid->addColumn($c);
@@ -83,15 +85,14 @@ class VendasPorSorteioList extends TPage
 
         $this->datagrid->createModel();
 
-        $this->footerTotal = new TElement('div');
-        $this->footerTotal->style = 'text-align:right;padding:8px;font-weight:bold;';
+        $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onLoad', $this->datagrid->getWidth());
 
         $this->panel = new TPanelGroup('Sorteios Abertos');
         $btn_refresh = $this->panel->addHeaderActionLink('Atualizar', new TAction([$this, 'onLoad']), 'fa:sync blue');
         $btn_refresh->class = 'btn btn-sm btn-primary';
 
         $this->panel->add($this->datagrid)->style = 'overflow-x:auto';
-        $this->panel->addFooter($this->footerTotal);
+        $this->panel->addFooter($this->pageNavigation);
 
         $container = new TVBox;
         $container->style = 'width: 100%';
@@ -103,6 +104,8 @@ class VendasPorSorteioList extends TPage
     public function onLoad($param = [])
     {
         try {
+            $pag = RelatorioPaginacaoHelper::resolveParams($param);
+
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
@@ -125,25 +128,23 @@ class VendasPorSorteioList extends TPage
                 ORDER BY vs.data_sorteio DESC, vs.hora_sorteio DESC
             ";
 
-            $stmt = $conn->query($sql);
-            $rows = $stmt->fetchAll(\PDO::FETCH_OBJ);
+            $result = RelatorioPaginacaoHelper::fetchPaginated(
+                $conn,
+                $sql,
+                [],
+                $pag['limit'],
+                $pag['offset'],
+                "SELECT COUNT(*) FROM vw_sorteio WHERE situacao = 'A'"
+            );
+            $rows = $result['rows'];
             TTransaction::close();
 
             $this->datagrid->clear();
-            $total_geral    = 0;
-            $total_comissao = 0;
-            $total_liquido  = 0;
-
             foreach ($rows as $row) {
                 $this->datagrid->addItem($row);
-                $total_geral    += (float)$row->total_sorteio;
-                $total_comissao += (float)$row->comissao;
-                $total_liquido  += (float)$row->liquido;
             }
 
-            $fmt = fn($v) => 'R$ ' . number_format($v, 2, ',', '.');
-            $this->footerTotal->clearChildren();
-            $this->footerTotal->add("Total Sorteio: {$fmt($total_geral)} | Comissão: {$fmt($total_comissao)} | Líquido: {$fmt($total_liquido)}");
+            RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
 
             $this->loaded = true;
 
