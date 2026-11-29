@@ -5,7 +5,7 @@ return [
         'language' => 'pt',
         'application' => 'template',
         'title' => 'Adianti Template 8.1',
-        'theme' => 'adminbs5',
+        'theme' => 'zoo',
         'seed' => 'odfu6asnodf8as',
         'rest_key' => 'zooloo_api_key_2025',
         'multiunit' => '0',
@@ -89,8 +89,8 @@ return [
             'use_swal' => '1'
         ],
         'theme' => [
-            'menu_dark_color' => 'rgb(29 45 83)',
-            'menu_mode'  => 'dark',
+            'menu_dark_color' => '#0f172a',
+            'menu_mode'  => 'light',
             'main_mode'  => 'light'
         ]
     ]

@@ -1,0 +1,627 @@
+/* ─── ZOO ADIANTI & BOOTSTRAP 5 OVERRIDES ──────────────────────────────────
+   Reestiliza automaticamente o shell global (sidebar, navbar, footer, login)
+   e os componentes padrão do Adianti / Bootstrap 5 sem alterar PHP legado.
+   ───────────────────────────────────────────────────────────────────────── */
+
+body.zoo-shell {
+  font-family: var(--zoo-font);
+  font-size: 14px;
+  color: var(--zoo-slate-800);
+  background-color: var(--zoo-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.zoo-shell ::selection {
+  background: var(--zoo-brand-100);
+  color: var(--zoo-brand-700);
+}
+
+.zoo-shell .main {
+  background: var(--zoo-canvas) !important;
+}
+
+/* ─── Sidebar ────────────────────────────────────────────────────────────── */
+
+#sidebar {
+  font-family: var(--zoo-font);
+}
+
+[data-menu-theme="light"] #sidebar {
+  background: var(--zoo-surface);
+  border-right: 1px solid var(--zoo-slate-100);
+  box-shadow: none;
+}
+
+[data-menu-theme="dark"] #sidebar {
+  background: var(--zoo-slate-900);
+}
+
+#sidebar .sidebar-system-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 60px;
+  padding: 0 16px;
+  font-weight: 700;
+}
+
+[data-menu-theme="light"] #sidebar .sidebar-system-name {
+  color: var(--zoo-slate-800);
+  border-bottom: 1px solid var(--zoo-slate-100) !important;
+}
+
+[data-menu-theme="dark"] #sidebar .sidebar-system-name {
+  background: rgba(0, 0, 0, 0.18);
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.sidebar-menu-title {
+  position: relative;
+  text-align: left;
+  padding: 8px 16px 4px;
+  margin: 8px 6px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+[data-menu-theme="light"] .sidebar-menu-title {
+  color: var(--zoo-slate-400);
+}
+
+[data-menu-theme="dark"] .sidebar-menu-title {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+#sidebar .sidebar-nav {
+  padding: 8px 10px 24px;
+}
+
+#sidebar a.sidebar-link {
+  padding: 9px 12px;
+  margin: 0 0 4px;
+  border-radius: var(--zoo-radius-sm);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+[data-menu-theme="light"] #sidebar a.sidebar-link {
+  color: var(--zoo-slate-600);
+}
+
+[data-menu-theme="light"] #sidebar a.sidebar-link:hover {
+  background: var(--zoo-slate-50);
+  color: var(--zoo-slate-900);
+}
+
+[data-menu-theme="light"] #sidebar a.sidebar-link[aria-expanded="true"] {
+  background: var(--zoo-brand-50);
+  color: var(--zoo-brand-700);
+  font-weight: 600;
+}
+
+[data-menu-theme="dark"] #sidebar a.sidebar-link {
+  color: #cbd5e1;
+}
+
+[data-menu-theme="dark"] #sidebar a.sidebar-link:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+[data-menu-theme="dark"] #sidebar a.sidebar-link[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+#sidebar a.sidebar-link.active,
+#sidebar a.sidebar-link.active:hover {
+  background: var(--zoo-brand-600) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  box-shadow: var(--zoo-shadow-primary);
+}
+
+#sidebar a.sidebar-link i {
+  width: 20px;
+  margin-right: 6px;
+  text-align: center;
+}
+
+/* ─── Navbar & Footer ────────────────────────────────────────────────────── */
+
+.zoo-shell .navbar {
+  min-height: 60px;
+  background: var(--zoo-surface) !important;
+  border-bottom: 1px solid var(--zoo-slate-100) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.zoo-navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.zoo-nav-btn,
+.zoo-nav-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px !important;
+  font-size: 14px !important;
+  border-radius: var(--zoo-radius-sm);
+  color: var(--zoo-slate-600) !important;
+}
+
+.zoo-nav-btn i,
+.zoo-nav-user i {
+  font-size: 1.1rem;
+  color: var(--zoo-slate-500);
+}
+
+.zoo-shell .superlight:hover:not(:disabled) {
+  background: var(--zoo-slate-50) !important;
+  border-color: var(--zoo-slate-200) !important;
+  color: var(--zoo-slate-800) !important;
+}
+
+.zoo-shell footer.footer {
+  background: var(--zoo-surface) !important;
+  border-top: 1px solid var(--zoo-slate-100) !important;
+  color: var(--zoo-slate-500);
+  padding: 0.75rem 1rem;
+  font-size: 13px;
+}
+
+/* ─── Login Page ─────────────────────────────────────────────────────────── */
+
+body.zoo-login-page .main {
+  background-color: var(--zoo-canvas) !important;
+}
+
+body.zoo-login-page .card,
+body.zoo-login-page .modal-content {
+  border-radius: var(--zoo-radius-lg);
+  border: 1px solid var(--zoo-slate-100);
+  box-shadow: var(--zoo-shadow-modal);
+  background: var(--zoo-surface);
+}
+
+body.zoo-login-page .card-header {
+  border-bottom: 1px solid var(--zoo-slate-100);
+  justify-content: center;
+  padding: 20px 24px;
+}
+
+/* ─── Cards & Panels (BootstrapFormBuilder / TPanelGroup) ────────────────── */
+
+.zoo-shell .card,
+.zoo-shell .panel {
+  background: var(--zoo-surface);
+  border: 1px solid var(--zoo-slate-100);
+  border-radius: var(--zoo-radius-lg);
+  box-shadow: var(--zoo-shadow-card);
+}
+
+.zoo-shell .card-header,
+.zoo-shell .panel-heading {
+  background: var(--zoo-surface);
+  border-bottom: 1px solid var(--zoo-slate-100);
+  padding: 16px 24px;
+  border-top-left-radius: var(--zoo-radius-lg);
+  border-top-right-radius: var(--zoo-radius-lg);
+}
+
+.zoo-shell .card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--zoo-slate-800);
+  letter-spacing: -0.01em;
+}
+
+.zoo-shell .card-body {
+  padding: 24px;
+}
+
+.zoo-shell .card-footer,
+.zoo-shell .panel-footer {
+  background: var(--zoo-slate-50);
+  border-top: 1px solid var(--zoo-slate-100);
+  padding: 14px 24px;
+  border-bottom-left-radius: var(--zoo-radius-lg);
+  border-bottom-right-radius: var(--zoo-radius-lg);
+}
+
+.zoo-shell .header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ─── Form Controls, Labels & Select2 ────────────────────────────────────── */
+
+.zoo-shell .control-label label,
+.zoo-shell .form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--zoo-slate-600);
+  margin-bottom: 4px;
+}
+
+.zoo-shell input.form-control,
+.zoo-shell select.form-control,
+.zoo-shell select.form-select,
+.zoo-shell textarea.form-control,
+.zoo-shell .tfield {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--zoo-slate-200);
+  border-radius: var(--zoo-radius);
+  background-color: var(--zoo-surface);
+  color: var(--zoo-slate-700);
+  font-family: var(--zoo-font);
+  font-size: 14px;
+  box-shadow: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.zoo-shell textarea.form-control,
+.zoo-shell textarea.tfield {
+  resize: vertical;
+}
+
+.zoo-shell input.form-control::placeholder,
+.zoo-shell textarea.form-control::placeholder,
+.zoo-shell .tfield::placeholder {
+  color: var(--zoo-slate-300);
+}
+
+.zoo-shell .input-group > .form-control:not(:last-child),
+.zoo-shell .input-group > .tfield:not(:last-child),
+.zoo-shell .tdate-group > .form-control:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.zoo-shell .input-group > .form-control:not(:first-child),
+.zoo-shell .input-group > .tfield:not(:first-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.zoo-shell .input-group-text,
+.zoo-shell .tdate-group .btn,
+.zoo-shell .tdate-group .input-group-addon {
+  border-color: var(--zoo-slate-200);
+  background-color: var(--zoo-slate-50);
+  color: var(--zoo-slate-500);
+  border-radius: var(--zoo-radius);
+}
+
+.zoo-shell .input-group > .input-group-text:last-child,
+.zoo-shell .tdate-group > .btn:last-child,
+.zoo-shell .tdate-group > .input-group-addon:last-child {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.zoo-shell .form-control:focus,
+.zoo-shell .form-select:focus,
+.zoo-shell .tfield:focus {
+  border-color: var(--zoo-brand-600) !important;
+  box-shadow: var(--zoo-focus-ring) !important;
+  outline: none;
+}
+
+.zoo-shell .form-control:disabled,
+.zoo-shell .form-control[readonly],
+.zoo-shell .form-select:disabled,
+.zoo-shell .tfield:disabled,
+.zoo-shell .tfield_disabled {
+  background-color: var(--zoo-slate-100) !important;
+  color: var(--zoo-slate-400) !important;
+  cursor: not-allowed;
+}
+
+.zoo-shell .select2-container--default .select2-selection--single,
+.zoo-shell .select2-container--default .select2-selection--multiple {
+  min-height: 40px;
+  border: 1px solid var(--zoo-slate-200);
+  border-radius: var(--zoo-radius);
+  background-color: var(--zoo-surface);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.zoo-shell .select2-container--default .select2-selection--single .select2-selection__rendered {
+  padding: 7px 14px;
+  font-size: 14px;
+  color: var(--zoo-slate-700);
+}
+
+.zoo-shell .select2-container--default .select2-selection--single .select2-selection__arrow {
+  height: 38px;
+  right: 6px;
+}
+
+.zoo-shell .select2-container--default.select2-container--focus .select2-selection--single,
+.zoo-shell .select2-container--default.select2-container--focus .select2-selection--multiple,
+.zoo-shell .select2-container--default.select2-container--open .select2-selection--single,
+.zoo-shell .select2-container--default.select2-container--open .select2-selection--multiple {
+  border-color: var(--zoo-brand-600) !important;
+  box-shadow: var(--zoo-focus-ring) !important;
+}
+
+.zoo-shell .select2-dropdown {
+  border: 1px solid var(--zoo-slate-200);
+  border-radius: var(--zoo-radius);
+  box-shadow: var(--zoo-shadow-soft);
+  overflow: hidden;
+}
+
+.zoo-shell .select2-container--default .select2-results__option--highlighted[aria-selected] {
+  background-color: var(--zoo-brand-600);
+  color: #ffffff;
+}
+
+/* ─── Buttons ────────────────────────────────────────────────────────────── */
+
+.zoo-shell .btn {
+  border-radius: var(--zoo-radius);
+  font-family: var(--zoo-font);
+  font-weight: 500;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.zoo-shell .btn:focus-visible {
+  outline: none;
+  box-shadow: var(--zoo-focus-ring);
+}
+
+.zoo-shell .btn-sm {
+  border-radius: var(--zoo-radius-sm);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.zoo-shell .btn-primary {
+  background-color: var(--zoo-brand-600);
+  border-color: var(--zoo-brand-600);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: var(--zoo-shadow-primary);
+}
+
+.zoo-shell .btn-primary:hover:not(:disabled),
+.zoo-shell .btn-primary:active:not(:disabled) {
+  background-color: var(--zoo-brand-700);
+  border-color: var(--zoo-brand-700);
+  color: #ffffff;
+}
+
+.zoo-shell .btn-default,
+.zoo-shell .btn-secondary {
+  background-color: var(--zoo-surface);
+  border-color: var(--zoo-slate-200);
+  color: var(--zoo-slate-600);
+  box-shadow: var(--zoo-shadow-card);
+}
+
+.zoo-shell .btn-default:hover:not(:disabled),
+.zoo-shell .btn-secondary:hover:not(:disabled) {
+  background-color: var(--zoo-slate-50);
+  border-color: var(--zoo-slate-300);
+  color: var(--zoo-slate-700);
+}
+
+.zoo-shell .btn-outline-primary {
+  border-color: var(--zoo-brand-600);
+  color: var(--zoo-brand-600);
+  font-weight: 600;
+}
+
+.zoo-shell .btn-outline-primary:hover:not(:disabled) {
+  background-color: var(--zoo-brand-50);
+  border-color: var(--zoo-brand-600);
+  color: var(--zoo-brand-700);
+}
+
+/* ─── Datagrids & Tables ─────────────────────────────────────────────────── */
+
+.zoo-shell .table,
+.zoo-shell table.tdatagrid_table {
+  border-collapse: collapse;
+  color: var(--zoo-slate-600);
+}
+
+.zoo-shell .table > thead > tr > th,
+.zoo-shell table.tdatagrid_table > thead > tr > th,
+.zoo-shell table.tdatagrid_table .tdatagrid_head > th {
+  padding: 10px 12px;
+  background-color: var(--zoo-slate-50);
+  border-top: 0;
+  border-bottom: 1px solid var(--zoo-slate-200);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--zoo-slate-500);
+}
+
+.zoo-shell .table > tbody > tr > td,
+.zoo-shell table.tdatagrid_table > tbody > tr > td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--zoo-slate-100);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.zoo-shell .table-hover > tbody > tr:hover > *,
+.zoo-shell table.tdatagrid_table > tbody > tr:hover > td {
+  background-color: var(--zoo-slate-50);
+}
+
+/* Paginação Adianti (TPageNavigation) */
+.zoo-shell .pagination {
+  gap: 4px;
+}
+
+.zoo-shell .pagination .page-link {
+  min-width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--zoo-slate-200);
+  border-radius: var(--zoo-radius-sm);
+  background: var(--zoo-surface);
+  color: var(--zoo-slate-600);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.zoo-shell .pagination .page-link:hover {
+  background: var(--zoo-slate-50);
+  color: var(--zoo-slate-800);
+}
+
+.zoo-shell .pagination .page-item.active .page-link {
+  background-color: var(--zoo-brand-600);
+  border-color: var(--zoo-brand-600);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: var(--zoo-shadow-primary);
+}
+
+/* ─── Abas (TNotebook / nav-tabs) ───────────────────────────────────────── */
+
+.zoo-shell .nav-tabs {
+  border-bottom: 1px solid var(--zoo-slate-200);
+  gap: 4px;
+}
+
+.zoo-shell .nav-tabs .nav-link {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--zoo-slate-500);
+}
+
+.zoo-shell .nav-tabs .nav-link:hover {
+  color: var(--zoo-slate-800);
+}
+
+.zoo-shell .nav-tabs .nav-link.active {
+  background: transparent;
+  border-bottom-color: var(--zoo-brand-600);
+  color: var(--zoo-brand-600);
+}
+
+/* ─── Modais, TWindow (.ui-dialog), Right Panel & SweetAlert2 ────────────── */
+
+.zoo-shell .modal-content,
+.zoo-shell .ui-dialog {
+  border: 1px solid var(--zoo-slate-100) !important;
+  border-radius: var(--zoo-radius-lg) !important;
+  box-shadow: var(--zoo-shadow-modal) !important;
+  background: var(--zoo-surface);
+  overflow: hidden;
+}
+
+.zoo-shell .modal-header,
+.zoo-shell .ui-dialog-titlebar {
+  background: var(--zoo-surface);
+  border-bottom: 1px solid var(--zoo-slate-100);
+  padding: 16px 24px;
+}
+
+.zoo-shell .modal-title,
+.zoo-shell .ui-dialog-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--zoo-slate-800);
+}
+
+.zoo-shell .modal-footer,
+.zoo-shell .ui-dialog-buttonpane {
+  background: var(--zoo-slate-50);
+  border-top: 1px solid var(--zoo-slate-100);
+  padding: 14px 24px;
+}
+
+.zoo-shell .modal-backdrop {
+  backdrop-filter: blur(2px);
+}
+
+.zoo-shell .right-panel {
+  border-left: 1px solid var(--zoo-slate-200);
+  box-shadow: var(--zoo-shadow-modal);
+  background: var(--zoo-canvas);
+}
+
+.zoo-shell .right-panel .container-part {
+  border-left: 1px solid var(--zoo-slate-200);
+  background: var(--zoo-canvas);
+}
+
+.zoo-shell .swal2-popup {
+  border-radius: var(--zoo-radius-lg) !important;
+  border: 1px solid var(--zoo-slate-100);
+  box-shadow: var(--zoo-shadow-modal);
+  font-family: var(--zoo-font);
+  background: var(--zoo-surface);
+  color: var(--zoo-slate-800);
+}
+
+.zoo-shell .swal2-confirm.swal2-styled {
+  background-color: var(--zoo-brand-600) !important;
+  border-radius: var(--zoo-radius) !important;
+  font-weight: 600 !important;
+  box-shadow: var(--zoo-shadow-primary) !important;
+}
+
+.zoo-shell .swal2-deny.swal2-styled,
+.zoo-shell .swal2-cancel.swal2-styled {
+  border-radius: var(--zoo-radius) !important;
+}
+
+/* ─── Dropdowns & Breadcrumbs ────────────────────────────────────────────── */
+
+.zoo-shell .dropdown-menu {
+  border: 1px solid var(--zoo-slate-100);
+  border-radius: var(--zoo-radius);
+  box-shadow: var(--zoo-shadow-soft);
+  padding: 6px;
+}
+
+.zoo-shell .dropdown-item {
+  border-radius: var(--zoo-radius-sm);
+  padding: 7px 12px;
+  font-size: 13.5px;
+  color: var(--zoo-slate-700);
+}
+
+.zoo-shell .dropdown-item:hover {
+  background: var(--zoo-slate-50);
+  color: var(--zoo-slate-900);
+}
+
+.zoo-shell ol.tbreadcrumb {
+  background: transparent;
+  padding-left: 0;
+  margin-bottom: 12px;
+}
+
+.zoo-shell ol.tbreadcrumb li a,
+.zoo-shell ol.tbreadcrumb li span {
+  font-size: 13px;
+  color: var(--zoo-slate-500);
+}
