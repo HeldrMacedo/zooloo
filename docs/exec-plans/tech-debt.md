@@ -92,3 +92,7 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       `coleta_data_inicio` a cada chamada (usar saldo acumulado se ficar lento); (d) a data de início
       é global (`cfg_parametros`): ponto que entrar depois com histórico próprio precisaria de saldo
       inicial por ponto; (e) `coleta_data_inicio` vazia = todo o histórico (preencher no deploy).
+- [ ] Coleta sem consulta no painel web: saldo por coletor/ponto e lançamentos (`mov_coleta`) só
+      existem via `ColetaRestService` (app). O allsystem não tem coleta (veio do app legado
+      `Cobranca.svc`), então não há tela de referência; reaproveitar `Coleta::saldos`/`lancamentos`
+      numa listagem em `app/control/relatorio/`.
