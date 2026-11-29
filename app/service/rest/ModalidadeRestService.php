@@ -7,6 +7,20 @@ use Adianti\Database\TFilter;
 
 class ModalidadeRestService {
     /**
+     * Jogos compostos: a trigger `func_trg_mv_jb_sorteio_atualiza_palpites` grava as linhas
+     * expandidas com o `modalidade_id` da Milhar/Centena/Dezena e aplica `cfg_palpite_cotado`
+     * por esse id. A cotação cadastrada na própria modalidade composta é ignorada.
+     */
+    private const COMPONENTES = [
+        'MC'  => ['M', 'C'],
+        'MCD' => ['M', 'C', 'D'],
+        'CD'  => ['C', 'D'],
+        'MI'  => ['M'],
+        'CI'  => ['C'],
+        'MCI' => ['M', 'C'],
+    ];
+
+    /**
      * Lista as modalidades cadastradas filtradas por filtro_banca (1=JB, 2=Quininha, 3=Seninha, 4=Lotinha).
      */
     public static function listar($param)
@@ -53,14 +67,17 @@ class ModalidadeRestService {
             $stmt->execute([':filtro_banca' => $filtro_banca]);
             $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
+            $palpitesCotados = self::palpitesCotadosPorModalidade($conn, $rows);
+
             TTransaction::close();
 
             $result = [];
             foreach ($rows as $row)
             {
+                $modalidade_id = (int) $row['modalidade_id'];
                 $result[] = [
-                    'modalidade_id'               => (int) $row['modalidade_id'],
-                    'id'                          => (int) $row['modalidade_id'],
+                    'modalidade_id'               => $modalidade_id,
+                    'id'                          => $modalidade_id,
                     'apresentacao'                => $row['apresentacao'],
                     'nome'                        => $row['apresentacao'],
                     'ordem'                       => (int) $row['ordem'],
@@ -86,6 +103,7 @@ class ModalidadeRestService {
                     'multiplicador_colocacao_03'  => (float) $row['multiplicador_colocacao_03'],
                     'multiplicador_colocacao_04'  => (float) $row['multiplicador_colocacao_04'],
                     'multiplicador_colocacao_05'  => (float) $row['multiplicador_colocacao_05'],
+                    'palpites_cotados'            => $palpitesCotados[$modalidade_id] ?? [],
                 ];
             }
 
@@ -190,7 +208,7 @@ class ModalidadeRestService {
             $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
             // Busca palpites com cotação especial (cfg_palpite_cotado)
-            $palpitesCotados = self::getPalpitesCotados($conn, array_column($rows, 'modalidade_id'));
+            $palpitesCotados = self::palpitesCotadosPorModalidade($conn, $rows);
 
             TTransaction::close();
 
@@ -252,6 +270,66 @@ class ModalidadeRestService {
         return $lista[0];
     }
 
+    /**
+     * Palpites cotados que a trigger aplica em cada modalidade, com `componente` = sigla da
+     * modalidade cujo `cfg_palpite_cotado` vale (a própria, ou M/C/D para jogos compostos).
+     * Devolve [modalidade_id => [{palpite, cotacao, componente}]].
+     */
+    private static function palpitesCotadosPorModalidade($conn, array $rows): array
+    {
+        if (empty($rows))
+        {
+            return [];
+        }
+
+        $base = self::getModalidadesBase($conn);
+        $ids  = array_map('intval', array_merge(array_column($rows, 'modalidade_id'), array_values($base)));
+        $cotados = self::getPalpitesCotados($conn, array_values(array_unique($ids)));
+
+        $result = [];
+        foreach ($rows as $row)
+        {
+            $id    = (int) $row['modalidade_id'];
+            $sigla = trim((string) $row['abreviacao']);
+            $origens = isset(self::COMPONENTES[$sigla])
+                ? array_map(fn ($comp) => [$comp, $base[$comp] ?? null], self::COMPONENTES[$sigla])
+                : [[$sigla, $id]];
+
+            $lista = [];
+            foreach ($origens as [$componente, $origemId])
+            {
+                foreach ($origemId ? ($cotados[$origemId] ?? []) : [] as $c)
+                {
+                    $lista[] = $c + ['componente' => $componente];
+                }
+            }
+            $result[$id] = $lista;
+        }
+        return $result;
+    }
+
+    /**
+     * Modalidades base que a trigger usa para os jogos compostos: Milhar (`jogo_id = 2`),
+     * Centena e Dezena; a de menor id, como nas triggers
+     * (migration 2026-11-29_modalidade_base_deterministica.sql).
+     */
+    private static function getModalidadesBase($conn): array
+    {
+        $stmt = $conn->query(
+            "SELECT TRIM(j.abreviacao) AS sigla, MIN(m.modalidade_id) AS modalidade_id
+             FROM int_jogo j
+             JOIN cad_modalidade m ON m.jogo_id = j.jogo_id
+             WHERE (TRIM(j.abreviacao) = 'M' AND j.jogo_id = 2) OR TRIM(j.abreviacao) IN ('C', 'D')
+             GROUP BY TRIM(j.abreviacao)"
+        );
+        $base = [];
+        foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $r)
+        {
+            $base[$r['sigla']] = (int) $r['modalidade_id'];
+        }
+        return $base;
+    }
+
     private static function getPalpitesCotados($conn, array $modalidade_ids)
     {
         if (empty($modalidade_ids))
@@ -270,7 +348,7 @@ class ModalidadeRestService {
         foreach ($rows as $r)
         {
             $map[(int) $r['modalidade_id']][] = [
-                'palpite' => $r['palpite'],
+                'palpite' => trim((string) $r['palpite']),
                 'cotacao' => (float) $r['cotacao'],
             ];
         }

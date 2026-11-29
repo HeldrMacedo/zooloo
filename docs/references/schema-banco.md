@@ -65,7 +65,9 @@
 - `trg_mv_jb_sorteio` (`func_trg_mv_jb_sorteio_atualiza_palpites`) — expande os palpites em
   `mov_jb_sort_palpite` com o prêmio de cada colocação (`multiplicador × valor_palpites`).
   `valor_palpites` precisa ser o valor de uma aposta numa colocação — ver
-  [dominio.md § Valor do palpite](../product-specs/dominio.md)
+  [dominio.md § Valor do palpite](../product-specs/dominio.md). Nos compostos (`MC`, `MCD`,
+  `CD`, `MI`, `CI`, `MCI`) as linhas expandidas levam o `modalidade_id` da Milhar/Centena/Dezena
+  base (menor id), e é por ele que `cfg_palpite_cotado` é aplicado
 
 ## Migrations versionadas
 
@@ -76,5 +78,10 @@
 - `app/migrations/2026-11-15_sorteios_abertos.sql` — 7 sorteios abertos por extração (função,
   triggers acima e índice único); aborta se já houver abertos duplicados (idempotente; aplicada em
   `applications` e `teste`)
+- `app/migrations/2026-11-29_modalidade_base_deterministica.sql` —
+  `func_trg_mv_jb_sorteio_atualiza_palpites` e `func_trg_mov_jb_sorteio_previsao` escolhem a
+  Milhar/Centena/Dezena base dos jogos compostos pela de menor `modalidade_id` (antes `SELECT
+  ... INTO` sem `ORDER BY`); mesma regra de `ModalidadeRestService::listar` (idempotente;
+  aplicada em `applications` e `teste`)
 
 DDL parcial antigo (só `system_users`, `cad_vendedor`): `docs/references/ddl-parcial.md`.

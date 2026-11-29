@@ -65,8 +65,25 @@ Body: `{ terminal_id, nome_cliente?, fone_cliente?, jogos: [...] }`. Cada jogo:
 O backend calcula `total_sorteio` e `valor_palpites` (valor de uma aposta numa colocação, base
 de previsão e pagamento) — regra em
 [dominio.md § Valor do palpite](../product-specs/dominio.md). A resposta (igual a `detalhe`)
-traz por item `valor_palpites`, `total_sorteio` e `previsao_premio`; para exibir o valor pago
-pelo item use `total_sorteio`.
+traz por item `modalidade_sigla` (`int_jogo.abreviacao`), `palpites` (array com os palpites
+brutos gravados em `mov_jb_sorteio`), `valor_palpites`, `total_sorteio` e `previsao_premio`;
+para exibir o valor pago pelo item use `total_sorteio`.
+
+`registrar` recusa modalidades sem apuração em `func_trg_mv_sorteio_regular` (`PS` sem
+sufixo e `DDCOMB`) com `Modalidade X não pode ser vendida: o sorteio não apura este jogo`.
+
+### `ModalidadeRestService::listar`
+
+Body: `{ filtro_banca?: int }` (padrão `1` = JB). Além dos campos de `cad_modalidade` e
+`int_jogo` (`abreviacao`/`sigla`, `tamanho_max`/`digitos`, `qtd_colocacao_premio`), retorna
+`palpites_cotados`: lista de `{ palpite, cotacao, componente }` ativos em `cfg_palpite_cotado`
+que a trigger aplica na modalidade (aviso informativo no app; aplicação da cotação continua na
+trigger do banco). `cotacao` é o percentual do prêmio (`premio * cotacao / 100`). `componente`
+é a sigla da modalidade de onde vem o registro: a própria, ou `M`/`C`/`D` nos jogos compostos
+(`MC`, `MCD`, `CD`, `MI`, `CI`, `MCI`), porque a trigger grava as linhas expandidas com o
+`modalidade_id` da Milhar/Centena/Dezena — cotação cadastrada na própria composta não vale e
+não é devolvida. O app compara pelo fim do palpite (MC/MCD/CD) ou por arranjo dos dígitos
+(invertidas).
 
 ### `SorteioRestService::abertos` e `::datas`
 

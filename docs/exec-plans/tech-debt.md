@@ -43,6 +43,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 ## TODOs de produto
 
+- [ ] **`PS` sem sufixo e `DDCOMB` sem apuração:** existem em `int_jogo`, mas
+      `func_trg_mv_sorteio_regular` não tem ramo para eles. `BilheteRestService::registrar`
+      recusa a venda (`SEM_APURACAO`). Decidir com o negócio: implementar o ramo na trigger
+      ou desativar os jogos em `int_jogo`.
+
 - [ ] Ao deixar um Gerente inativo, deixar também o usuário do sistema inativo (parcial na list).
 - [ ] `ResultadoForm`: verificar o horário limite da extração (data + hora) antes de salvar.
 - [ ] Auth pré-produção: `debug='0'`, `cors_allowed_origins` explícito, binding

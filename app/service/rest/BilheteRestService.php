@@ -8,6 +8,12 @@ use Adianti\Database\TFilter;
 class BilheteRestService
 {
     /**
+     * Jogos sem ramo em `func_trg_mv_sorteio_regular`: a aposta nunca seria premiada.
+     * Só `PS1/2` e `PS1/5` são apurados; `PS` sem sufixo e `DDCOMB` ficam bloqueados.
+     */
+    private const SEM_APURACAO = ['PS', 'DDCOMB'];
+
+    /**
      * Registra um novo bilhete JB.
      *
      * Body esperado:
@@ -72,6 +78,10 @@ class BilheteRestService
                 self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
 
                 $jogo_info = self::getJogoDaModalidade($modalidade_id);
+                if (in_array($jogo_info['abreviacao'], self::SEM_APURACAO, true))
+                {
+                    throw new Exception("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
+                }
                 $valores   = ApostaValorCalculator::calcular(
                     $jogo_info['abreviacao'], (int) $jogo_info['qtd_colocacao_premio'],
                     $palpites, $col_ini, $col_fim, $valor_palpite, $rateado
@@ -291,10 +301,12 @@ class BilheteRestService
                         js.valor_palpites, js.total_sorteio,
                         js.sorteado, js.sorteado_valor, js.previsao_premio,
                         m.apresentacao AS modalidade_apresentacao,
+                        TRIM(j.abreviacao) AS modalidade_sigla,
                         ms.data_sorteio, ms.sorteio_numero,
                         COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao
                  FROM mov_jb_sorteio js
                  JOIN cad_modalidade m ON m.modalidade_id = js.modalidade_id
+                 JOIN int_jogo j ON j.jogo_id = m.jogo_id
                  JOIN mov_sorteio ms ON ms.sorteio_id = js.sorteio_id
                  JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
                  WHERE js.jb_id = :jb_id
@@ -328,6 +340,7 @@ class BilheteRestService
                         'extracao_descricao'     => $s['extracao_descricao'],
                         'modalidade_id'          => (int) $s['modalidade_id'],
                         'modalidade_apresentacao'=> $s['modalidade_apresentacao'],
+                        'modalidade_sigla'       => trim((string) ($s['modalidade_sigla'] ?? '')),
                         'palpites'               => explode(',', $s['palpites']),
                         'colocao_inicial'        => (int) $s['colocao_inicial'],
                         'colocao_final'          => (int) $s['colocao_final'],
