@@ -19,9 +19,20 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   restringir a perfil administrativo antes de qualquer uso pelo app.
 
 - [ ] **Fechamento do dia (`mov_fechamento_dia`):** só bloqueia **venda**. Cancelamento de bilhete
-      do dia já fechado continua permitido (o resumo impresso no fechamento pode mudar depois) e não
-      há como reabrir o dia sem SQL. Decidir com o negócio: bloquear cancelamento? tela no painel
+      do dia já fechado continua permitido (o comprovante reimpresso é o retrato gravado no
+      fechamento, mas o caixa ao vivo passa a divergir dele) e não há como reabrir o dia sem SQL. Decidir com o negócio: bloquear cancelamento? tela no painel
       Adianti para reabrir? (o legado reabria por nova autenticação / primeiro login do dia seguinte).
+
+- [ ] **Validações de negócio viram `Erro interno` em produção.** Só `BusinessException` tem a
+      mensagem exposta pelo `rest.php` (hoje: período do caixa e fechamento do dia). As demais
+      mensagens de `BilheteRestService` (sorteio encerrado, limite de venda/palpite, tempo de
+      cancelamento...) ainda são `Exception` e chegam ao app como "Erro interno" com `debug='0'`.
+      Migrar para `BusinessException` as que forem seguras para o usuário.
+
+- [ ] **`CURRENT_DATE` com o banco em UTC** vira o dia às 21h de Brasília. Corrigido em
+      `BilheteRestService` (numeração do bilhete e limite diário de cancelamentos). Ainda usam:
+      `ResultadoRestService::recentes` e `ResultadoList` (sorteios do dia). Trocar por data do PHP
+      ou `(now() AT TIME ZONE 'America/Sao_Paulo')::date`.
 
 ## Verificação mecânica
 

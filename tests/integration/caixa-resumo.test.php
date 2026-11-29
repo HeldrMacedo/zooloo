@@ -71,3 +71,73 @@ test('rest caixa: por_modalidade agrupa vendas ativas com sigla e apresentação
         }
     });
 });
+
+/** Marca o prêmio do bilhete como pago (valor em reais). */
+function cx_pagar_premio(PDO $pdo, int $jbId, float $valor): void
+{
+    $pdo->prepare("UPDATE mov_jb_sorteio SET sorteado_pago = 'S', sorteado_valor_pago = ? WHERE jb_id = ?")
+        ->execute([$valor, $jbId]);
+}
+
+test('rest caixa: totais de cancelado, prêmios, líquido e saldo seguem as fórmulas documentadas', function () {
+    sd_com_extracao([], function (PDO $pdo, int $id) {
+        $antes = cx_resumo();
+        $sid = sd_sorteio_na_data($pdo, $id, fx_hoje());
+        $ativo = cx_bilhete($pdo, $sid, 'N', 0.10);
+        cx_bilhete($pdo, $sid, 'N', 0.20);
+        cx_bilhete($pdo, $sid, 'S', 0.40);
+        cx_pagar_premio($pdo, $ativo, 7.35);
+        $r = cx_resumo();
+
+        assertSameValue(round($antes['total_vendido'] + 3, 2), $r['total_vendido']);
+        assertSameValue(round($antes['total_cancelado'] + 1, 2), $r['total_cancelado']);
+        assertSameValue(round($antes['total_premios_pagos'] + 7.35, 2), $r['total_premios_pagos']);
+        assertSameValue(round($antes['total_comissao'] + 0.30, 2), $r['total_comissao']);
+        assertSameValue(round($r['total_vendido'] - $r['total_cancelado'], 2), $r['total_liquido']);
+        assertSameValue(round($r['total_liquido'] - $r['total_premios_pagos'], 2), $r['saldo_liquido']);
+    });
+});
+
+test('rest caixa: valores em dinheiro saem arredondados a 2 casas', function () {
+    sd_com_extracao([], function (PDO $pdo, int $id) {
+        $sid = sd_sorteio_na_data($pdo, $id, fx_hoje());
+        cx_bilhete($pdo, $sid, 'N', 0.10);
+        cx_bilhete($pdo, $sid, 'N', 0.20);
+        $r = cx_resumo();
+        foreach (['total_vendido', 'total_cancelado', 'total_liquido', 'total_comissao', 'total_premios_pagos', 'saldo_liquido'] as $campo) {
+            assertSameValue(round($r[$campo], 2), $r[$campo], "{$campo} arredondado");
+        }
+    });
+});
+
+test('rest caixa: data_fim é inclusiva até 23:59:59 e o dia seguinte fica de fora', function () {
+    sd_com_extracao([], function (PDO $pdo, int $id) {
+        $sid = sd_sorteio_na_data($pdo, $id, fx_hoje());
+        $periodo = ['data_inicio' => fx_hoje(-2), 'data_fim' => fx_hoje(-2)];
+        $antes = cx_resumo($periodo);
+        cx_bilhete($pdo, $sid, 'N', 0, fx_hoje(-2) . ' 23:59:59');
+        cx_bilhete($pdo, $sid, 'N', 0, fx_hoje(-1) . ' 00:00:00');
+        $depois = cx_resumo($periodo);
+
+        assertSameValue($antes['qtde_bilhetes'] + 1, $depois['qtde_bilhetes']);
+    });
+});
+
+test('rest caixa: `dias` usa a data do servidor e devolve o período resolvido', function () {
+    $r = cx_resumo(['dias' => 7]);
+    assertSameValue(fx_hoje(-6), $r['data_inicio']);
+    assertSameValue(fx_hoje(), $r['data_fim']);
+});
+
+test('rest caixa: linhas por extração e por modalidade trazem o id (chave estável)', function () {
+    sd_com_extracao([], function (PDO $pdo, int $id) {
+        $sid = sd_sorteio_na_data($pdo, $id, fx_hoje());
+        cx_bilhete($pdo, $sid, 'N', 0);
+        $r = cx_resumo();
+        $ext = array_values(array_filter($r['por_extracao'], fn ($e) => $e['extracao_id'] === $id));
+        assertSameValue(1, count($ext), 'extração de teste aparece uma vez, pelo id');
+        foreach ($r['por_modalidade'] as $m) {
+            assertTrue(is_int($m['modalidade_id']) && $m['modalidade_id'] > 0, 'modalidade_id presente');
+        }
+    });
+});

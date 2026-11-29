@@ -54,9 +54,12 @@ class BilheteRestService
 
             $vendedor = self::getVendedor($usuario_id);
 
-            if (FechamentoDiaRestService::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id))
+            // Lock compartilhado com `fechar`: a venda ou entra antes do fechamento (e no retrato
+            // do comprovante) ou enxerga o dia fechado. Ver FechamentoDia.
+            FechamentoDia::travarVenda(TTransaction::get(), (int) $vendedor->vendedor_id);
+            if (FechamentoDia::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id))
             {
-                throw new Exception('Dia fechado. Novas vendas só a partir do próximo dia.');
+                throw new BusinessException('Dia fechado. Novas vendas só a partir do próximo dia.');
             }
 
             self::validarTerminal($terminal_id, $vendedor->vendedor_id);
@@ -238,9 +241,14 @@ class BilheteRestService
                 $stmt = $conn->prepare(
                     "SELECT COUNT(*) FROM mov_jb
                      WHERE vendedor_id = :vid AND cancelado = 'S'
-                       AND data_cancelamento::date = CURRENT_DATE"
+                       AND data_cancelamento >= :hoje AND data_cancelamento < :amanha"
                 );
-                $stmt->execute([':vid' => $vendedor->vendedor_id]);
+                // Dia local (America/Sao_Paulo), como data_cancelamento é gravada; o banco roda em UTC.
+                $stmt->execute([
+                    ':vid'    => $vendedor->vendedor_id,
+                    ':hoje'   => date('Y-m-d'),
+                    ':amanha' => date('Y-m-d', strtotime('+1 day')),
+                ]);
                 $qtde_cancelados = (int) $stmt->fetchColumn();
 
                 if ($qtde_cancelados >= (int) $vendedor->pode_cancelar_qtde)
@@ -533,9 +541,14 @@ class BilheteRestService
         $conn = TTransaction::get();
         $stmt = $conn->prepare(
             "SELECT COALESCE(MAX(bilhete_numero), 0) + 1 FROM mov_jb
-             WHERE vendedor_id = :vid AND DATE(data_hora) = CURRENT_DATE"
+             WHERE vendedor_id = :vid AND data_hora >= :hoje AND data_hora < :amanha"
         );
-        $stmt->execute([':vid' => $vendedor_id]);
+        // Dia local (America/Sao_Paulo), como data_hora é gravada; o banco roda em UTC.
+        $stmt->execute([
+            ':vid'    => $vendedor_id,
+            ':hoje'   => date('Y-m-d'),
+            ':amanha' => date('Y-m-d', strtotime('+1 day')),
+        ]);
         return (int) $stmt->fetchColumn();
     }
 

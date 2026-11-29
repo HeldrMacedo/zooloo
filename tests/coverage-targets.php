@@ -7,4 +7,8 @@
 return [
     'app/service/jb/SorteioDisponibilidade.php',
     'app/service/rest/SorteioRestService.php',
+    'app/service/jb/CaixaResumo.php',
+    'app/service/jb/FechamentoDia.php',
+    'app/service/rest/CaixaRestService.php',
+    'app/service/rest/FechamentoDiaRestService.php',
 ];

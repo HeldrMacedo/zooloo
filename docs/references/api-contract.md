@@ -32,6 +32,11 @@ Tokens:
 Segurança em `rest.php`: CORS por `security.cors_allowed_origins` (`['*']` só em dev); sem
 `Authorization` -> 401 JSON; erro interno não vaza mensagem com `debug='0'`.
 
+Erros de regra de negócio (`BusinessException`, `app/lib/util/`) respondem **HTTP 422** com
+`{ status: 'error', data: '<mensagem para o usuário>' }` mesmo com `debug='0'`. Hoje: período
+inválido do caixa, `Dia fechado...` e `O dia mudou...`. As demais validações ainda usam `Exception`
+e viram `Erro interno` em produção (ver `tech-debt.md`).
+
 Doc completa do fluxo (diagrama, checklist de produção):
 `../app-zooloo/docs/design-docs/autenticacao.md`.
 
@@ -55,15 +60,22 @@ Doc completa do fluxo (diagrama, checklist de produção):
 Resumo financeiro do **vendedor autenticado** (nunca aceita `vendedor_id` do cliente). Base de
 Caixa, Movimento do dia e Comissão do app.
 
-Body (todos opcionais): `data_inicio`, `data_fim` (`YYYY-MM-DD`; `data_fim` ausente = `data_inicio`),
-ou `data` (contrato antigo, vale para os dois extremos). Sem nada = hoje. Erros: formato inválido,
-`data_inicio` posterior a `data_fim`, período acima de 93 dias.
+Body (todos opcionais), em ordem de prioridade: `data_inicio`, `data_fim` (`YYYY-MM-DD`; `data_fim`
+ausente = `data_inicio`); `data` (contrato antigo, vale para os dois extremos); `dias` (1–93: os
+últimos N dias terminando **hoje no servidor** — o app usa para "7 dias"/"30 dias", sem depender do
+relógio do aparelho). Sem nada = hoje no servidor. Erros (422): formato inválido, `data_inicio`
+posterior a `data_fim`, período acima de 93 dias, `dias` fora de 1–93.
 
 Resposta: `data` (= `data_inicio`), `data_inicio`, `data_fim`, `vendedor_id`, `vendedor_nome`,
 `exibe_comissao` (`S`/`N` — o app esconde comissão quando `N`), `qtde_bilhetes`, `qtde_cancelados`,
 `total_vendido`, `total_cancelado`, `total_liquido`, `total_comissao`, `total_premios_pagos`,
-`saldo_liquido`, `por_extracao[]` (`extracao_descricao`, `qtde_bilhetes`, `total_vendido`),
-`por_modalidade[]` (`modalidade`, `sigla`, `qtde_bilhetes`, `total_vendido`).
+`saldo_liquido`, `por_extracao[]` (`extracao_id`, `extracao_descricao`, `qtde_bilhetes`,
+`total_vendido`), `por_modalidade[]` (`modalidade_id`, `modalidade`, `sigla`, `qtde_bilhetes`,
+`total_vendido`). Valores em reais, arredondados a 2 casas.
+
+Fórmulas (`app/service/jb/CaixaResumo.php`): `total_liquido = total_vendido - total_cancelado`;
+`saldo_liquido = total_liquido - total_premios_pagos` — a comissão **não** é descontada do saldo,
+vem à parte em `total_comissao`.
 
 Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma prêmios pagos dos
 bilhetes **vendidos** no período (data da venda, não do pagamento); `por_extracao` e
@@ -72,16 +84,24 @@ bilhetes **vendidos** no período (data da venda, não do pagamento); `por_extra
 ### `FechamentoDiaRestService`
 
 Fechamento manual do dia do **vendedor autenticado** (legado: `FechamentoDiaManualActivity`).
-Sem parâmetros; o dia é sempre hoje em America/Sao_Paulo.
+O dia é sempre hoje em America/Sao_Paulo (data do servidor).
 
-- `situacao` → `{ data, fechado, fechado_em, ja_fechado: false }`.
-- `fechar` → idempotente. Mesma forma, mais `resumo` (= `CaixaRestService::resumo` de hoje, para o
-  comprovante). `ja_fechado: true` quando o dia já estava fechado; `fechado_em` mantém o instante
-  original.
+- `situacao` → só leitura. `{ data, fechado, fechado_em, ja_fechado }` (`ja_fechado` = `fechado`).
+  Com o dia fechado traz também `resumo`: o **retrato gravado no fechamento** (não é recalculado).
+  É o que a reimpressão do comprovante usa.
+- `fechar` → idempotente. Body opcional `data` (`YYYY-MM-DD`, o dia que o usuário viu na tela): se
+  não for hoje no servidor responde 422 `O dia mudou desde que a tela foi aberta...` e não fecha
+  nada. Resposta: a mesma forma de `situacao`, sempre com `resumo` (= `CaixaRestService::resumo` de
+  hoje no instante do fechamento, gravado em `mov_fechamento_dia.resumo`). `ja_fechado: true` quando
+  o dia já estava fechado; `fechado_em` e `resumo` mantêm os originais.
 
-Efeito: com o dia fechado, `BilheteRestService::registrar` responde erro `Dia fechado. Novas vendas
+Efeito: com o dia fechado, `BilheteRestService::registrar` responde 422 `Dia fechado. Novas vendas
 só a partir do próximo dia.` A trava é por vendedor e por data: o dia seguinte abre sozinho e não há
-"reabrir" pela API. Cancelamento e reimpressão **não** são bloqueados (ver `tech-debt.md`).
+"reabrir" pela API. Cancelamento **não** é bloqueado (ver `tech-debt.md`).
+
+Concorrência (`app/service/jb/FechamentoDia.php`): venda e fechamento do mesmo vendedor são
+serializados por advisory lock de transação (venda compartilhado, fechamento exclusivo). Uma venda
+ou entra antes do fechamento — e no `resumo` gravado — ou é recusada; nunca passa depois.
 
 ### `BilheteRestService::registrar`
 

@@ -9,39 +9,17 @@ use Adianti\Database\TFilter;
  * Fechamento manual do dia do vendedor autenticado.
  *
  * Fechar o dia bloqueia novas vendas (`BilheteRestService::registrar`) até o dia seguinte.
- * A trava é por data (America/Sao_Paulo): não há "reabrir" pela API.
+ * A trava é por data (America/Sao_Paulo): não há "reabrir" pela API. Regras de concorrência
+ * em `FechamentoDia`.
  */
 class FechamentoDiaRestService
 {
     /**
-     * Situação do dia de hoje: `{ data, fechado, fechado_em }`.
+     * Situação do dia de hoje: `{ data, fechado, fechado_em, ja_fechado, resumo? }`.
+     * Só leitura. Com o dia fechado devolve `resumo` = retrato gravado no fechamento
+     * (é o que a reimpressão do comprovante usa).
      */
     public static function situacao($param)
-    {
-        try
-        {
-            $usuario_id = $param['_auth']['id'] ?? null;
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
-
-            TTransaction::open('permission');
-            $vendedor = self::getVendedor($usuario_id);
-            $fechado_em = self::fechadoEm(TTransaction::get(), (int) $vendedor->vendedor_id, date('Y-m-d'));
-            TTransaction::close();
-
-            return self::montar(date('Y-m-d'), $fechado_em, false);
-        }
-        catch (Exception $e)
-        {
-            TTransaction::rollback();
-            throw $e;
-        }
-    }
-
-    /**
-     * Fecha o dia de hoje (idempotente) e devolve o resumo do dia para o comprovante.
-     * `ja_fechado` indica que o dia já estava fechado (o instante original é mantido).
-     */
-    public static function fechar($param)
     {
         try
         {
@@ -51,27 +29,17 @@ class FechamentoDiaRestService
             $hoje = date('Y-m-d');
 
             TTransaction::open('permission');
-            $vendedor    = self::getVendedor($usuario_id);
-            $vendedor_id = (int) $vendedor->vendedor_id;
-            $conn        = TTransaction::get();
+            $vendedor = self::getVendedor($usuario_id);
+            $conn     = TTransaction::get();
+            $fechamento = FechamentoDia::buscar($conn, (int) $vendedor->vendedor_id, $hoje);
 
-            $stmt = $conn->prepare(
-                "INSERT INTO mov_fechamento_dia (vendedor_id, data_referencia, data_hora)
-                 VALUES (:vid, :data, :agora)
-                 ON CONFLICT (vendedor_id, data_referencia) DO NOTHING"
-            );
-            $stmt->execute([':vid' => $vendedor_id, ':data' => $hoje, ':agora' => date('Y-m-d H:i:s')]);
-            $ja_fechado = $stmt->rowCount() === 0;
-
-            $fechado_em = self::fechadoEm($conn, $vendedor_id, $hoje);
+            $r = self::montar($hoje, $fechamento['fechado_em'] ?? null, $fechamento !== null);
+            if ($fechamento !== null)
+            {
+                $r['resumo'] = $fechamento['resumo'] ?? CaixaResumo::calcular($conn, $vendedor, $hoje, $hoje);
+            }
             TTransaction::close();
 
-            $r = self::montar($hoje, $fechado_em, $ja_fechado);
-            $r['resumo'] = CaixaRestService::resumo([
-                '_auth'       => $param['_auth'],
-                'data_inicio' => $hoje,
-                'data_fim'    => $hoje,
-            ]);
             return $r;
         }
         catch (Exception $e)
@@ -82,21 +50,54 @@ class FechamentoDiaRestService
     }
 
     /**
-     * Usado por `BilheteRestService::registrar` dentro da transação já aberta.
+     * Fecha o dia de hoje (idempotente) e devolve o retrato do resumo gravado no fechamento.
+     * `ja_fechado` indica que o dia já estava fechado (instante e resumo originais são mantidos).
+     *
+     * `data` (opcional, `Y-m-d`): o dia que o usuário viu na tela. Se não for hoje no servidor
+     * (tela aberta desde ontem), recusa em vez de fechar um dia que ele não confirmou.
      */
-    public static function diaFechado($conn, int $vendedor_id, ?string $data = null): bool
+    public static function fechar($param)
     {
-        return self::fechadoEm($conn, $vendedor_id, $data ?? date('Y-m-d')) !== null;
-    }
+        try
+        {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            if (!$usuario_id) throw new Exception('Usuário não autenticado');
 
-    private static function fechadoEm($conn, int $vendedor_id, string $data): ?string
-    {
-        $stmt = $conn->prepare(
-            "SELECT data_hora FROM mov_fechamento_dia WHERE vendedor_id = :vid AND data_referencia = :data"
-        );
-        $stmt->execute([':vid' => $vendedor_id, ':data' => $data]);
-        $valor = $stmt->fetchColumn();
-        return $valor === false ? null : (string) $valor;
+            $hoje = date('Y-m-d');
+
+            if (isset($param['data']) && $param['data'] !== $hoje)
+            {
+                throw new BusinessException('O dia mudou desde que a tela foi aberta. Confira e tente de novo.');
+            }
+
+            TTransaction::open('permission');
+            $vendedor    = self::getVendedor($usuario_id);
+            $vendedor_id = (int) $vendedor->vendedor_id;
+            $conn        = TTransaction::get();
+
+            // Espera as vendas em andamento; novas vendas esperam este commit.
+            FechamentoDia::travarFechamento($conn, $vendedor_id);
+
+            $fechou = FechamentoDia::inserir($conn, $vendedor_id, $hoje, date('Y-m-d H:i:s'));
+            $fechamento = FechamentoDia::buscar($conn, $vendedor_id, $hoje);
+            $resumo = $fechamento['resumo'] ?? null;
+
+            if ($resumo === null)
+            {
+                $resumo = CaixaResumo::calcular($conn, $vendedor, $hoje, $hoje);
+                FechamentoDia::gravarResumo($conn, $vendedor_id, $hoje, $resumo);
+            }
+            TTransaction::close();
+
+            $r = self::montar($hoje, $fechamento['fechado_em'], !$fechou);
+            $r['resumo'] = $resumo;
+            return $r;
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
     }
 
     private static function montar(string $data, ?string $fechado_em, bool $ja_fechado): array

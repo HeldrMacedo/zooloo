@@ -111,6 +111,12 @@ class AdiantiRestServer
             }
             return json_encode(['status' => 'success', 'data' => $response]);
         }
+        catch (BusinessException $e)
+        {
+            // Regra de negócio: a mensagem é para o usuário, mesmo sem debug.
+            if (200 === http_response_code()) http_response_code(422);
+            return json_encode(['status' => 'error', 'data' => $e->getMessage()]);
+        }
         catch (Exception $e)
         {
             if (200 === http_response_code()) http_response_code(500);

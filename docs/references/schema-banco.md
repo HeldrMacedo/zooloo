@@ -88,5 +88,17 @@
   `vendedor_id` + `data_referencia`, único); o registro bloqueia novas vendas do vendedor no dia
   (`FechamentoDiaRestService`, `BilheteRestService::registrar`) (idempotente; aplicada em
   `applications` e `teste`)
+- `app/migrations/2026-11-29_fechamento_dia_resumo.sql` — `mov_fechamento_dia.resumo` (`json`:
+  retrato de `CaixaResumo::calcular` gravado no fechamento, devolvido na reimpressão) e `DEFAULT`
+  de `data_hora` em America/Sao_Paulo (idempotente; aplicada em `applications` e `teste`).
+  **Aplicar antes de publicar o código** que a usa.
+- `app/migrations/2026-11-29_mov_jb_vendedor_data_hora_idx.sql` — índice
+  `idx_mov_jb_vendedor_data_hora (vendedor_id, data_hora)` para os relatórios do vendedor e a
+  numeração diária do bilhete. `CREATE INDEX CONCURRENTLY`, sem transação (idempotente; aplicada
+  em `applications` e `teste`)
+
+**Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
+`2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
+falha (`relation "mov_fechamento_dia" does not exist`).
 
 DDL parcial antigo (só `system_users`, `cad_vendedor`): `docs/references/ddl-parcial.md`.

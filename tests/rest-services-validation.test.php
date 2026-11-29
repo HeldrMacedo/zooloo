@@ -27,6 +27,9 @@ namespace Adianti\Database {
 }
 
 namespace {
+require_once __DIR__ . '/../app/lib/util/BusinessException.php';
+require_once __DIR__ . '/../app/service/jb/CaixaResumo.php';
+require_once __DIR__ . '/../app/service/jb/FechamentoDia.php';
 require_once __DIR__ . '/../app/service/rest/BilheteRestService.php';
 require_once __DIR__ . '/../app/service/rest/CaixaRestService.php';
 require_once __DIR__ . '/../app/service/rest/FechamentoDiaRestService.php';
@@ -93,11 +96,50 @@ test('caixa.resumo recusa período maior que 93 dias', function () {
     );
 });
 
-test('caixa.resolverPeriodo: sem parâmetros usa hoje; `data` legado vale para os dois extremos', function () {
-    assertSameValue([date('Y-m-d'), date('Y-m-d')], CaixaRestService::resolverPeriodo([]));
-    assertSameValue(['2026-11-20', '2026-11-20'], CaixaRestService::resolverPeriodo(['data' => '2026-11-20']));
-    assertSameValue(['2026-11-01', '2026-11-20'], CaixaRestService::resolverPeriodo(['data_inicio' => '2026-11-01', 'data_fim' => '2026-11-20']));
-    assertSameValue(['2026-11-05', '2026-11-05'], CaixaRestService::resolverPeriodo(['data_inicio' => '2026-11-05']));
+test('caixa.periodo: sem parâmetros usa hoje; `data` legado vale para os dois extremos', function () {
+    assertSameValue([date('Y-m-d'), date('Y-m-d')], CaixaResumo::periodo([]));
+    assertSameValue(['2026-11-20', '2026-11-20'], CaixaResumo::periodo(['data' => '2026-11-20']));
+    assertSameValue(['2026-11-01', '2026-11-20'], CaixaResumo::periodo(['data_inicio' => '2026-11-01', 'data_fim' => '2026-11-20']));
+    assertSameValue(['2026-11-05', '2026-11-05'], CaixaResumo::periodo(['data_inicio' => '2026-11-05']));
+});
+
+test('caixa.periodo: `dias` conta os últimos N dias terminando hoje no servidor', function () {
+    $hoje = date('Y-m-d');
+    assertSameValue([$hoje, $hoje], CaixaResumo::periodo(['dias' => 1]));
+    assertSameValue([date('Y-m-d', strtotime('-6 day')), $hoje], CaixaResumo::periodo(['dias' => '7']));
+    assertSameValue([date('Y-m-d', strtotime('-92 day')), $hoje], CaixaResumo::periodo(['dias' => 93]));
+    // data_inicio explícita tem prioridade sobre dias
+    assertSameValue(['2026-11-05', '2026-11-05'], CaixaResumo::periodo(['data_inicio' => '2026-11-05', 'dias' => 7]));
+});
+
+test('caixa.periodo: `dias` fora de 1..93 é recusado como regra de negócio', function () {
+    foreach ([0, 94, 'x', -3] as $dias) {
+        $e = null;
+        try {
+            CaixaResumo::periodo(['dias' => $dias]);
+        } catch (Throwable $t) {
+            $e = $t;
+        }
+        assertTrue($e instanceof BusinessException, 'dias=' . var_export($dias, true) . ' deveria falhar');
+        assertTrue(strpos($e->getMessage(), 'dias deve estar entre 1 e 93') !== false, $e->getMessage());
+    }
+});
+
+test('caixa.periodo: erros de período são BusinessException (mensagem chega ao app)', function () {
+    $e = null;
+    try {
+        CaixaResumo::periodo(['data_inicio' => '2026-11-10', 'data_fim' => '2026-11-01']);
+    } catch (Throwable $t) {
+        $e = $t;
+    }
+    assertTrue($e instanceof BusinessException, 'período invertido deveria ser BusinessException');
+});
+
+test('fechamentoDia.fechar recusa `data` diferente de hoje (tela aberta desde ontem)', function () {
+    assertThrows(
+        fn () => FechamentoDiaRestService::fechar(['_auth' => ['id' => 1], 'data' => '2000-01-01']),
+        'O dia mudou'
+    );
 });
 
 test('fechamentoDia.situacao exige autenticação', function () {
