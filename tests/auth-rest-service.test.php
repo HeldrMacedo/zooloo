@@ -357,6 +357,49 @@ namespace {
         assertSameValue(2, count($persisted));
     });
 
+    test('login: coletor ativo vinculado ao usuário devolve `coletor` e não gera warning', function () {
+        resetAuthState();
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        MockRepository::$data['Gerente'] = [(object) [
+            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'outras_areas' => 'N', 'ativo' => 'S',
+        ]];
+        seedTerminal(['multi_usuario' => 'S']);
+
+        $r = ApplicationAuthenticationRestService::login(loginPayload());
+        assertSameValue(true, $r['success']);
+        assertSameValue(null, $r['vendedor']);
+        assertSameValue(4, $r['coletor']['coletor_id']);
+        assertSameValue('Coletor', $r['coletor']['nome']);
+        assertTrue(!isset($r['warning']), 'coletor sem vendedor não é erro de vínculo');
+    });
+
+    test('login: coletor sem cad_vendedor em terminal multi_usuario=N é recusado (terminal do coletor deve ser multi_usuario=S)', function () {
+        resetAuthState();
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        MockRepository::$data['Gerente'] = [(object) [
+            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'outras_areas' => 'N', 'ativo' => 'S',
+        ]];
+        seedTerminal(['vendedor_id' => 7, 'multi_usuario' => 'N']);
+
+        $r = ApplicationAuthenticationRestService::login(loginPayload());
+        assertSameValue(false, $r['success']);
+        assertContainsText('vinculado', $r['message']);
+    });
+
+    test('login: coletor inativo é ignorado; vendedor comum recebe coletor=null', function () {
+        resetAuthState();
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        MockRepository::$data['Gerente'] = [(object) [
+            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'outras_areas' => 'N', 'ativo' => 'N',
+        ]];
+        MockRepository::$data['Vendedor'] = [makeVendedor()];
+        seedTerminal(['vendedor_id' => 7, 'multi_usuario' => 'N']);
+
+        $r = ApplicationAuthenticationRestService::login(loginPayload());
+        assertSameValue(7, $r['vendedor']['vendedor_id']);
+        assertSameValue(null, $r['coletor']);
+    });
+
     test('login: devolve vendedor + permissoes + terminal quando cad_vendedor existe', function () {
         resetAuthState();
         ApplicationAuthenticationService::$fakeUser = makeUser();

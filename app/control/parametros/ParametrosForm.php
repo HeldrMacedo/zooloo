@@ -9,6 +9,7 @@ use Adianti\Widget\Base\TScript;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Dialog\TMessage;
 use Adianti\Widget\Form\TCombo;
+use Adianti\Widget\Form\TDate;
 use Adianti\Widget\Form\TEntry;
 use Adianti\Widget\Form\TForm;
 use Adianti\Widget\Form\TLabel;
@@ -52,6 +53,11 @@ class ParametrosForm extends TPage
         $qtde_num_ci = new TEntry('qtde_num_ci');
         $qtde_num_mci = new TEntry('qtde_num_mci');
         $valor_milharpremiada = new TNumeric('valor_milharpremiada', 2, ',', '.');
+
+        // Coleta: saldo do ponto só soma movimento a partir desta data (antes foi acertado fora).
+        $coleta_data_inicio = new TDate('coleta_data_inicio');
+        $coleta_data_inicio->setMask('dd/mm/yyyy');
+        $coleta_data_inicio->setDatabaseMask('yyyy-mm-dd');
 
         // Campos boolean
         $ativo_modalidade = new TCombo('ativo_modalidade');
@@ -119,6 +125,7 @@ class ParametrosForm extends TPage
         $qtde_num_ci->setSize('100%');
         $qtde_num_mci->setSize('100%');
         $valor_milharpremiada->setSize('100%');
+        $coleta_data_inicio->setSize('100%');
 
         // Layout dos campos
         $this->form->addFields([new TLabel('ID')], [$id]);
@@ -146,6 +153,7 @@ class ParametrosForm extends TPage
         $this->form->addFields([new TLabel('Quina Inc. Quadra')], [$quina_inc_quadra], [new TLabel('Quina Inc. Terno')], [$quina_inc_terno]);
 
         $this->form->addFields([new TLabel('Ativo Milhar Premiada')], [$ativo_milharpremiada], [new TLabel('Valor Milhar Premiada')], [$valor_milharpremiada]);
+        $this->form->addFields([new TLabel('Início da coleta (saldo dos pontos)')], [$coleta_data_inicio]);
 
         // Botões
         $btn = $this->form->addAction(_t('Save'), new TAction(array($this, 'onSave')), 'far:save');

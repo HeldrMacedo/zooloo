@@ -11,4 +11,6 @@ return [
     'app/service/jb/FechamentoDia.php',
     'app/service/rest/CaixaRestService.php',
     'app/service/rest/FechamentoDiaRestService.php',
+    'app/service/jb/Coleta.php',
+    'app/service/rest/ColetaRestService.php',
 ];

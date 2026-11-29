@@ -97,6 +97,17 @@
   numeração diária do bilhete. `CREATE INDEX CONCURRENTLY`, sem transação (idempotente; aplicada
   em `applications` e `teste`)
 
+- `app/migrations/2026-11-29_coleta_lancamentos.sql` — Coleta (`ColetaRestService`): `mov_caixa_lancamentos`
+  ganha `data_hora`, `coletor_id` (FK `cad_coletor`) e `chave_idempotencia` (único por `(coletor_id, chave_idempotencia)`); `mov_caixa` ganha único `(data, vendedor_id)` (a migration falha se já houver duplicatas); o lote trava os pontos com `pg_advisory_xact_lock` (`Coleta::travarPontos`); cria as
+  operações `COLETA` (D) e `PAGAMENTO COLETA` (C) em `mov_caixa_operacao`; **corrige o sinal de `SAIDA`**
+  nas triggers `func_trg_ai1_mov_caixa_lancamentos` (insert somava `- SAI`) e `func_trg_mov_caixa_lancamentos`
+  (delete somava `+ SAI`), herdadas do legado onde as tabelas nunca foram usadas (idempotente; aplicada
+  em `applications` e `teste`). Cria também `mov_coleta_chave_excluida` (PK `(coletor_id,
+  chave_idempotencia)`: chave de lançamento excluído continua consumida) e
+  `cfg_parametros.coleta_data_inicio` (início do saldo da coleta; `NULL` = todo o histórico; editável
+  em Parâmetros do Sistema). **Aplicar antes de publicar o código** que a usa e **preencher
+  `coleta_data_inicio`** antes de liberar o módulo (sem ela, o saldo soma todo o histórico de vendas).
+
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
 falha (`relation "mov_fechamento_dia" does not exist`).

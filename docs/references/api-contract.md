@@ -25,11 +25,12 @@ Tokens:
   árvore inteira (replay detection).
 - HS256, chave `APPLICATION_NAME + seed` (`app/config/application.php`).
 - Login resolve `system_users.id -> cad_vendedor.usuario_id` e devolve as flags do vendedor.
+- Login também devolve `coletor` (`{ coletor_id, nome, area_id, outras_areas }`, de `cad_coletor.usuario_id` com `ativo = 'S'`) ou `null`. É o perfil que habilita a Coleta. Coletor sem `cad_vendedor` loga em terminal `multi_usuario = 'S'` e não recebe `warning`.
 - Erro de login é genérico (evita enumeração de usuário).
 - Rate limit (`AuthRateLimiter`, arquivos em `tmp/ratelimit/`): por login 5/5 min com bloqueio
   de 15 min; por IP 20/5 min. Config em `application.php -> rate_limit`.
 
-Segurança em `rest.php`: CORS por `security.cors_allowed_origins` (`['*']` só em dev); sem
+Segurança em `rest.php`: `_auth` do corpo da requisição é descartado (só o token Bearer validado o define); CORS por `security.cors_allowed_origins` (`['*']` só em dev); sem
 `Authorization` -> 401 JSON; erro interno não vaza mensagem com `debug='0'`.
 
 Erros de regra de negócio (`BusinessException`, `app/lib/util/`) respondem **HTTP 422** com
@@ -50,6 +51,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | `ResultadoRestService` | `recentes` | não |
 | `CaixaRestService` | `resumo` | sim (menu → Relatórios) |
 | `FechamentoDiaRestService` | `situacao`, `fechar` | sim (menu → Fechamento do dia) |
+| `ColetaRestService` | `saldos`, `lancamentos`, `lancar`, `excluir` | em desenvolvimento (app: menu → Coleta, só coletor) |
 | `VendedorRestService` | `me` | não |
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não |
@@ -80,6 +82,48 @@ vem à parte em `total_comissao`.
 Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma prêmios pagos dos
 bilhetes **vendidos** no período (data da venda, não do pagamento); `por_extracao` e
 `por_modalidade` só contam bilhetes ativos.
+
+### `ColetaRestService`
+
+Coleta do **coletor/gerente** (`cad_coletor`) sobre os pontos (vendedores) da carteira dele
+(`cad_vendedor.coletor_id`; com `outras_areas = 'S'`, também as áreas ativas em `cfg_coletor_area`).
+Usuário que não é coletor ativo recebe 422 `Acesso restrito ao coletor.`. Regras e fórmulas em
+`app/service/jb/Coleta.php`; o app só exibe o que volta. Params planos (não usa o envelope `data`);
+`data` é sempre `YYYY-MM-DD` (padrão hoje no servidor).
+
+- `saldos` (`data?`) → `{ data, saldo_desde, pontos[], totais }`. `saldo_desde` = início da coleta
+  (`cfg_parametros.coleta_data_inicio`, `YYYY-MM-DD`) ou `null` (sem corte). Ponto: `vendedor_id`, `nome`, `saldo_dia`,
+  `acertado_dia`, `saldo_atual`, `tipo_sugerido` (`coleta` se `saldo_atual > 0`, `pagamento` se `< 0`,
+  `null` se zero), `ultima_venda`. Totais: `qtd_pontos`, `saldo_dia`, `acertado_dia`, `saldo_atual`,
+  `a_coletar` (soma dos positivos), `a_pagar` (soma dos negativos em módulo).
+- `lancamentos` (`data?`) → `{ data, lancamentos[], totais }`, mais recentes primeiro. Item = recibo
+  (campos de `lancar`) + `permite_exclusao` (lançamento do próprio coletor, feito hoje). Totais:
+  `quantidade`, `coleta`, `pagamento`.
+- `lancar` (`lancamentos[]`) → `{ lancamentos[] }`. Item de entrada: `chave` (obrigatória, até 64
+  caracteres, gerada pelo app uma vez por lançamento), `vendedor_id`, `tipo` (`coleta`|`pagamento`),
+  `valor` (> 0, 2 casas, até 9.999.999,99), `observacao?` (até 200). Lote de 1 a 100 itens, **tudo
+  ou nada** (uma transação). Individual = lote de 1. Recibo de saída: `lancamento_id`, `vendedor_id`,
+  `vendedor_nome`, `tipo`, `valor`, `observacao`, `data_hora`, `coletor_id`, `coletor_nome`,
+  `saldo_atual` (do ponto após o lote; `null` se o ponto já saiu da carteira), `repetido`.
+- `excluir` (`lancamento_id`) → `{ excluido, lancamento_id }`. Só o próprio coletor e só no dia do
+  lançamento (422 `O lançamento só pode ser excluído no dia em que foi feito`); outro coletor ou id
+  inexistente = 422 `Lançamento não encontrado`. A trigger estorna `mov_caixa`. A chave do lançamento
+  excluído fica consumida (`mov_coleta_chave_excluida`).
+
+Idempotência: `chave` é única **por coletor** (`uq_caixa_lancamentos_chave`) e não expira. Reenviar a
+mesma chave com o mesmo ponto, tipo e valor devolve o recibo **original** (data, hora e observação
+gravadas; a observação do reenvio é ignorada) com `repetido: true` e não grava de novo, mesmo que o
+ponto tenha saído da carteira depois. Com ponto, tipo ou valor diferentes responde 422 `Chave de
+lançamento já usada com outros dados`. Chave de lançamento excluído responde 422 `O lançamento N já
+foi registrado e depois excluído; confira em Lançamentos do dia`. Lançamentos e exclusões no mesmo
+ponto são serializados (`pg_advisory_xact_lock`).
+
+Saldo (por ponto): `a recolher = Σ(total do bilhete - comissão)` dos bilhetes ativos `- prêmios pagos`;
+`saldo_atual = a recolher - (coletas - pagamentos)` de `saldo_desde` (inclusive; `null` = todo o
+histórico) até o **fim da `data` pedida** (consultar um dia passado mostra o saldo daquele dia);
+`saldo_dia`/`acertado_dia` só da data. Prêmio conta pela data da venda do bilhete. Somas em centavos. Positivo = o ponto deve ao coletor (sugere coleta); negativo = o coletor deve ao ponto
+(sugere pagamento). Coleta = `mov_caixa_lancamentos` `tipo_dc = 'D'` (operação `COLETA`); pagamento
+= `'C'` (operação `PAGAMENTO COLETA`).
 
 ### `FechamentoDiaRestService`
 

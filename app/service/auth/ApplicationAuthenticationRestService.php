@@ -176,6 +176,30 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
         return ['vendedor' => $vendedor, 'permissoes' => $permissoes];
     }
 
+    /**
+     * Resolve o coletor/gerente ativo (`cad_coletor`) do system_user.id; null se não houver.
+     * É o perfil que habilita o módulo Coleta no app. Caller deve estar em transação 'permission'.
+     */
+    private static function resolveColetor($user_id)
+    {
+        $criteria = new TCriteria;
+        $criteria->add(new TFilter('usuario_id', '=', $user_id));
+        $criteria->add(new TFilter('ativo', '=', 'S'));
+        // Mesmo critério de `Coleta::resolverColetor`: com mais de um registro, vale o de menor id.
+        $criteria->setProperty('order', 'coletor_id');
+        $criteria->setProperty('limit', 1);
+        $rows = (new TRepository('Gerente'))->load($criteria);
+        if (empty($rows)) return null;
+        $c = $rows[0];
+
+        return [
+            'coletor_id'   => (int) $c->coletor_id,
+            'nome'         => $c->nome,
+            'area_id'      => isset($c->area_id) ? (int) $c->area_id : null,
+            'outras_areas' => $c->outras_areas ?? 'N',
+        ];
+    }
+
     /* ----------------------------------------------------------------- endpoints */
 
     /**
@@ -227,6 +251,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
         try {
             TTransaction::open('permission');
             $vendedor_data = self::resolveVendedor($user->id);
+            $coletor       = self::resolveColetor($user->id);
             $vendedor_id = $vendedor_data['vendedor']['vendedor_id'] ?? null;
 
             try {
@@ -267,6 +292,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
                 'refresh_token'       => $refresh,
                 'refresh_expires_at'  => date('Y-m-d H:i:s', $now + self::REFRESH_TTL_SECONDS),
                 'terminal'            => $terminal,
+                'coletor'             => $coletor,
             ];
             if ($vendedor_data) {
                 $response['vendedor']   = $vendedor_data['vendedor'];
@@ -274,7 +300,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
             } else {
                 $response['vendedor']   = null;
                 $response['permissoes'] = null;
-                $response['warning']    = 'Usuário sem cad_vendedor vinculado.';
+                if ($coletor === null) $response['warning'] = 'Usuário sem cad_vendedor vinculado.';
             }
             return $response;
         } catch (Exception $e) {

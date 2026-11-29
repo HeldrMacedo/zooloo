@@ -86,3 +86,9 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       filtra: devolve todos. O app (`app-zooloo`, aba Bilhetes) não oferece o filtro por isso.
       Implementar (`EXISTS` em `mov_jb_sorteio` com `sorteado = 'S'`, bilhete não cancelado) com
       teste de integração e documentar em `api-contract.md`.
+- [ ] Coleta (`Coleta.php`): (a) `mov_caixa.anterior` é sempre 0 (trigger herdada do legado busca o
+      "último caixa" na mesma data; o saldo da Coleta não usa esse campo); (b) pontos inativos saem
+      da carteira mesmo com saldo a recolher; (c) `saldos` agrega `mov_jb` desde
+      `coleta_data_inicio` a cada chamada (usar saldo acumulado se ficar lento); (d) a data de início
+      é global (`cfg_parametros`): ponto que entrar depois com histórico próprio precisaria de saldo
+      inicial por ponto; (e) `coleta_data_inicio` vazia = todo o histórico (preencher no deploy).

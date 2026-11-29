@@ -42,5 +42,6 @@ class Parametros extends TRecord
         parent::addAttribute('limite_extracao');
         parent::addAttribute('ativo_milharpremiada');
         parent::addAttribute('valor_milharpremiada');
+        parent::addAttribute('coleta_data_inicio');
     }
 }

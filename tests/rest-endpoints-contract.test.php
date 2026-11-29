@@ -10,6 +10,7 @@ test('rest.php mantém bypass de autorização apenas para login', function () {
     assertContainsText("'data' => 'Authorization required'", $content);
     assertContainsText('http_response_code(401)', $content);
     assertContainsText("\$request['_auth'] = \$validation['user'];", $content);
+    assertContainsText("unset(\$request['_auth']);", $content, '_auth do corpo da requisição deve ser descartado');
 });
 
 test('test-login-api.php cobre fluxo completo de autenticação', function () {

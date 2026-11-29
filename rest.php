@@ -45,6 +45,8 @@ class AdiantiRestServer
         $ini      = AdiantiApplicationConfig::get();
         $input    = json_decode(file_get_contents("php://input"), true);
         $request  = array_merge($request, (array) $input);
+        // `_auth` só pode vir do token validado abaixo; nunca do corpo da requisição.
+        unset($request['_auth']);
         $class    = isset($request['class'])  ? $request['class']  : '';
         $method   = isset($request['method']) ? $request['method'] : '';
         $headers  = AdiantiCoreApplication::getHeaders();
