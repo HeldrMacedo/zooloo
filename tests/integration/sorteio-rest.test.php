@@ -76,3 +76,25 @@ test('rest sorteio: vendedor inexistente é recusado', function () {
         'Vendedor não encontrado'
     );
 });
+
+test('rest sorteio: abertos e datas filtram pelo jogo (padrão Jogo do Bicho)', function () {
+    sd_com_extracao(['filtro_banca' => 2], function (PDO $pdo, int $id) {
+        $sid = sd_sorteio_na_data($pdo, $id, fx_hoje(1));
+        $semFiltro = array_column(sr_abertos(fx_hoje(1)), 'sorteio_id');
+        assertTrue(!in_array($sid, $semFiltro, true), 'sem filtro_banca devolve só o Jogo do Bicho');
+
+        $quininha = SorteioRestService::abertos(['_auth' => sr_auth(), 'data' => ['data_sorteio' => fx_hoje(1), 'filtro_banca' => 2]]);
+        assertTrue(in_array($sid, array_column($quininha, 'sorteio_id'), true), 'filtro_banca 2 devolve a Quininha');
+
+        $datas = SorteioRestService::datas(['_auth' => sr_auth(), 'data' => ['filtro_banca' => 2]]);
+        assertTrue(in_array(fx_hoje(1), $datas, true), 'datas da Quininha');
+    });
+});
+
+test('rest sorteio: filtro_banca fora de 1 a 4 é recusado', function () {
+    assertThrows(fn () => SorteioRestService::datas(['_auth' => sr_auth(), 'data' => ['filtro_banca' => 9]]), 'filtro_banca inválido');
+    assertThrows(
+        fn () => SorteioRestService::abertos(['_auth' => sr_auth(), 'data' => ['filtro_banca' => 0]]),
+        'filtro_banca inválido'
+    );
+});

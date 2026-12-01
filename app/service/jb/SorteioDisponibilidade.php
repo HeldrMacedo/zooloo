@@ -25,8 +25,11 @@ final class SorteioDisponibilidade
              AND (ms.data_sorteio + e.hora_limite) > " . self::AGORA_SP;
     }
 
-    /** Sorteios vendáveis da área na data (Y-m-d), por hora limite. */
-    public static function listarAbertos(PDO $conn, int $areaId, string $data): array
+    /**
+     * Sorteios vendáveis da área na data (Y-m-d), por hora limite, só das extrações do jogo
+     * (cad_extracao.filtro_banca: 1 = JB, 2 = Quininha, 3 = Seninha, 4 = Lotinha).
+     */
+    public static function listarAbertos(PDO $conn, int $areaId, string $data, int $filtroBanca = 1): array
     {
         $stmt = $conn->prepare("
             SELECT ms.sorteio_id,
@@ -41,18 +44,20 @@ final class SorteioDisponibilidade
                    e.extracao_instantanea
             " . self::fromVendavel() . "
              AND ms.data_sorteio = :data
+             AND e.filtro_banca = :filtro_banca
            ORDER BY e.hora_limite ASC, ms.sorteio_id ASC");
-        $stmt->execute([':area_id' => $areaId, ':data' => $data]);
+        $stmt->execute([':area_id' => $areaId, ':data' => $data, ':filtro_banca' => $filtroBanca]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** Datas (Y-m-d, crescentes, sem repetir) com ao menos um sorteio vendável na área. */
-    public static function listarDatas(PDO $conn, int $areaId): array
+    /** Datas (Y-m-d, crescentes, sem repetir) com ao menos um sorteio vendável do jogo na área. */
+    public static function listarDatas(PDO $conn, int $areaId, int $filtroBanca = 1): array
     {
         $stmt = $conn->prepare(
-            "SELECT DISTINCT ms.data_sorteio::text AS data " . self::fromVendavel() . " ORDER BY 1"
+            "SELECT DISTINCT ms.data_sorteio::text AS data " . self::fromVendavel()
+            . " AND e.filtro_banca = :filtro_banca ORDER BY 1"
         );
-        $stmt->execute([':area_id' => $areaId]);
+        $stmt->execute([':area_id' => $areaId, ':filtro_banca' => $filtroBanca]);
         return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
 
