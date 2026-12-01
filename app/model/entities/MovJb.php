@@ -31,6 +31,7 @@ class MovJb extends TRecord
         parent::addAttribute('reimpressao');
         parent::addAttribute('data_cancelamento');
         parent::addAttribute('data_hora_servidor');
+        parent::addAttribute('chave_idempotencia');
     }
 
     public function get_vendedor()
