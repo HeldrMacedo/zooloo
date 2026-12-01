@@ -10,8 +10,8 @@
  */
 class ApostaValorCalculator
 {
-    // Jogos cujo conjunto de palpites forma uma única aposta; o valor informado é gravado como veio.
-    private const BILHETINHO = ['BIL', 'QUI', 'SEN', 'LOT'];
+    // Bilhetinho: o valor informado é gravado como veio, cobrado por palpite.
+    private const BILHETINHO = ['BIL'];
 
     /**
      * @param string $abreviacao           int_jogo.abreviacao (M, MI, MC, TG1/5, ...)
@@ -26,6 +26,17 @@ class ApostaValorCalculator
     {
         $abreviacao = strtoupper(trim($abreviacao));
         $qtdPalpites = count($palpites);
+
+        // Cartela de Quininha/Seninha/Lotinha: a trigger grava todas as dezenas num único
+        // mov_jb_sort_palpite e paga multiplicador_colocacao_NN × valor_palpites. Cobrada uma vez.
+        if (CartelaDezenas::eh($abreviacao)) {
+            return [
+                'total_sorteio'  => round($valor, 2),
+                'valor_palpites' => round($valor, 2),
+                'apostas'        => 1,
+                'colocacoes'     => 1,
+            ];
+        }
 
         if (in_array($abreviacao, self::BILHETINHO, true)) {
             return [

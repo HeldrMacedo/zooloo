@@ -8,6 +8,8 @@ declare(strict_types=1);
  * de previsão e de pagamento fazem multiplicador × valor_palpites.
  */
 
+require_once __DIR__ . '/../app/lib/util/BusinessException.php';
+require_once __DIR__ . '/../app/service/jb/CartelaDezenas.php';
 require_once __DIR__ . '/../app/service/jb/ApostaValorCalculator.php';
 
 test('ApostaValorCalculator: Milhar 1 palpite 1º prêmio', function () {
@@ -61,10 +63,15 @@ test('ApostaValorCalculator: Duque/Terno não multiplicam nem dividem pelas colo
     assertSameValue(1.00, $r['valor_palpites']);
 });
 
-test('ApostaValorCalculator: Quininha/Seninha/Lotinha mantêm o valor informado', function () {
-    $r = ApostaValorCalculator::calcular('SEN', 1, ['2569', '3031'], 1, 1, 1.00, true);
-    assertSameValue(2.00, $r['total_sorteio']);
-    assertSameValue(1.00, $r['valor_palpites']);
+test('ApostaValorCalculator: cartela de Quininha/Seninha/Lotinha é uma aposta só', function () {
+    // A trigger grava a cartela inteira em um registro de mov_jb_sort_palpite: prêmio = cotação × valor.
+    $dezenas = ['01', '05', '09', '13', '22', '31', '40', '44', '51', '60', '66', '71', '80'];
+    foreach (['QUI', 'SEN', 'LOT'] as $sigla) {
+        $r = ApostaValorCalculator::calcular($sigla, 1, $dezenas, 1, 3, 2.00, true);
+        assertSameValue(2.00, $r['total_sorteio'], $sigla);
+        assertSameValue(2.00, $r['valor_palpites'], $sigla);
+        assertSameValue(1, $r['apostas'], $sigla);
+    }
 });
 
 test('BilheteRestService::registrar grava valor_palpites calculado, não o valor digitado', function () {
