@@ -31,6 +31,26 @@ class Modalidade extends TRecord
         parent::addAttribute('multiplicador_colocacao_05');
         parent::addAttribute('limite_min_sorteio_diario');
         parent::addAttribute('limite_min_sorteio_colocacao_diario');
+        parent::addAttribute('qtd_dezenas_grade');
+    }
+
+    /**
+     * Quininha/Seninha/Lotinha: o vendedor marca "Qtd Números" (multiplicador) dezenas numa
+     * cartela de 01 a qtd_dezenas_grade.
+     */
+    public static function validarCartela($qtdNumeros, $qtdDezenasGrade): void
+    {
+        $qtd   = (int) $qtdNumeros;
+        $grade = (int) $qtdDezenasGrade;
+        if ($grade < 1 || $grade > 99) {
+            throw new Exception('Números na cartela deve ser de 1 a 99.');
+        }
+        if ($qtd < 1) {
+            throw new Exception('Informe a Qtd Números da modalidade.');
+        }
+        if ($qtd > $grade) {
+            throw new Exception("Qtd Números ({$qtd}) maior que os números da cartela ({$grade}).");
+        }
     }
 
     public function get_jogo()

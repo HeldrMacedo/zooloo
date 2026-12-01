@@ -115,3 +115,84 @@ test('modalidade: salvar edição ignora jogo trocado no envio', function () {
         assertSameValue((int) $mod['jogo_id'], (int) mf_linha($pdo, (int) $mod['modalidade_id'])['jogo_id']);
     });
 });
+
+/**
+ * Forms de modalidade da Quininha/Seninha/Lotinha: "Qtd Números" (multiplicador) e
+ * "Números na cartela" (qtd_dezenas_grade). Roda $fn com a modalidade Quininha 13 e restaura.
+ */
+function mf_com_quininha(callable $fn): void
+{
+    $pdo = fx_pdo();
+    $mod = $pdo->query("SELECT * FROM cad_modalidade WHERE jogo_id = 25 ORDER BY modalidade_id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    if (!$mod) {
+        throw new RuntimeException('banco teste sem modalidade de Quininha');
+    }
+    try {
+        $fn($pdo, $mod);
+    } finally {
+        $st = $pdo->prepare('UPDATE cad_modalidade SET apresentacao = :a, multiplicador = :m, qtd_dezenas_grade = :g,
+                                    limite_palpite = :l, multiplicador_colocacao_01 = :c1, multiplicador_colocacao_02 = :c2,
+                                    multiplicador_colocacao_03 = :c3, ativo = :at WHERE modalidade_id = :id');
+        $st->execute([':a' => $mod['apresentacao'], ':m' => $mod['multiplicador'], ':g' => $mod['qtd_dezenas_grade'],
+                      ':l' => $mod['limite_palpite'], ':c1' => $mod['multiplicador_colocacao_01'],
+                      ':c2' => $mod['multiplicador_colocacao_02'], ':c3' => $mod['multiplicador_colocacao_03'],
+                      ':at' => $mod['ativo'], ':id' => $mod['modalidade_id']]);
+    }
+}
+
+function mf_salvar_quininha(array $mod, array $campos): string
+{
+    $post = array_merge([
+        'modalidade_id' => $mod['modalidade_id'],
+        'apresentacao' => $mod['apresentacao'],
+        'multiplicador' => '13',
+        'qtd_dezenas_grade' => '80',
+        'limite_palpite' => '0,00',
+        'multiplicador_colocacao_01' => '4.000,00',
+        'multiplicador_colocacao_02' => '120,00',
+        'multiplicador_colocacao_03' => '15,00',
+        'ativo' => 'S',
+    ], $campos);
+    $postAntes = $_POST;
+    $_POST = $post;
+    ob_start();
+    try {
+        (new QuininhaModalidadeForm())->onSave($post);
+    } finally {
+        $saida = (string) ob_get_clean();
+        $_POST = $postAntes;
+    }
+    return $saida;
+}
+
+test('modalidade dezenas: salvar grava os números na cartela', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        $saida = mf_salvar_quininha($mod, ['qtd_dezenas_grade' => '60']);
+        assertContainsText('Modalidade salva com sucesso!', $saida);
+        $grade = (int) $pdo->query("SELECT qtd_dezenas_grade FROM cad_modalidade WHERE modalidade_id = {$mod['modalidade_id']}")->fetchColumn();
+        assertSameValue(60, $grade);
+    });
+});
+
+test('modalidade dezenas: recusa Qtd Números maior que a cartela', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        $saida = mf_salvar_quininha($mod, ['multiplicador' => '15', 'qtd_dezenas_grade' => '10']);
+        assertContainsText('Qtd Números (15) maior que os números da cartela (10)', $saida);
+        $grade = (int) $pdo->query("SELECT qtd_dezenas_grade FROM cad_modalidade WHERE modalidade_id = {$mod['modalidade_id']}")->fetchColumn();
+        assertSameValue((int) $mod['qtd_dezenas_grade'], $grade);
+    });
+});
+
+test('modalidade dezenas: editar mostra os números na cartela', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        ob_start();
+        try {
+            $page = new QuininhaModalidadeForm();
+            $page->onEdit(['key' => $mod['modalidade_id']]);
+            $form = (new ReflectionProperty(QuininhaModalidadeForm::class, 'form'))->getValue($page);
+        } finally {
+            ob_end_clean();
+        }
+        assertSameValue((string) $mod['qtd_dezenas_grade'], (string) $form->getField('qtd_dezenas_grade')->getValue());
+    });
+});
