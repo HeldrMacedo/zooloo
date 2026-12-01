@@ -178,3 +178,81 @@ test('dezenas: apuração da Quininha paga a quina e a quadra pela cartela vendi
         assertSameValue(round((float) $mod['multiplicador_colocacao_02'], 2), round((float) $r['sorteado_valor'], 2));
     });
 });
+
+test('dezenas: listar devolve a quantidade de dezenas e o tamanho da cartela', function () {
+    $pdo = fx_pdo();
+    $mod = bd_modalidade($pdo, 25, 13);
+    $lista = ModalidadeRestService::listar(['data' => ['filtro_banca' => 2]]);
+    $item = array_values(array_filter($lista, fn ($m) => $m['modalidade_id'] === (int) $mod['modalidade_id']))[0] ?? null;
+    assertTrue($item !== null, 'Quininha 13 ausente do listar');
+    assertSameValue(13, $item['qtd_dezenas']);
+    assertSameValue((int) $mod['qtd_dezenas_grade'], $item['qtd_dezenas_grade']);
+    assertSameValue((float) $mod['multiplicador_colocacao_01'], $item['multiplicador_colocacao_01']);
+});
+
+/** Roda $fn com cfg_parametros trocado e devolve a tabela ao estado anterior. */
+function bd_com_parametros(array $campos, callable $fn): void
+{
+    $pdo = fx_pdo();
+    $existente = $pdo->query('SELECT parametros_id FROM cfg_parametros ORDER BY parametros_id LIMIT 1')->fetchColumn();
+    $colunas = array_keys($campos);
+    if ($existente === false) {
+        $sql = sprintf(
+            "INSERT INTO cfg_parametros (nome_banca, %s) VALUES ('TESTE', %s) RETURNING parametros_id",
+            implode(', ', $colunas),
+            implode(', ', array_map(fn ($c) => ':' . $c, $colunas))
+        );
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($campos);
+        $id = (int) $stmt->fetchColumn();
+        try {
+            $fn();
+        } finally {
+            $pdo->exec("DELETE FROM cfg_parametros WHERE parametros_id = {$id}");
+        }
+        return;
+    }
+    $antes = $pdo->query('SELECT ' . implode(', ', $colunas) . " FROM cfg_parametros WHERE parametros_id = {$existente}")->fetch(PDO::FETCH_ASSOC);
+    $set = implode(', ', array_map(fn ($c) => "{$c} = :{$c}", $colunas));
+    $upd = $pdo->prepare("UPDATE cfg_parametros SET {$set} WHERE parametros_id = {$existente}");
+    $upd->execute($campos);
+    try {
+        $fn();
+    } finally {
+        $upd->execute($antes);
+    }
+}
+
+function bd_siglas_jogos(): array
+{
+    return array_column(ModalidadeRestService::jogos([]), 'sigla');
+}
+
+test('dezenas: jogos lista JB, Quininha, Seninha e Lotinha na ordem', function () {
+    bd_com_parametros(['ativo_quininha' => 'S', 'ativo_seninha' => 'S', 'ativo_lotinha' => 'S'], function () {
+        $jogos = ModalidadeRestService::jogos([]);
+        assertSameValue(['JB', 'QUI', 'SEN', 'LOT'], array_column($jogos, 'sigla'));
+        assertSameValue([1, 2, 3, 4], array_column($jogos, 'filtro_banca'));
+        assertSameValue('Quininha', $jogos[1]['nome']);
+    });
+});
+
+test('dezenas: jogos esconde o jogo desligado nos parâmetros', function () {
+    bd_com_parametros(['ativo_quininha' => 'N', 'ativo_seninha' => 'S', 'ativo_lotinha' => 'N'], function () {
+        assertSameValue(['JB', 'SEN'], bd_siglas_jogos());
+    });
+});
+
+test('dezenas: jogos esconde o jogo sem modalidade ativa', function () {
+    $pdo = fx_pdo();
+    $ativas = $pdo->query("SELECT modalidade_id FROM cad_modalidade WHERE jogo_id = 27 AND ativo = 'S'")->fetchAll(PDO::FETCH_COLUMN);
+    $in = implode(',', array_map('intval', $ativas)) ?: '0';
+    $pdo->exec("UPDATE cad_modalidade SET ativo = 'N' WHERE modalidade_id IN ({$in})");
+    try {
+        bd_com_parametros(['ativo_quininha' => 'S', 'ativo_seninha' => 'S', 'ativo_lotinha' => 'S'], function () {
+            assertTrue(!in_array('SEN', bd_siglas_jogos(), true), 'Seninha sem modalidade ativa');
+        });
+    } finally {
+        $pdo->exec("UPDATE cad_modalidade SET ativo = 'S' WHERE modalidade_id IN ({$in})");
+    }
+});
