@@ -13,4 +13,6 @@ return [
     'app/service/rest/FechamentoDiaRestService.php',
     'app/service/jb/Coleta.php',
     'app/service/rest/ColetaRestService.php',
+    'app/service/jb/CartelaDezenas.php',
+    'app/service/jb/ApostaValorCalculator.php',
 ];
