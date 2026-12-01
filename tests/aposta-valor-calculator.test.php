@@ -74,6 +74,18 @@ test('ApostaValorCalculator: cartela de Quininha/Seninha/Lotinha é uma aposta s
     }
 });
 
+test('ApostaValorCalculator: Bilhetinho cobra o valor por palpite', function () {
+    $r = ApostaValorCalculator::calcular('BIL', 1, ['123', '456'], 1, 1, 1.50, true);
+    assertSameValue(3.00, $r['total_sorteio']);
+    assertSameValue(1.50, $r['valor_palpites']);
+});
+
+test('ApostaValorCalculator: Milhar Centena Dezena gera 3 apostas por palpite', function () {
+    $r = ApostaValorCalculator::calcular('MCD', 1, ['1234'], 1, 1, 3.00, true);
+    assertSameValue(3, $r['apostas']);
+    assertSameValue(1.00, $r['valor_palpites']);
+});
+
 test('BilheteRestService::registrar grava valor_palpites calculado, não o valor digitado', function () {
     $code = (string) file_get_contents(dirname(__DIR__) . '/app/service/rest/BilheteRestService.php');
 

@@ -34,6 +34,12 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       `ResultadoRestService::recentes` e `ResultadoList` (sorteios do dia). Trocar por data do PHP
       ou `(now() AT TIME ZONE 'America/Sao_Paulo')::date`.
 
+- [ ] **Cartela de dezenas sem amostra real.** O `jb` não tem nenhuma venda de Quininha, Seninha ou
+  Lotinha: `palpites_quantidade = 1`, dezenas em ordem e colocações 1–3/1 saíram das triggers, não de
+  vendas do legado. Conferir com a primeira venda real e com o relatório de vendas do painel.
+- [ ] **`cfg_parametros.sena_inc_quina`/`quina_inc_quadra`/`quina_inc_terno`** existem no admin mas
+  nenhuma trigger lê. Descobrir no legado se mudavam a apuração.
+
 ## Verificação mecânica
 
 - [ ] CI (GitHub Actions) com Postgres de serviço rodando `composer check` no banco `teste`.

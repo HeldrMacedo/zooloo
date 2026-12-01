@@ -32,6 +32,22 @@ Semeados na tabela `int_jogo` (exemplos):
 
 Formato de `palpites` por modalidade (visão do app): `../app-zooloo/docs/product-specs/regras-jogo.md`.
 
+## Cartela de dezenas (Quininha, Seninha, Lotinha)
+
+O vendedor marca exatamente **"Qtd Números"** dezenas (`cad_modalidade.multiplicador`; ex.:
+"Quininha 13" = 13 dezenas) numa cartela de 01 a `cad_modalidade.qtd_dezenas_grade` (padrão 80,
+editável por modalidade no admin). Mesmo numa cartela de 80, a Quininha 13 aceita só 13 dezenas.
+
+- Sorteadas por concurso: Quininha 5, Seninha 6, Lotinha 15 (`*ResultadoForm::DEZENAS`).
+- Prêmios (`func_trg_mv_sorteio_qui_sen`): 1º = todas as sorteadas na cartela, 2º = todas menos 1,
+  3º = todas menos 2 (só com `multiplicador_colocacao_0N > 0`). Lotinha
+  (`func_trg_mv_sorteio_lotinha`): só o 1º. O `registrar` grava `colocao_inicial..final` = 1..3
+  (QUI/SEN) ou 1..1 (LOT), senão a trigger não marca `jogou_colocacao_02/03`.
+- Prêmio = `multiplicador_colocacao_0N × valor` (ignora `cfg_area_cotacao`). O "possível retorno"
+  que o app mostra é o 1º prêmio: `multiplicador_colocacao_01 × valor`.
+- Dezenas com 2 dígitos: a apuração compara texto (`05` ≠ `5`).
+- Validação: `app/service/jb/CartelaDezenas.php`. Contrato: [api-contract.md](../references/api-contract.md).
+
 ## Valor do palpite (`mov_jb_sorteio.valor_palpites`)
 
 `valor_palpites` é o valor de **uma aposta numa colocação**. As triggers
@@ -49,7 +65,8 @@ Entrada do app por item: `valor_palpite` (valor digitado por palpite) e `rateado
 |---|---|---|
 | Número único (M, C, D, G, MI, CI, MC, MCI, MCD, CD, MB...) | `valor × palpites` (rateado) ou `valor × colocações × palpites` (por cada) | `total ÷ (apostas × colocações)` |
 | Duque/Terno/Passe (`int_jogo.qtd_colocacao_premio > 1`) | `valor × palpites` | `total ÷ palpites` (colocações não dividem; o rateio é feito na apuração por `qtd_colocacao_premio`) |
-| BIL, QUI, SEN, LOT | `valor × palpites` | `valor` |
+| BIL | `valor × palpites` | `valor` |
+| QUI, SEN, LOT (cartela) | `valor` (a cartela inteira é uma aposta) | `valor` |
 
 - **colocações** = `colocao_final − colocao_inicial + 1`.
 - **apostas** = linhas que a trigger gera em `mov_jb_sort_palpite`: 1 por palpite; MC e CD = 2;
