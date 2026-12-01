@@ -37,13 +37,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] **Cartela de dezenas sem amostra real.** O `jb` não tem nenhuma venda de Quininha, Seninha ou
   Lotinha: `palpites_quantidade = 1`, dezenas em ordem e colocações 1–3/1 saíram das triggers, não de
   vendas do legado. Conferir com a primeira venda real e com o relatório de vendas do painel.
-- [ ] **Cartela com "Qtd Números" ≥ 68 estoura `mov_jb_sort_palpite.palpite varchar(200)`** (3n−1
-  caracteres): a venda falha com erro de banco. Hoje o maior é 45. Limitar em
-  `Modalidade::validarCartela` ou alargar a coluna.
-- [ ] **Valor abaixo de 1 centavo vira item de R$ 0,00.** `registrar` checa `> 0` antes do
-  `round` do `ApostaValorCalculator` (ex.: R$ 0,01 rateado em 3 extrações). Recusar quando
-  `round($valor, 2) <= 0`.
-- [ ] **`cad_modalidade.ativo` não é checado na venda do JB** (só nas cartelas de dezenas).
 - [ ] **`cfg_parametros.sena_inc_quina`/`quina_inc_quadra`/`quina_inc_terno`** existem no admin mas
   nenhuma trigger lê. Descobrir no legado se mudavam a apuração.
 

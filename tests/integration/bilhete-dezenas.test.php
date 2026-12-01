@@ -283,3 +283,33 @@ test('dezenas: registrar recusa modalidade inativa', function () {
         }
     });
 });
+
+test('dezenas: Lotinha tem cartela de 25 e modalidades de 17 a 23', function () {
+    $rows = fx_pdo()->query(
+        "SELECT multiplicador::int AS qtd, qtd_dezenas_grade FROM cad_modalidade
+         WHERE jogo_id = 37 AND ativo = 'S' ORDER BY multiplicador"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    assertSameValue(range(17, 23), array_map('intval', array_column($rows, 'qtd')));
+    assertSameValue([25], array_values(array_unique(array_map('intval', array_column($rows, 'qtd_dezenas_grade')))));
+});
+
+test('dezenas: recusa dezena 26 na Lotinha', function () {
+    bd_com_sorteio(4, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 37, 17);
+        $cartela = array_merge(array_map(fn ($n) => sprintf('%02d', $n), range(1, 16)), ['26']);
+        assertThrows(
+            fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], $cartela, 1.00),
+            'Dezena 26 fora da cartela (01 a 25)'
+        );
+    });
+});
+
+test('dezenas: recusa valor que arredonda para R$ 0,00', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        assertThrows(
+            fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13, 0.004),
+            'Valor da aposta abaixo de R$ 0,01.'
+        );
+    });
+});

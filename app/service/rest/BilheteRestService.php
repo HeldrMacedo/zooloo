@@ -105,6 +105,10 @@ class BilheteRestService
                 self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
 
                 $jogo_info = self::getJogoDaModalidade($modalidade_id);
+                if (trim((string) $jogo_info['modalidade_ativa']) !== 'S')
+                {
+                    throw new BusinessException('Modalidade inativa.');
+                }
                 if (in_array($jogo_info['abreviacao'], self::SEM_APURACAO, true))
                 {
                     throw new Exception("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
@@ -116,7 +120,7 @@ class BilheteRestService
                 if ($cartela)
                 {
                     // A Home esconde o jogo desligado; aqui fecha para quem já estava na cartela.
-                    self::validarCartelaVendavel($jogo_info);
+                    self::validarJogoLigado($jogo_info);
                     $palpites = CartelaDezenas::validar(
                         $palpites, (int) $jogo_info['qtd_dezenas'], (int) $jogo_info['qtd_dezenas_grade']
                     );
@@ -130,6 +134,11 @@ class BilheteRestService
                 );
 
                 $total_jogo = $valores['total_sorteio'];
+                // Ex.: R$ 0,01 rateado em 3 extrações no app; o item gravaria R$ 0,00.
+                if ($total_jogo <= 0)
+                {
+                    throw new BusinessException('Valor da aposta abaixo de R$ 0,01.');
+                }
                 $totalBilhete += $total_jogo;
 
                 $sorteiosMap[$sorteio_id][] = [
@@ -617,18 +626,14 @@ class BilheteRestService
         }
     }
 
-    /** Quininha/Seninha/Lotinha: jogo ligado (int_jogo e cfg_parametros) e modalidade ativa. */
-    private static function validarCartelaVendavel(array $jogo_info)
+    /** Quininha/Seninha/Lotinha: jogo ligado em int_jogo e em cfg_parametros. */
+    private static function validarJogoLigado(array $jogo_info)
     {
         $filtro = (int) $jogo_info['filtro_banca'];
         if (trim((string) $jogo_info['jogo_ativo']) !== 'S'
             || ModalidadeRestService::jogoDesligado(TTransaction::get(), $filtro))
         {
             throw new BusinessException(ModalidadeRestService::nomeDoJogo($filtro) . ' não está liberada para venda.');
-        }
-        if (trim((string) $jogo_info['modalidade_ativa']) !== 'S')
-        {
-            throw new BusinessException('Modalidade inativa.');
         }
     }
 

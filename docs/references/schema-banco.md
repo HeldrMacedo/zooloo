@@ -120,8 +120,8 @@
   modalidade: `cad_modalidade.qtd_dezenas_grade integer NOT NULL DEFAULT 80` (`CHECK` 1 a 99). O app
   desenha a cartela de 01 até esse número e o `registrar` recusa dezena fora dela; a quantidade de
   dezenas a marcar continua em `cad_modalidade.multiplicador` ("Qtd Números"). Editável nos forms de
-  modalidade da Quininha, Seninha e Lotinha. Ignorada no JB (idempotente; aplicada em
-  `applications` e `teste`). **Aplicar antes de publicar o código**: `listar` e `registrar` leem a coluna.
+  modalidade da Quininha, Seninha e Lotinha. Lotinha ainda no padrão 80 passa a 25. Ignorada no JB
+  (idempotente; aplicada em `applications` e `teste`). **Aplicar antes de publicar o código**: `listar` e `registrar` leem a coluna.
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

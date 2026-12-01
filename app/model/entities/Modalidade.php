@@ -51,6 +51,9 @@ class Modalidade extends TRecord
         if ($qtd > $grade) {
             throw new Exception("Qtd Números ({$qtd}) maior que os números da cartela ({$grade}).");
         }
+        if ($qtd > CartelaDezenas::MAX_DEZENAS) {
+            throw new Exception("Qtd Números ({$qtd}) passa do máximo de " . CartelaDezenas::MAX_DEZENAS . ' dezenas por cartela.');
+        }
     }
 
     public function get_jogo()
