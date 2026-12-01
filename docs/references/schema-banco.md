@@ -108,6 +108,14 @@
   em Parâmetros do Sistema). **Aplicar antes de publicar o código** que a usa e **preencher
   `coleta_data_inicio`** antes de liberar o módulo (sem ela, o saldo soma todo o histórico de vendas).
 
+- `app/migrations/2026-12-01_mov_jb_chave_idempotencia.sql` — venda idempotente:
+  `mov_jb.chave_idempotencia varchar(64)` (gerada pelo app por tentativa de venda; `NULL` em
+  bilhetes antigos e vendas sem chave) e índice único parcial `uq_mov_jb_chave_idempotencia
+  (vendedor_id, chave_idempotencia) WHERE chave_idempotencia IS NOT NULL`. O nome do índice é
+  usado por `BilheteRestService::registrar` para reconhecer o conflito de duas tentativas
+  simultâneas. `CREATE INDEX CONCURRENTLY`, sem transação (idempotente; aplicada em `applications`
+  e `teste`). **Aplicar antes de publicar o código**: sem a coluna, todo `registrar` falha.
+
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
 falha (`relation "mov_fechamento_dia" does not exist`).

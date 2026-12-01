@@ -66,7 +66,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
-| `BilheteRestService` | `registrar`, `cancelar`, `detalhe`, `lista` | `registrar`, `lista`, `detalhe`, `cancelar` |
+| `BilheteRestService` | `registrar`, `porChave`, `cancelar`, `detalhe`, `lista` | `registrar`, `porChave`, `lista`, `detalhe`, `cancelar` |
 | `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis` | só `listar` |
 | `ResultadoRestService` | `recentes` | não |
@@ -190,6 +190,22 @@ para exibir o valor pago pelo item use `total_sorteio`.
 
 `registrar` recusa modalidades sem apuração em `func_trg_mv_sorteio_regular` (`PS` sem
 sufixo e `DDCOMB`) com `Modalidade X não pode ser vendida: o sorteio não apura este jogo`.
+
+**Idempotência.** `chave_idempotencia` (string opcional, `[A-Za-z0-9-]{8,64}`; o app manda um
+UUID por tentativa de venda) vai no body ao lado de `terminal_id`. Se o vendedor já tem bilhete
+com essa chave, `registrar` não grava nada e devolve esse bilhete, sem revalidar dia fechado, hora
+limite nem limites (podem ter mudado desde a venda). A resposta sempre traz `reenvio`: `false` =
+bilhete criado agora, `true` = bilhete já existia. Duas tentativas simultâneas com a mesma chave
+gravam um bilhete só (índice único `uq_mov_jb_chave_idempotencia`; a que perde devolve o da
+outra). Chave fora do formato: 422 `chave_idempotencia inválida`. Sem chave, nada muda.
+Política do app (não vende offline, reenvio após timeout):
+`../app-zooloo/docs/design-docs/adr/ADR-001-venda-sem-offline.md`.
+
+### `BilheteRestService::porChave`
+
+Body: `{ chave_idempotencia }`. Devolve o bilhete do vendedor autenticado gravado com a chave (mesmo
+formato de `detalhe`, sem `reenvio`) ou `null`. O app consulta antes de descartar uma venda que
+ficou sem resposta. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idempotencia inválida`.
 
 ### `ModalidadeRestService::listar`
 

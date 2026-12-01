@@ -13,6 +13,9 @@ class BilheteRestService
      */
     private const SEM_APURACAO = ['PS', 'DDCOMB'];
 
+    /** Índice único (vendedor_id, chave_idempotencia) de mov_jb. */
+    private const INDICE_CHAVE = 'uq_mov_jb_chave_idempotencia';
+
     /**
      * Registra um novo bilhete JB.
      *
@@ -20,6 +23,7 @@ class BilheteRestService
      * {
      *   "data": {
      *     "terminal_id": 1,
+     *     "chave_idempotencia": "uuid",  // opcional: gerada pelo app por tentativa de venda
      *     "nome_cliente": "João",       // opcional
      *     "fone_cliente": "11999999999", // opcional
      *     "jogos": [
@@ -36,9 +40,13 @@ class BilheteRestService
      *     ]
      *   }
      * }
+     *
+     * Resposta: o `detalhe` do bilhete + `reenvio` (true quando a chave já tinha bilhete gravado e
+     * nada novo foi criado).
      */
     public static function registrar($param)
     {
+        $chave = null;
         try
         {
             $usuario_id  = $param['_auth']['id'] ?? null;
@@ -49,10 +57,20 @@ class BilheteRestService
             if (!$usuario_id)                throw new Exception('Usuário não autenticado');
             if (!$terminal_id)               throw new Exception('terminal_id é obrigatório');
             if (empty($jogos))               throw new Exception('Nenhum jogo informado');
+            $chave = self::lerChave($data['chave_idempotencia'] ?? null);
 
             TTransaction::open('permission');
 
             $vendedor = self::getVendedor($usuario_id);
+
+            // Reenvio de uma venda cuja resposta se perdeu: devolve o bilhete gravado sem revalidar
+            // dia fechado, hora limite e limites, que podem ter mudado depois da venda.
+            $jb_existente = $chave !== null ? self::bilhetePorChave((int) $vendedor->vendedor_id, $chave) : null;
+            if ($jb_existente)
+            {
+                TTransaction::close();
+                return self::respostaRegistro($param, $jb_existente, true);
+            }
 
             // Lock compartilhado com `fechar`: a venda ou entra antes do fechamento (e no retrato
             // do comprovante) ou enxerga o dia fechado. Ver FechamentoDia.
@@ -135,6 +153,7 @@ class BilheteRestService
             $jb->string_autorizacao = $string_autorizacao;
             $jb->cancelado          = 'N';
             $jb->reimpressao        = 0;
+            $jb->chave_idempotencia = $chave;
             $jb->store();
 
             $jb_id = (int) $jb->jb_id;
@@ -174,16 +193,57 @@ class BilheteRestService
 
             TTransaction::close();
 
-            return self::detalhe([
-                '_auth'      => $param['_auth'],
-                'bilhete_id' => $jb_id,
-            ]);
+            return self::respostaRegistro($param, $jb_id, false);
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+
+            // Duas tentativas com a mesma chave ao mesmo tempo: a que perdeu no índice único
+            // devolve o bilhete da que gravou.
+            if ($chave !== null && strpos($e->getMessage(), self::INDICE_CHAVE) !== false)
+            {
+                TTransaction::open('permission');
+                $vendedor = self::getVendedor($param['_auth']['id']);
+                $jb_existente = self::bilhetePorChave((int) $vendedor->vendedor_id, $chave);
+                TTransaction::close();
+                if ($jb_existente)
+                {
+                    return self::respostaRegistro($param, $jb_existente, true);
+                }
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Bilhete do vendedor autenticado gravado com a chave de idempotência, ou `null`.
+     * O app consulta antes de descartar uma venda que ficou sem resposta.
+     *
+     * Body: `{ chave_idempotencia }`. Resposta: o mesmo formato de `detalhe`, ou `null`.
+     */
+    public static function porChave($param)
+    {
+        try
+        {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+
+            $chave = self::lerChave($param['chave_idempotencia'] ?? null);
+            if ($chave === null) throw new BusinessException('chave_idempotencia é obrigatória');
+
+            TTransaction::open('permission');
+            $vendedor = self::getVendedor($usuario_id);
+            $jb_id    = self::bilhetePorChave((int) $vendedor->vendedor_id, $chave);
+            TTransaction::close();
         }
         catch (Exception $e)
         {
             TTransaction::rollback();
             throw $e;
         }
+
+        return $jb_id ? self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => $jb_id]) : null;
     }
 
     /**
@@ -450,6 +510,35 @@ class BilheteRestService
     }
 
     // ─── helpers privados ────────────────────────────────────────────────────
+
+    /** Chave vazia = venda sem idempotência (clientes antigos). */
+    private static function lerChave($valor): ?string
+    {
+        $chave = trim((string) ($valor ?? ''));
+        if ($chave === '') return null;
+        if (!preg_match('/^[A-Za-z0-9-]{8,64}$/', $chave))
+        {
+            throw new BusinessException('chave_idempotencia inválida');
+        }
+        return $chave;
+    }
+
+    private static function bilhetePorChave(int $vendedor_id, string $chave): ?int
+    {
+        $stmt = TTransaction::get()->prepare(
+            'SELECT jb_id FROM mov_jb WHERE vendedor_id = :vid AND chave_idempotencia = :chave'
+        );
+        $stmt->execute([':vid' => $vendedor_id, ':chave' => $chave]);
+        $jb_id = $stmt->fetchColumn();
+        return $jb_id === false ? null : (int) $jb_id;
+    }
+
+    private static function respostaRegistro(array $param, int $jb_id, bool $reenvio): array
+    {
+        $detalhe = self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => $jb_id]);
+        $detalhe['reenvio'] = $reenvio;
+        return $detalhe;
+    }
 
     private static function getVendedor($usuario_id)
     {

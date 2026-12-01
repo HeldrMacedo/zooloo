@@ -50,6 +50,25 @@ test('bilhete.registrar exige terminal_id', function () {
     );
 });
 
+test('bilhete.registrar recusa chave_idempotencia fora do formato', function () {
+    $data = ['terminal_id' => 1, 'jogos' => [['sorteio_id' => 1]]];
+    foreach (['curta', str_repeat('a', 65), 'com espaço 123', "a'; DROP TABLE x;--"] as $chave) {
+        assertThrows(
+            fn () => BilheteRestService::registrar(['_auth' => ['id' => 1], 'data' => $data + ['chave_idempotencia' => $chave]]),
+            'chave_idempotencia inválida'
+        );
+    }
+});
+
+test('bilhete.porChave exige autenticação e chave', function () {
+    assertThrows(fn () => BilheteRestService::porChave([]), 'Usuário não autenticado');
+    assertThrows(fn () => BilheteRestService::porChave(['_auth' => ['id' => 1]]), 'chave_idempotencia é obrigatória');
+    assertThrows(
+        fn () => BilheteRestService::porChave(['_auth' => ['id' => 1], 'chave_idempotencia' => 'x y']),
+        'chave_idempotencia inválida'
+    );
+});
+
 test('bilhete.cancelar exige bilhete_id', function () {
     assertThrows(
         fn () => BilheteRestService::cancelar(['_auth' => ['id' => 1]]),
