@@ -201,7 +201,10 @@ Cada item precisa estar numa extração do mesmo jogo da modalidade (`cad_extrac
   exatamente N dezenas.";
 - cada uma com 2 dígitos: "Dezena inválida: X. Use 2 dígitos.";
 - entre 01 e `qtd_dezenas_grade`: "Dezena X fora da cartela (01 a NN).";
-- sem repetir: "Dezena repetida: X.".
+- sem repetir: "Dezena repetida: X.";
+- jogo ligado (`int_jogo.ativo` e `cfg_parametros.ativo_<jogo>`, mesma regra de `jogos`):
+  "Quininha não está liberada para venda.";
+- modalidade ativa: "Modalidade inativa.".
 
 O backend grava as dezenas em ordem crescente, num único palpite (`palpites_quantidade = 1`),
 ignora `colocacao_*` e `rateado` e fixa as colocações que a trigger apura (Quininha/Seninha 1º ao

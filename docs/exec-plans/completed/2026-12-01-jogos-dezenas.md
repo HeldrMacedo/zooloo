@@ -1,9 +1,9 @@
 ---
 created: 2026-12-01
 updated: 2026-12-01
-status: em-andamento
+status: concluido
 branch: feat/jogos-dezenas
-app: ../app-zooloo/docs/exec-plans/active/2026-11-26-jogos-quininha-seninha-lotinha.md
+app: ../app-zooloo/docs/exec-plans/completed/2026-11-26-jogos-quininha-seninha-lotinha.md
 ---
 
 # Quininha, Seninha e Lotinha no app: backend
@@ -314,3 +314,10 @@ Test: `tests/integration/sorteio-disponibilidade.test.php`, `tests/integration/s
 - [ ] `../app-zooloo/docs/references/backend-zooloo.md`: mesmo contrato.
 - [ ] `docs/exec-plans/tech-debt.md`: `palpites_quantidade = 1` na cartela sem amostra legada.
 - [ ] `composer check` verde no container; mover plano para `completed/`.
+
+## Log de progresso
+
+- 2026-12-01: Tasks 1–7 feitas (migration `qtd_dezenas_grade`, `CartelaDezenas`, cobrança única,
+  validações no `registrar`, `abertos`/`datas` por jogo, `ModalidadeRestService::jogos`, docs).
+  Revisão final: `registrar` passou a recusar dezena com quebra de linha no fim e jogo desligado /
+  modalidade inativa. Itens menores em `tech-debt.md`. `composer check` verde (152 + 126).

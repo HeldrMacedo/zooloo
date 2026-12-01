@@ -2,7 +2,7 @@
 -- cartela de 01 até este número e o BilheteRestService::registrar recusa dezena fora dela.
 -- A quantidade de dezenas que o vendedor marca continua em cad_modalidade.multiplicador
 -- ("Qtd Números" no admin). Ignorado nas modalidades do JB.
--- Plano: docs/exec-plans/active/2026-12-01-jogos-dezenas.md
+-- Plano: docs/exec-plans/completed/2026-12-01-jogos-dezenas.md
 --
 -- Idempotente. Rodar nos bancos "applications" e "teste":
 -- psql -h postgres -U postgres -d applications -v ON_ERROR_STOP=1 -f 2026-12-01_modalidade_qtd_dezenas_grade.sql
