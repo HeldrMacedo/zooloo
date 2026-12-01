@@ -15,6 +15,7 @@ Envelope: `{ "status": "success"|"error", "data": ... }`.
 | `validateToken` | — | Valida access token (checa `jti` não revogado) |
 | `logout` | Sim | Revoga access + refresh persistidos |
 | `logoutAll` | Sim | Revoga todos os tokens ativos do usuário |
+| `trocarSenha` | Sim | Troca a senha (só pelo app); revoga todas as sessões e devolve par novo |
 | `getToken` | — | Legado do template |
 
 Tokens:
@@ -29,13 +30,33 @@ Tokens:
 - Erro de login é genérico (evita enumeração de usuário).
 - Rate limit (`AuthRateLimiter`, arquivos em `tmp/ratelimit/`): por login 5/5 min com bloqueio
   de 15 min; por IP 20/5 min. Config em `application.php -> rate_limit`.
+- `_auth` (injetado pelo `rest.php`) = `{ id, login, name, email }` + `terminal_id`/`serial`
+  quando o access veio de login mobile.
+
+### `trocarSenha`
+
+Params planos: `senha_atual`, `nova_senha` (confirmação fica na tela do app). Exige token com
+binding de terminal (login mobile); sem ele, 422 `A troca de senha é feita só pelo app.`.
+Regra simples: 4 a 72 caracteres, diferente da atual; **não** aplica `validate_strong_pass`
+(regra do painel). Senha atual confere com `password_hash` ou md5 legado.
+
+Resposta: `{ success, message, token, expires_at, refresh_token, refresh_expires_at }`. Todos os
+tokens do usuário são revogados (`revoked_reason = 'password_change'`) e o par devolvido mantém
+o mesmo terminal: o aparelho que trocou segue logado (o app grava o par novo), os outros caem com
+401 no próximo request.
+
+Erros 422: `Informe a senha atual e a nova senha.`, `A nova senha deve ter pelo menos 4
+caracteres.`, `... no máximo 72 caracteres.`, `A nova senha deve ser diferente da atual.`,
+`Senha atual incorreta.`, `Usuário inativo.`. Senha atual errada conta no `AuthRateLimiter` num
+bucket próprio (`trocar_senha:<id>`, não trava o login; o bucket de IP é comum); bloqueado
+responde **429** `Muitas tentativas. Tente novamente em N minuto(s).`.
 
 Segurança em `rest.php`: `_auth` do corpo da requisição é descartado (só o token Bearer validado o define); CORS por `security.cors_allowed_origins` (`['*']` só em dev); sem
 `Authorization` -> 401 JSON; erro interno não vaza mensagem com `debug='0'`.
 
 Erros de regra de negócio (`BusinessException`, `app/lib/util/`) respondem **HTTP 422** com
 `{ status: 'error', data: '<mensagem para o usuário>' }` mesmo com `debug='0'`. Hoje: período
-inválido do caixa, `Dia fechado...` e `O dia mudou...`. As demais validações ainda usam `Exception`
+inválido do caixa, `Dia fechado...`, `O dia mudou...` e as validações de `trocarSenha`. As demais validações ainda usam `Exception`
 e viram `Erro interno` em produção (ver `tech-debt.md`).
 
 Doc completa do fluxo (diagrama, checklist de produção):
@@ -52,7 +73,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | `CaixaRestService` | `resumo` | sim (menu → Relatórios) |
 | `FechamentoDiaRestService` | `situacao`, `fechar` | sim (menu → Fechamento do dia) |
 | `ColetaRestService` | `saldos`, `lancamentos`, `lancar`, `excluir` | em desenvolvimento (app: menu → Coleta, só coletor) |
-| `VendedorRestService` | `me` | não |
+| `VendedorRestService` | `me` | sim (menu → Conta → Meu perfil); sem vendedor ativo = 422 |
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não |
 | `SystemUserRestService`, `SystemUserGroupRestService` | CRUD do template Adianti | não |
