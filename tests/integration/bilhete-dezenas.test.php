@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Venda de Quininha/Seninha/Lotinha pelo BilheteRestService::registrar contra o banco `teste`
+ * e suas triggers: cartela validada, cobrada uma vez, colocações apuradas e extração do mesmo jogo.
+ */
+
+const BD_CARTELA_13 = ['80', '01', '05', '09', '13', '22', '31', '40', '44', '51', '60', '66', '71'];
+
+/** Modalidade ativa do jogo com a quantidade de dezenas pedida. */
+function bd_modalidade(PDO $pdo, int $jogoId, int $qtdDezenas): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT modalidade_id, multiplicador_colocacao_01, multiplicador_colocacao_02, qtd_dezenas_grade
+         FROM cad_modalidade WHERE jogo_id = ? AND multiplicador = ? AND ativo = 'S'
+         ORDER BY modalidade_id LIMIT 1"
+    );
+    $stmt->execute([$jogoId, $qtdDezenas]);
+    $mod = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$mod) {
+        throw new RuntimeException("banco teste sem modalidade do jogo {$jogoId} com {$qtdDezenas} dezenas");
+    }
+    return $mod;
+}
+
+/** Extração do jogo (filtro_banca) todos os dias, ligada à área do vendedor; roda $fn($pdo, $sorteioId). */
+function bd_com_sorteio(int $filtroBanca, callable $fn): void
+{
+    $pdo = fx_pdo();
+    $vendedor = fx_vendedor($pdo);
+    $extracaoId = fx_criar_extracao($pdo, [
+        'filtro_banca' => $filtroBanca,
+        'segunda' => 'S', 'terca' => 'S', 'quarta' => 'S', 'quinta' => 'S',
+        'sexta' => 'S', 'sabado' => 'S', 'domingo' => 'S',
+    ]);
+    try {
+        fx_vincular_area($pdo, $extracaoId, $vendedor['area_id']);
+        $sorteioId = (int) $pdo->query(
+            "SELECT sorteio_id FROM mov_sorteio WHERE extracao_id = {$extracaoId} AND situacao = 'A' ORDER BY data_sorteio LIMIT 1"
+        )->fetchColumn();
+        $fn($pdo, $sorteioId);
+    } finally {
+        fx_limpar_extracao($pdo, $extracaoId);
+    }
+}
+
+function bd_registrar(int $sorteioId, int $modalidadeId, array $palpites, float $valor = 2.00): array
+{
+    $pdo = fx_pdo();
+    $vendedor = fx_vendedor($pdo);
+    return BilheteRestService::registrar([
+        '_auth' => ['id' => $vendedor['usuario_id']],
+        'data'  => ['terminal_id' => bm_terminal($pdo, $vendedor), 'jogos' => [[
+            'sorteio_id'        => $sorteioId,
+            'modalidade_id'     => $modalidadeId,
+            'palpites'          => $palpites,
+            // O app manda 1 a 1; o backend fixa as colocações que a trigger apura.
+            'colocacao_inicial' => 1,
+            'colocacao_final'   => 1,
+            'valor_palpite'     => $valor,
+            'rateado'           => true,
+        ]]],
+    ]);
+}
+
+function bd_linha_palpite(PDO $pdo, int $jbSorteioId): array
+{
+    $rows = $pdo->query(
+        "SELECT palpite, valor_palpite, premio_colocacao_01, jogou_colocacao_01, jogou_colocacao_02,
+                jogou_colocacao_03, jogou_colocacao_04
+         FROM mov_jb_sort_palpite WHERE jb_sorteio_id = {$jbSorteioId}"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    assertSameValue(1, count($rows), 'a cartela é um único mov_jb_sort_palpite');
+    return $rows[0];
+}
+
+test('dezenas: Quininha 13 grava a cartela em ordem, cobrada uma vez, 1º ao 3º prêmio', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        $detalhe = bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13, 2.00);
+
+        $item = $detalhe['sorteios'][0];
+        $ordenada = BD_CARTELA_13;
+        sort($ordenada, SORT_STRING);
+        assertSameValue($ordenada, $item['palpites']);
+        assertSameValue(2.00, round((float) $item['total_sorteio'], 2));
+        assertSameValue(2.00, round((float) $detalhe['total_bilhete'], 2));
+        assertSameValue(1, (int) $item['colocao_inicial']);
+        assertSameValue(3, (int) $item['colocao_final']);
+
+        $linha = bd_linha_palpite($pdo, (int) $item['jb_sorteio_id']);
+        assertSameValue(implode(',', $ordenada), $linha['palpite']);
+        assertSameValue(round(2 * (float) $mod['multiplicador_colocacao_01'], 2), round((float) $linha['premio_colocacao_01'], 2));
+        assertSameValue(['S', 'S', 'S', 'N'], [$linha['jogou_colocacao_01'], $linha['jogou_colocacao_02'],
+                                              $linha['jogou_colocacao_03'], $linha['jogou_colocacao_04']]);
+
+        $qtd = (int) $pdo->query("SELECT palpites_quantidade FROM mov_jb_sorteio WHERE jb_sorteio_id = {$item['jb_sorteio_id']}")->fetchColumn();
+        assertSameValue(1, $qtd);
+    });
+});
+
+test('dezenas: Lotinha joga só o 1º prêmio', function () {
+    bd_com_sorteio(4, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 37, 17);
+        $cartela = array_map(fn ($n) => sprintf('%02d', $n), range(1, 17));
+        $item = bd_registrar($sorteioId, (int) $mod['modalidade_id'], $cartela, 1.00)['sorteios'][0];
+        assertSameValue(1, (int) $item['colocao_final']);
+        $linha = bd_linha_palpite($pdo, (int) $item['jb_sorteio_id']);
+        assertSameValue(['S', 'N'], [$linha['jogou_colocacao_01'], $linha['jogou_colocacao_02']]);
+    });
+});
+
+test('dezenas: recusa cartela com quantidade diferente da modalidade', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        assertThrows(
+            fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], array_slice(BD_CARTELA_13, 0, 12)),
+            'Marque exatamente 13 dezenas'
+        );
+    });
+});
+
+test('dezenas: recusa dezena fora da cartela da modalidade', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        $original = (int) $mod['qtd_dezenas_grade'];
+        $pdo->exec("UPDATE cad_modalidade SET qtd_dezenas_grade = 70 WHERE modalidade_id = {$mod['modalidade_id']}");
+        try {
+            assertThrows(
+                fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13),
+                'Dezena 80 fora da cartela (01 a 70)'
+            );
+        } finally {
+            $pdo->exec("UPDATE cad_modalidade SET qtd_dezenas_grade = {$original} WHERE modalidade_id = {$mod['modalidade_id']}");
+        }
+    });
+});
+
+test('dezenas: recusa Quininha em extração de outro jogo', function () {
+    bd_com_sorteio(1, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        assertThrows(
+            fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13),
+            'A extração escolhida não é deste jogo'
+        );
+    });
+});
+
+test('dezenas: recusa Milhar em extração de Quininha', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $milhar = (int) $pdo->query('SELECT MIN(modalidade_id) FROM cad_modalidade WHERE jogo_id = 2')->fetchColumn();
+        assertThrows(fn () => bd_registrar($sorteioId, $milhar, ['1234']), 'A extração escolhida não é deste jogo');
+    });
+});
+
+test('dezenas: apuração da Quininha paga a quina e a quadra pela cartela vendida', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        $item = bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13, 1.00)['sorteios'][0];
+        $resultado = $pdo->prepare('SELECT sorteado, sorteado_colocacao, sorteado_valor FROM mov_jb_sorteio WHERE jb_sorteio_id = ?');
+        $sortear = $pdo->prepare('UPDATE mov_sorteio SET numeros_sorteados = ? WHERE sorteio_id = ?');
+
+        $sortear->execute(['01,05,09,13,22', $sorteioId]);
+        $resultado->execute([$item['jb_sorteio_id']]);
+        $r = $resultado->fetch(PDO::FETCH_ASSOC);
+        assertSameValue('S', $r['sorteado']);
+        assertSameValue('01', $r['sorteado_colocacao']);
+        assertSameValue(round((float) $mod['multiplicador_colocacao_01'], 2), round((float) $r['sorteado_valor'], 2));
+
+        // Quatro dezenas da cartela + uma fora: quadra (2º prêmio).
+        $sortear->execute(['01,05,09,13,02', $sorteioId]);
+        $resultado->execute([$item['jb_sorteio_id']]);
+        $r = $resultado->fetch(PDO::FETCH_ASSOC);
+        assertSameValue('S', $r['sorteado']);
+        assertSameValue('02', $r['sorteado_colocacao']);
+        assertSameValue(round((float) $mod['multiplicador_colocacao_02'], 2), round((float) $r['sorteado_valor'], 2));
+    });
+});
