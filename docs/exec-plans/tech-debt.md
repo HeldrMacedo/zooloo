@@ -70,6 +70,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       recusa a venda (`SEM_APURACAO`). Decidir com o negócio: implementar o ramo na trigger
       ou desativar os jogos em `int_jogo`.
 
+- [ ] **Circulares/avisos ao vendedor** (o legado `CircularActivity` mostrava `{titulo, mensagem}`
+  depois do login). Adiado em 2026-11-30 até o negócio confirmar o uso: nem o `jb` nem o allsystem
+  têm tabela de circular. Se voltar: `cad_circular` (título, mensagem, vigência, área opcional) +
+  leitura por usuário, CRUD no painel e endpoints `pendentes`/`marcarLida`.
 - [ ] Ao deixar um Gerente inativo, deixar também o usuário do sistema inativo (parcial na list).
 - [ ] `ResultadoForm`: verificar o horário limite da extração (data + hora) antes de salvar.
 - [ ] Auth pré-produção: `debug='0'`, `cors_allowed_origins` explícito, binding

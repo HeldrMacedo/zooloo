@@ -173,6 +173,17 @@ namespace {
     {
         public static $fakeUser = null;
         public static function find($id) { return self::$fakeUser; }
+        public static function passwordHash($password) { return password_hash($password, PASSWORD_DEFAULT); }
+    }
+
+    /** Registro de system_users com store() (troca de senha grava o hash). */
+    class FakeUserRecord
+    {
+        public $id = 10, $login = 'admin', $name = 'Admin', $email = 'a@b.c', $active = 'Y';
+        public $password;
+        public int $stores = 0;
+        public function __construct(string $senha) { $this->password = password_hash($senha, PASSWORD_DEFAULT); }
+        public function store(): void { $this->stores++; }
     }
 
     class SystemAccessLogService
@@ -183,6 +194,7 @@ namespace {
         public static function registerLogout(): void { self::$logoutCount++; }
     }
 
+    require_once __DIR__ . '/../app/lib/util/BusinessException.php';
     require_once __DIR__ . '/../app/service/auth/TerminalAuthHelper.php';
     require_once __DIR__ . '/../app/service/auth/ApplicationAuthenticationRestService.php';
     require_once __DIR__ . '/../app/service/auth/AuthRateLimiter.php';
@@ -578,5 +590,155 @@ namespace {
         resetAuthState();
         $r = ApplicationAuthenticationRestService::logoutAll([]);
         assertSameValue(false, $r['success']);
+    });
+
+    // ---- trocarSenha ----
+
+    /** Loga com terminal e devolve o `_auth` que o rest.php injetaria a partir do access. */
+    function trocaLogin(): array {
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        seedTerminal(['multi_usuario' => 'S']);
+        $login = ApplicationAuthenticationRestService::login(loginPayload());
+        $v = ApplicationAuthenticationRestService::validateToken(['token' => $login['token']]);
+        return $v['user'];
+    }
+
+    /** Executa trocarSenha e devolve a BusinessException lançada (ou null). */
+    function trocaErro(array $param): ?BusinessException {
+        try {
+            ApplicationAuthenticationRestService::trocarSenha($param);
+        } catch (BusinessException $e) {
+            return $e;
+        }
+        return null;
+    }
+
+    test('validateToken: _auth leva terminal_id e serial do access', function () {
+        resetAuthState();
+        $auth = trocaLogin();
+        assertSameValue(1, $auth['terminal_id']);
+        assertSameValue(defaultSerial(), $auth['serial']);
+    });
+
+    test('trocarSenha: grava hash novo, revoga sessões antigas e devolve par novo com o mesmo terminal', function () {
+        resetAuthState();
+        $auth = trocaLogin();
+        $antigos = MockRepository::$data['MobAuthToken'];
+        $u = new FakeUserRecord('1234');
+        SystemUser::$fakeUser = $u;
+
+        $r = ApplicationAuthenticationRestService::trocarSenha([
+            '_auth' => $auth, 'senha_atual' => '1234', 'nova_senha' => '9876',
+        ]);
+
+        assertSameValue(true, $r['success']);
+        assertTrue(password_verify('9876', $u->password), 'hash novo gravado');
+        assertSameValue(1, $u->stores);
+        foreach ($antigos as $t) {
+            assertSameValue('t', $t->revoked);
+            assertSameValue('password_change', $t->revoked_reason);
+        }
+        $v = ApplicationAuthenticationRestService::validateToken(['token' => $r['token']]);
+        assertSameValue(true, $v['success'], 'access novo é usável');
+        assertSameValue(1, $v['user']['terminal_id'], 'binding de terminal preservado');
+        $rf = ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $r['refresh_token']]);
+        assertSameValue(true, $rf['success'], 'refresh novo é usável');
+    });
+
+    test('trocarSenha: aceita hash md5 legado na senha atual', function () {
+        resetAuthState();
+        $auth = trocaLogin();
+        $u = new FakeUserRecord('x');
+        $u->password = md5('1234');
+        SystemUser::$fakeUser = $u;
+        $r = ApplicationAuthenticationRestService::trocarSenha([
+            '_auth' => $auth, 'senha_atual' => '1234', 'nova_senha' => '9876',
+        ]);
+        assertSameValue(true, $r['success']);
+        assertTrue(password_verify('9876', $u->password));
+    });
+
+    test('trocarSenha: senha atual errada não troca nem revoga', function () {
+        resetAuthState();
+        $auth = trocaLogin();
+        $u = new FakeUserRecord('1234');
+        $hash = $u->password;
+        SystemUser::$fakeUser = $u;
+        $e = trocaErro(['_auth' => $auth, 'senha_atual' => '0000', 'nova_senha' => '9876']);
+        assertTrue($e !== null, 'BusinessException');
+        assertContainsText('Senha atual incorreta', $e->getMessage());
+        assertSameValue($hash, $u->password);
+        assertSameValue(0, $u->stores);
+        foreach (MockRepository::$data['MobAuthToken'] as $t) {
+            assertSameValue('f', $t->revoked);
+        }
+    });
+
+    test('trocarSenha: valida campos e regra simples da nova senha', function () {
+        resetAuthState();
+        $auth = trocaLogin();
+        SystemUser::$fakeUser = new FakeUserRecord('1234');
+        $casos = [
+            [['senha_atual' => '', 'nova_senha' => '9876'], 'Informe a senha atual e a nova senha'],
+            [['senha_atual' => '1234', 'nova_senha' => ''], 'Informe a senha atual e a nova senha'],
+            [['senha_atual' => '1234', 'nova_senha' => '987'], 'pelo menos 4 caracteres'],
+            [['senha_atual' => '1234', 'nova_senha' => str_repeat('a', 73)], 'no máximo 72 caracteres'],
+            [['senha_atual' => '1234', 'nova_senha' => '1234'], 'diferente da atual'],
+        ];
+        foreach ($casos as [$p, $msg]) {
+            $e = trocaErro(array_merge(['_auth' => $auth], $p));
+            assertTrue($e !== null, 'esperava erro: ' . $msg);
+            assertContainsText($msg, $e->getMessage());
+        }
+        assertSameValue(0, SystemUser::$fakeUser->stores);
+    });
+
+    test('trocarSenha: senha simples (só números, 4 dígitos) é aceita', function () {
+        resetAuthState();
+        $auth = trocaLogin();
+        SystemUser::$fakeUser = new FakeUserRecord('1234');
+        $r = ApplicationAuthenticationRestService::trocarSenha([
+            '_auth' => $auth, 'senha_atual' => '1234', 'nova_senha' => '1111',
+        ]);
+        assertSameValue(true, $r['success']);
+    });
+
+    test('trocarSenha: só pelo app (token sem terminal é recusado)', function () {
+        resetAuthState();
+        SystemUser::$fakeUser = new FakeUserRecord('1234');
+        $e = trocaErro(['_auth' => ['id' => 10], 'senha_atual' => '1234', 'nova_senha' => '9876']);
+        assertTrue($e !== null, 'BusinessException');
+        assertContainsText('pelo app', $e->getMessage());
+        assertSameValue(0, SystemUser::$fakeUser->stores);
+    });
+
+    test('trocarSenha: usuário inativo é recusado', function () {
+        resetAuthState();
+        $auth = trocaLogin();
+        $u = new FakeUserRecord('1234');
+        $u->active = 'N';
+        SystemUser::$fakeUser = $u;
+        $e = trocaErro(['_auth' => $auth, 'senha_atual' => '1234', 'nova_senha' => '9876']);
+        assertTrue($e !== null, 'BusinessException');
+        assertSameValue(0, $u->stores);
+    });
+
+    test('trocarSenha: muitas tentativas com senha errada bloqueia (429) sem travar o login', function () {
+        resetAuthState();
+        $auth = trocaLogin();
+        $u = new FakeUserRecord('1234');
+        SystemUser::$fakeUser = $u;
+        for ($i = 0; $i < 3; $i++) { // login_max = 3 em resetAuthState
+            trocaErro(['_auth' => $auth, 'senha_atual' => 'errada', 'nova_senha' => '9876']);
+        }
+        $e = trocaErro(['_auth' => $auth, 'senha_atual' => '1234', 'nova_senha' => '9876']);
+        assertTrue($e !== null, 'bloqueado mesmo com a senha certa');
+        assertContainsText('Muitas tentativas', $e->getMessage());
+        assertSameValue(429, http_response_code());
+        http_response_code(200);
+        assertSameValue(0, $u->stores);
+
+        $r = ApplicationAuthenticationRestService::login(loginPayload());
+        assertSameValue(true, $r['success'], 'login segue liberado');
     });
 }

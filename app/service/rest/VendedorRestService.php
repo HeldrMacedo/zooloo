@@ -17,7 +17,7 @@ class VendedorRestService
             $usuario_id = $param['_auth']['id'] ?? null;
             if (!$usuario_id)
             {
-                throw new Exception('Usuário não autenticado');
+                throw new BusinessException('Usuário não autenticado.');
             }
 
             TTransaction::open('permission');
@@ -31,7 +31,7 @@ class VendedorRestService
             if (empty($vendedores))
             {
                 TTransaction::close();
-                throw new Exception('Vendedor não encontrado para este usuário');
+                throw new BusinessException('Este usuário não tem cadastro de vendedor ativo.');
             }
 
             $vendedor = $vendedores[0];

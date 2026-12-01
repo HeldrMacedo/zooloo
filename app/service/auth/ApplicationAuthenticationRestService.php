@@ -347,15 +347,22 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
             }
         }
 
+        $user = [
+            'id'    => $decoded['userid']   ?? null,
+            'login' => $decoded['user']     ?? null,
+            'name'  => $decoded['username'] ?? null,
+            'email' => $decoded['usermail'] ?? null,
+        ];
+        // Binding do terminal (login mobile). Vai para o `_auth` dos serviços.
+        if (!empty($decoded['terminal_id'])) {
+            $user['terminal_id'] = (int) $decoded['terminal_id'];
+            $user['serial']      = (string) ($decoded['serial'] ?? '');
+        }
+
         return [
             'success'    => true,
             'message'    => 'Token válido',
-            'user' => [
-                'id'    => $decoded['userid']   ?? null,
-                'login' => $decoded['user']     ?? null,
-                'name'  => $decoded['username'] ?? null,
-                'email' => $decoded['usermail'] ?? null,
-            ],
+            'user'       => $user,
             'expires_at' => date('Y-m-d H:i:s', $exp),
         ];
     }
@@ -504,6 +511,109 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
             if (TTransaction::get()) TTransaction::rollback();
             return ['success' => false, 'message' => 'Erro ao revogar sessões'];
         }
+    }
+
+    /**
+     * Troca a senha do usuário autenticado. Só pelo app (token com binding de terminal).
+     * Params: senha_atual, nova_senha. Regra simples: 4 a 72 caracteres, diferente da atual
+     * (não aplica `validate_strong_pass`, que é do painel).
+     *
+     * Revoga todos os tokens do usuário (os outros aparelhos caem) e devolve um par novo
+     * para este aparelho, com o mesmo terminal.
+     */
+    public static function trocarSenha($param)
+    {
+        $auth   = $param['_auth'] ?? [];
+        $userid = $auth['id'] ?? null;
+        if (!$userid) {
+            throw new BusinessException('Não autenticado.');
+        }
+        if (empty($auth['terminal_id'])) {
+            throw new BusinessException('A troca de senha é feita só pelo app.');
+        }
+
+        $atual = (string) ($param['senha_atual'] ?? '');
+        $nova  = (string) ($param['nova_senha'] ?? '');
+        if ($atual === '' || $nova === '') {
+            throw new BusinessException('Informe a senha atual e a nova senha.');
+        }
+        if (strlen($nova) < 4) {
+            throw new BusinessException('A nova senha deve ter pelo menos 4 caracteres.');
+        }
+        if (strlen($nova) > 72) {
+            throw new BusinessException('A nova senha deve ter no máximo 72 caracteres.');
+        }
+        if ($nova === $atual) {
+            throw new BusinessException('A nova senha deve ser diferente da atual.');
+        }
+
+        // Bucket próprio: errar a senha atual aqui não trava o login (o bucket de IP é comum).
+        $rl_key = 'trocar_senha:' . $userid;
+        $ip     = self::clientIp();
+        if (class_exists('AuthRateLimiter')) {
+            $rl = AuthRateLimiter::check($rl_key, $ip);
+            if (!$rl['allowed']) {
+                http_response_code(429);
+                throw new BusinessException(
+                    'Muitas tentativas. Tente novamente em ' . max(1, (int) ceil($rl['retry_after'] / 60)) . ' minuto(s).'
+                );
+            }
+        }
+
+        $terminal = [
+            'terminal_id' => (int) $auth['terminal_id'],
+            'serial'      => (string) ($auth['serial'] ?? ''),
+        ];
+
+        try {
+            TTransaction::open('permission');
+
+            $user = SystemUser::find($userid);
+            if (!$user || $user->active !== 'Y') {
+                throw new BusinessException('Usuário inativo.');
+            }
+            if (!self::senhaConfere((string) $user->password, $atual)) {
+                if (class_exists('AuthRateLimiter')) AuthRateLimiter::registerFailure($rl_key, $ip);
+                throw new BusinessException('Senha atual incorreta.');
+            }
+
+            $user->password = SystemUser::passwordHash($nova);
+            $user->store();
+
+            MobAuthToken::revokeAllForUser($userid, 'password_change');
+
+            $now         = time();
+            $access_jti  = self::newJti();
+            $refresh_jti = self::newJti();
+            $access      = self::encodeJwt(self::buildAccessPayload($user,  $access_jti, $terminal));
+            $refresh     = self::encodeJwt(self::buildRefreshPayload($user, $refresh_jti, $terminal));
+            self::persistToken($access_jti,  $user->id, 'access',  $now + self::ACCESS_TTL_SECONDS,  null, false);
+            self::persistToken($refresh_jti, $user->id, 'refresh', $now + self::REFRESH_TTL_SECONDS, null, false);
+
+            TTransaction::close();
+        } catch (Exception $e) {
+            if (TTransaction::get()) TTransaction::rollback();
+            throw $e;
+        }
+
+        if (class_exists('AuthRateLimiter')) AuthRateLimiter::registerSuccess($rl_key, $ip);
+
+        return [
+            'success'            => true,
+            'message'            => 'Senha alterada com sucesso',
+            'token'              => $access,
+            'expires_at'         => date('Y-m-d H:i:s', $now + self::ACCESS_TTL_SECONDS),
+            'refresh_token'      => $refresh,
+            'refresh_expires_at' => date('Y-m-d H:i:s', $now + self::REFRESH_TTL_SECONDS),
+        ];
+    }
+
+    /** Mesma verificação de `SystemUser::authenticate`: password_hash ou md5 legado. */
+    private static function senhaConfere(string $hash, string $senha): bool
+    {
+        if ($hash === '') return false;
+        if ($hash[0] === '$') return password_verify($senha, $hash);
+        return hash_equals($hash, md5($senha));
     }
 
     /**
