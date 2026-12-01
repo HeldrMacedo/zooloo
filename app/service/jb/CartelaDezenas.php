@@ -31,7 +31,7 @@ final class CartelaDezenas
         $vistas = [];
         foreach ($palpites as $palpite) {
             $dezena = is_string($palpite) ? $palpite : '';
-            if (!preg_match('/^\d{2}$/', $dezena)) {
+            if (!preg_match('/^\d{2}\z/', $dezena)) {
                 throw new BusinessException('Dezena inválida: ' . (is_scalar($palpite) ? $palpite : '?') . '. Use 2 dígitos.');
             }
             if ((int) $dezena < 1 || (int) $dezena > $tamanhoGrade) {

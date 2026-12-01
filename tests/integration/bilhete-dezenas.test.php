@@ -256,3 +256,30 @@ test('dezenas: jogos esconde o jogo sem modalidade ativa', function () {
         $pdo->exec("UPDATE cad_modalidade SET ativo = 'S' WHERE modalidade_id IN ({$in})");
     }
 });
+
+test('dezenas: registrar recusa jogo desligado nos parâmetros', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        bd_com_parametros(['ativo_quininha' => 'N', 'ativo_seninha' => 'S', 'ativo_lotinha' => 'S'], function () use ($sorteioId, $mod) {
+            assertThrows(
+                fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13),
+                'Quininha não está liberada para venda.'
+            );
+        });
+    });
+});
+
+test('dezenas: registrar recusa modalidade inativa', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        $pdo->exec("UPDATE cad_modalidade SET ativo = 'N' WHERE modalidade_id = {$mod['modalidade_id']}");
+        try {
+            assertThrows(
+                fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13),
+                'Modalidade inativa.'
+            );
+        } finally {
+            $pdo->exec("UPDATE cad_modalidade SET ativo = 'S' WHERE modalidade_id = {$mod['modalidade_id']}");
+        }
+    });
+});

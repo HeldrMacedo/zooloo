@@ -115,6 +115,8 @@ class BilheteRestService
                 $cartela = CartelaDezenas::eh($jogo_info['abreviacao']);
                 if ($cartela)
                 {
+                    // A Home esconde o jogo desligado; aqui fecha para quem já estava na cartela.
+                    self::validarCartelaVendavel($jogo_info);
                     $palpites = CartelaDezenas::validar(
                         $palpites, (int) $jogo_info['qtd_dezenas'], (int) $jogo_info['qtd_dezenas_grade']
                     );
@@ -593,7 +595,8 @@ class BilheteRestService
         $conn = TTransaction::get();
         $stmt = $conn->prepare(
             "SELECT trim(j.abreviacao) AS abreviacao, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio,
-                    j.filtro_banca, COALESCE(m.multiplicador, 0)::int AS qtd_dezenas, m.qtd_dezenas_grade
+                    j.filtro_banca, COALESCE(m.multiplicador, 0)::int AS qtd_dezenas, m.qtd_dezenas_grade,
+                    j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa
              FROM cad_modalidade m
              JOIN int_jogo j ON j.jogo_id = m.jogo_id
              WHERE m.modalidade_id = :mid"
@@ -611,6 +614,21 @@ class BilheteRestService
         if (!SorteioDisponibilidade::estaVendavel(TTransaction::get(), (int) $sorteio_id, (int) $area_id))
         {
             throw new Exception("Sorteio {$sorteio_id} não disponível para esta área ou já encerrado");
+        }
+    }
+
+    /** Quininha/Seninha/Lotinha: jogo ligado (int_jogo e cfg_parametros) e modalidade ativa. */
+    private static function validarCartelaVendavel(array $jogo_info)
+    {
+        $filtro = (int) $jogo_info['filtro_banca'];
+        if (trim((string) $jogo_info['jogo_ativo']) !== 'S'
+            || ModalidadeRestService::jogoDesligado(TTransaction::get(), $filtro))
+        {
+            throw new BusinessException(ModalidadeRestService::nomeDoJogo($filtro) . ' não está liberada para venda.');
+        }
+        if (trim((string) $jogo_info['modalidade_ativa']) !== 'S')
+        {
+            throw new BusinessException('Modalidade inativa.');
         }
     }
 

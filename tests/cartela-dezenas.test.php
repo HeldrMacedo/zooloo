@@ -23,6 +23,8 @@ test('CartelaDezenas: recusa dezena sem 2 dígitos', function () {
     assertThrows(fn () => CartelaDezenas::validar(['1', '02', '03'], 3, 80), 'Dezena inválida: 1');
     assertThrows(fn () => CartelaDezenas::validar([' 01', '02', '03'], 3, 80), 'Dezena inválida');
     assertThrows(fn () => CartelaDezenas::validar([1, '02', '03'], 3, 80), 'Dezena inválida');
+    // PCRE: `$` aceita quebra de linha no fim; a trigger nunca casaria "05\n" com "05".
+    assertThrows(fn () => CartelaDezenas::validar(["05\n", '02', '03'], 3, 80), 'Dezena inválida');
 });
 
 test('CartelaDezenas: recusa 00 e acima da cartela', function () {

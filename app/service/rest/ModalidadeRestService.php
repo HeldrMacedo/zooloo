@@ -32,6 +32,27 @@ class ModalidadeRestService {
     ];
 
     /**
+     * O jogo (filtro_banca) está desligado em cfg_parametros? Sem parâmetros cadastrados = ligado.
+     * Mesma regra de `jogos`, usada também pelo BilheteRestService::registrar.
+     */
+    public static function jogoDesligado(\PDO $conn, int $filtroBanca): bool
+    {
+        $parametro = self::JOGOS[$filtroBanca]['parametro'] ?? null;
+        if ($parametro === null)
+        {
+            return false;
+        }
+        $valor = $conn->query("SELECT {$parametro} FROM cfg_parametros ORDER BY parametros_id LIMIT 1")->fetchColumn();
+        return trim((string) $valor) === 'N';
+    }
+
+    /** Nome do jogo para mensagens ("Quininha"). */
+    public static function nomeDoJogo(int $filtroBanca): string
+    {
+        return self::JOGOS[$filtroBanca]['nome'] ?? 'Jogo';
+    }
+
+    /**
      * Jogos que o app oferece na Home: int_jogo ativo com ao menos uma modalidade ativa e, nos
      * jogos de dezenas, cfg_parametros.ativo_<jogo> diferente de 'N' (sem parâmetros cadastrados
      * = ligado). Vale para a banca toda. Devolve [{filtro_banca, sigla, nome}] na ordem JB,
@@ -50,23 +71,17 @@ class ModalidadeRestService {
                  JOIN cad_modalidade m ON m.jogo_id = j.jogo_id
                  WHERE j.ativo = 'S' AND m.ativo = 'S'"
             )->fetchAll(\PDO::FETCH_COLUMN);
-            $parametros = $conn->query(
-                'SELECT ativo_quininha, ativo_seninha, ativo_lotinha FROM cfg_parametros ORDER BY parametros_id LIMIT 1'
-            )->fetch(\PDO::FETCH_ASSOC) ?: [];
-
-            TTransaction::close();
-
             $comModalidade = array_map('intval', $comModalidade);
             $result = [];
             foreach (self::JOGOS as $filtro => $jogo)
             {
-                $desligado = $jogo['parametro'] !== null
-                    && trim((string) ($parametros[$jogo['parametro']] ?? '')) === 'N';
-                if (in_array($filtro, $comModalidade, true) && !$desligado)
+                if (in_array($filtro, $comModalidade, true) && !self::jogoDesligado($conn, $filtro))
                 {
                     $result[] = ['filtro_banca' => $filtro, 'sigla' => $jogo['sigla'], 'nome' => $jogo['nome']];
                 }
             }
+
+            TTransaction::close();
             return $result;
         }
         catch (Exception $e)
