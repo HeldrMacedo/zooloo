@@ -264,6 +264,50 @@ class BilheteRestService
     }
 
     /**
+     * Bilhete do vendedor autenticado pelo código de autorização impresso no pule (`Aut:` e QR
+     * Code). O app lê o QR ou o vendedor digita o código.
+     *
+     * Body: `{ autorizacao }`. Resposta: o mesmo formato de `detalhe`.
+     */
+    public static function porAutorizacao($param)
+    {
+        try
+        {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+
+            // Digitado: aceita minúsculas e espaços nas pontas.
+            $codigo = strtoupper(trim((string) ($param['autorizacao'] ?? '')));
+            if ($codigo === '') throw new BusinessException('Informe o código do bilhete');
+            if (!preg_match('/^[A-Z0-9]{6,60}$/', $codigo))
+            {
+                throw new BusinessException('Código do bilhete inválido');
+            }
+
+            TTransaction::open('permission');
+            $vendedor = self::getVendedor($usuario_id);
+            // O código não é único no banco; num conflito improvável, vale o mais recente.
+            $stmt = TTransaction::get()->prepare(
+                'SELECT jb_id FROM mov_jb
+                 WHERE vendedor_id = :vid AND string_autorizacao = :codigo
+                 ORDER BY data_hora DESC LIMIT 1'
+            );
+            $stmt->execute([':vid' => $vendedor->vendedor_id, ':codigo' => $codigo]);
+            $jb_id = $stmt->fetchColumn();
+            TTransaction::close();
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
+
+        if ($jb_id === false) throw new BusinessException('Bilhete não encontrado');
+
+        return self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => (int) $jb_id]);
+    }
+
+    /**
      * Cancela um bilhete, respeitando as permissões do vendedor.
      */
     public static function cancelar($param)

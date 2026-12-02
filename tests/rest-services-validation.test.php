@@ -69,6 +69,17 @@ test('bilhete.porChave exige autenticação e chave', function () {
     );
 });
 
+test('bilhete.porAutorizacao exige autenticação e código válido', function () {
+    assertThrows(fn () => BilheteRestService::porAutorizacao([]), 'Usuário não autenticado');
+    assertThrows(fn () => BilheteRestService::porAutorizacao(['_auth' => ['id' => 1]]), 'Informe o código do bilhete');
+    foreach (['abc', str_repeat('A', 61), 'ABC 123', "1'; DROP TABLE x;--"] as $codigo) {
+        assertThrows(
+            fn () => BilheteRestService::porAutorizacao(['_auth' => ['id' => 1], 'autorizacao' => $codigo]),
+            'Código do bilhete inválido'
+        );
+    }
+});
+
 test('bilhete.cancelar exige bilhete_id', function () {
     assertThrows(
         fn () => BilheteRestService::cancelar(['_auth' => ['id' => 1]]),
