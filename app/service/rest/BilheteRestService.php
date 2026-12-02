@@ -61,6 +61,9 @@ class BilheteRestService
 
             TTransaction::open('permission');
 
+            // APK abaixo da versão mínima do painel não vende (o app só antecipa para a UX).
+            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
+
             $vendedor = self::getVendedor($usuario_id);
 
             // Reenvio de uma venda cuja resposta se perdeu: devolve o bilhete gravado sem revalidar

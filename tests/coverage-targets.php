@@ -16,4 +16,5 @@ return [
     'app/service/jb/CartelaDezenas.php',
     'app/service/jb/ApostaValorCalculator.php',
     'app/service/jb/AppVersao.php',
+    'app/service/rest/AppVersaoRestService.php',
 ];

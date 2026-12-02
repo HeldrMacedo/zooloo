@@ -29,7 +29,7 @@ if (!empty($allowed_origins) && in_array('*', $allowed_origins, true)) {
 }
 
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-App-Version');
 header('Access-Control-Max-Age: 600');
 header('X-Content-Type-Options: nosniff');
 
@@ -45,21 +45,23 @@ class AdiantiRestServer
         $ini      = AdiantiApplicationConfig::get();
         $input    = json_decode(file_get_contents("php://input"), true);
         $request  = array_merge($request, (array) $input);
-        // `_auth` só pode vir do token validado abaixo; nunca do corpo da requisição.
-        unset($request['_auth']);
+        // `_auth` e `_app_versao` só podem vir do servidor (token validado, header); nunca do corpo.
+        unset($request['_auth'], $request['_app_versao']);
         $class    = isset($request['class'])  ? $request['class']  : '';
         $method   = isset($request['method']) ? $request['method'] : '';
         $headers  = AdiantiCoreApplication::getHeaders();
         $response = NULL;
 
         $headers['Authorization'] = $headers['Authorization'] ?? ($headers['authorization'] ?? null);
+        $request['_app_versao'] = AppVersao::lerHeader($headers);
 
         try
         {
             $is_login    = ($class === 'ApplicationAuthenticationRestService' && $method === 'login');
             $is_refresh  = ($class === 'ApplicationAuthenticationRestService' && $method === 'refreshToken');
+            $is_versao   = ($class === 'AppVersaoRestService' && $method === 'info');
 
-            if ($is_login || $is_refresh) {
+            if ($is_login || $is_refresh || $is_versao) {
                 // public — autenticação acontece dentro do próprio service
             }
             else if (empty($headers['Authorization']))

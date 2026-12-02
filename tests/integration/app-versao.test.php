@@ -84,3 +84,66 @@ test('app versão: exigirMinima lê config e recusa abaixo da mínima', function
         assertSameValue(AppVersao::MENSAGEM_DESATUALIZADA, $e->getMessage());
     });
 });
+
+test('app versão: info devolve mínima, atual e URL do painel', function () {
+    av_com_config(5, 7, 'https://exemplo/download/zooloo-7.apk', function () {
+        $r = AppVersaoRestService::info([]);
+        assertSameValue(['versao_minima' => 5, 'versao_atual' => 7, 'url_apk' => 'https://exemplo/download/zooloo-7.apk'], $r);
+    });
+});
+
+test('app versão: info sem nada configurado devolve nulls', function () {
+    av_com_config(null, null, '', function () {
+        $r = AppVersaoRestService::info([]);
+        assertSameValue(['versao_minima' => null, 'versao_atual' => null, 'url_apk' => null], $r);
+    });
+});
+
+test('app versão: info propaga e desfaz a transação quando a conexão falha', function () {
+    // Cobre o catch/rollback de AppVersaoRestService::info: força a conexão 'permission' a
+    // falhar (porta inválida) para garantir que o erro é relançado, não engolido.
+    //
+    // TTransaction::open() incrementa o contador interno ANTES de abrir a conexão; se a conexão
+    // falha, o contador fica vazado (rollback() não desfaz, pois não há conexão no índice). Sem
+    // a correção via reflection abaixo, esse vazamento permanece pelo resto da suíte (processo
+    // único) e quebra testes não relacionados que dependem do contador voltar ao valor anterior.
+    $r = new ReflectionClass(\Adianti\Database\TTransaction::class);
+    $counterProp = $r->getProperty('counter');
+    $counterProp->setAccessible(true);
+    $counterAntes = $counterProp->getValue();
+
+    $orig = \Adianti\Database\TConnection::getDatabaseInfo('permission');
+    \Adianti\Database\TConnection::setDatabaseInfo('permission', ['port' => '1'] + $orig);
+    try {
+        $e = null;
+        try {
+            AppVersaoRestService::info([]);
+        } catch (Throwable $t) {
+            $e = $t;
+        }
+        assertTrue($e instanceof Exception, 'Erro de conexão deve ser relançado');
+    } finally {
+        \Adianti\Database\TConnection::setDatabaseInfo('permission', $orig);
+        $counterProp->setValue(null, $counterAntes);
+    }
+});
+
+test('app versão: registrar recusa venda abaixo da mínima antes de tocar no bilhete', function () {
+    // A recusa vem antes de carregar o vendedor: qualquer usuário serve.
+    av_com_config(5, 5, null, function () {
+        foreach ([4, null] as $versao) {
+            $e = null;
+            try {
+                BilheteRestService::registrar([
+                    '_auth'       => ['id' => 1],
+                    '_app_versao' => $versao,
+                    'data'        => ['terminal_id' => 1, 'jogos' => [['sorteio_id' => 0]]],
+                ]);
+            } catch (Throwable $t) {
+                $e = $t;
+            }
+            assertTrue($e instanceof BusinessException, 'BusinessException para ' . var_export($versao, true));
+            assertSameValue(AppVersao::MENSAGEM_DESATUALIZADA, $e->getMessage());
+        }
+    });
+});
