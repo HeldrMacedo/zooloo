@@ -40,6 +40,9 @@ Colunas de versão em `cfg_parametros`, serviço `AppVersao`, endpoint público
 - Preencher `app_versao_atual`, `app_versao_minima` e `app_url_apk` em `cfg_parametros` (painel
   → Parâmetros do Sistema) antes de liberar a primeira versão com atualização automática;
   publicar o APK em `download/` no servidor.
+- Aplicar a migration `2026-12-02_cfg_parametros_app_versao.sql` em produção antes de publicar o
+  código: sem as colunas, `AppVersao::config` lança exceção e todo `registrar` e todo `info`
+  falham com 500.
 
 ## Log
 

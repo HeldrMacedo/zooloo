@@ -95,8 +95,8 @@ class Xxx extends TRecord {            // model
 
 ## REST
 
-`rest.php` chama `Classe::metodo`. `login` e `refreshToken` são públicos; o resto exige
-`Authorization: Bearer <jwt>` (ou Basic com `rest_key`, legado). Resposta:
+`rest.php` chama `Classe::metodo`. `login`, `refreshToken` e `AppVersaoRestService::info` são
+públicos; o resto exige `Authorization: Bearer <jwt>` (ou Basic com `rest_key`, legado). Resposta:
 `{ "status": "success"|"error", "data": ... }`. Detalhes em `docs/references/api-contract.md`.
 
 ## Onde mora a regra de negócio

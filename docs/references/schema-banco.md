@@ -134,7 +134,8 @@
   integer` e `app_url_apk varchar(255)` (versões são o `versionCode` do Android). `app_versao_minima
   NULL` = sem bloqueio de venda. As colunas legadas `versao_id`/`versao_app` não são usadas.
   Consumida por `AppVersao::config`/`exigirMinima` e exposta em `AppVersaoRestService::info`
-  (idempotente; aplicada em `applications` e `teste`).
+  (idempotente; aplicada em `applications` e `teste`). **Aplicar antes de publicar o código**: sem
+  as colunas, `AppVersao::config` lança exceção e todo `registrar` e todo `info` falham com 500.
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

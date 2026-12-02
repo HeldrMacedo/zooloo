@@ -53,6 +53,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] Seeds para o banco `teste`: hoje os testes de integração criam os próprios dados com `fx_*`
       (`tests/integration/fixtures.php`), mas o banco não tem modalidade Milhar/Centena etc., então
       a venda ponta a ponta (`BilheteRestService::registrar`) não tem teste de integração.
+- [ ] `tests/rest-endpoints-contract.test.php` confere que o `unset($request['_auth'],
+      $request['_app_versao'])` existe (duas asserções com o mesmo literal), mas não que ele vem
+      antes de `$request['_app_versao'] = AppVersao::lerHeader($headers)`. Trocar por uma
+      asserção de ordem (posição do `unset` depois da atribuição no texto do arquivo).
 - [ ] **Gate de 90% só nos arquivos de `tests/coverage-targets.php`.** Elevar para o projeto
       inteiro exige cobrir `BilheteRestService` (cancelar, detalhe, lista, reimpressão) e as telas
       Adianti. Triggers PL/pgSQL não são medidas por pcov — cobrir com testes de integração.
@@ -85,6 +89,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   leitura por usuário, CRUD no painel e endpoints `pendentes`/`marcarLida`.
 - [ ] Ao deixar um Gerente inativo, deixar também o usuário do sistema inativo (parcial na list).
 - [ ] `ResultadoForm`: verificar o horário limite da extração (data + hora) antes de salvar.
+- [ ] **`ParametrosForm::onSave` (campos de versão do app):** `ctype_digit` não dá `trim` antes
+      de validar (`" 123"` é recusado), aceita `"0"` como versão mínima/atual válida, e uma
+      string de dígitos acima do `int32` passa a validação e quebra no `INSERT` com erro bruto do
+      Postgres (overflow). Corrigir: `trim` antes do `ctype_digit` e exigir a faixa
+      `1..2147483647`.
 - [ ] Auth pré-produção: `debug='0'`, `cors_allowed_origins` explícito, binding
       `terminal_id`/serial no JWT, auditoria de refresh/logoutAll.
 - [ ] Bilhetes gravados antes de 2026-10-24 têm `mov_jb_sorteio.valor_palpites` = valor digitado
