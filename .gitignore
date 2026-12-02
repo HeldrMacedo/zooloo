@@ -3,6 +3,7 @@ bolao/
 venda-online/
 #adianti7pdf_compress.pdf
 tmp/coverage-*.json
+download/*.apk
 .claude/.headroom_wrap_marker.json
 .claude/.headroom_wrap_settings.lock
 .claude/.headroom_wrap_owners.json

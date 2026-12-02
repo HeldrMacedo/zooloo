@@ -54,6 +54,15 @@ responde **429** `Muitas tentativas. Tente novamente em N minuto(s).`.
 Segurança em `rest.php`: `_auth` do corpo da requisição é descartado (só o token Bearer validado o define); CORS por `security.cors_allowed_origins` (`['*']` só em dev); sem
 `Authorization` -> 401 JSON; erro interno não vaza mensagem com `debug='0'`.
 
+O header `X-App-Version` (versionCode do Android) é lido por `AppVersao::lerHeader` e vira
+`$request['_app_versao']` (int positivo ou `null`); o `_app_versao` que porventura venha no corpo
+da requisição também é descartado (mesmo tratamento do `_auth`). `Access-Control-Allow-Headers`
+inclui `X-App-Version`. `BilheteRestService::registrar` responde **422** com a mensagem exata
+`Versão do app desatualizada. Atualize o app para continuar vendendo.` quando falta o header ou a
+versão enviada está abaixo de `cfg_parametros.app_versao_minima` (`NULL` = sem bloqueio) — ver
+nota na seção do método abaixo. Só a venda nova é afetada; consulta (`porChave`, `porAutorizacao`,
+`detalhe`, `lista`), caixa e pagamento continuam liberados abaixo da mínima.
+
 Erros de regra de negócio (`BusinessException`, `app/lib/util/`) respondem **HTTP 422** com
 `{ status: 'error', data: '<mensagem para o usuário>' }` mesmo com `debug='0'`. Hoje: período
 inválido do caixa, `Dia fechado...`, `O dia mudou...` e as validações de `trocarSenha`. As demais validações ainda usam `Exception`
@@ -77,6 +86,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não |
 | `SystemUserRestService`, `SystemUserGroupRestService` | CRUD do template Adianti | não |
+| `AppVersaoRestService` | `info` | sim (público, sem Bearer) |
 
 ### `CaixaRestService::resumo`
 
@@ -220,6 +230,12 @@ gravam um bilhete só (índice único `uq_mov_jb_chave_idempotencia`; a que perd
 outra). Chave fora do formato: 422 `chave_idempotencia inválida`. Sem chave, nada muda.
 Política do app (não vende offline, reenvio após timeout):
 `../app-zooloo/docs/design-docs/adr/ADR-001-venda-sem-offline.md`.
+
+**Versão mínima do app.** `AppVersao::exigirMinima` roda **depois** do retorno do reenvio: uma
+chave já gravada devolve o bilhete existente (`reenvio: true`) mesmo vindo de um app desatualizado
+ou sem o header `X-App-Version` — não é venda nova. Só a venda nova é recusada com 422 quando
+falta o header ou a versão é menor que `cfg_parametros.app_versao_minima` (mensagem em
+`AppVersao::MENSAGEM_DESATUALIZADA`, ver seção de segurança do `rest.php` acima).
 
 ### `BilheteRestService::porChave`
 

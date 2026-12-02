@@ -32,6 +32,8 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 ## Ativos
 
 - [2026-11-29-perfis-master-admin-gerente](active/2026-11-29-perfis-master-admin-gerente.md) — perfis de acesso ao painel
+- [2026-12-02-atualizacao-app](active/2026-12-02-atualizacao-app.md) — versão mínima e atualização
+  do app por APK (backend concluído; aponta para o plano do app-zooloo)
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
