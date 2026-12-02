@@ -68,7 +68,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 |---|---|---|
 | `BilheteRestService` | `registrar`, `porChave`, `cancelar`, `detalhe`, `lista` | `registrar`, `porChave`, `lista`, `detalhe`, `cancelar` |
 | `SorteioRestService` | `abertos`, `datas` | sim |
-| `ModalidadeRestService` | `listar`, `disponiveis` | só `listar` |
+| `ModalidadeRestService` | `listar`, `disponiveis`, `jogos` | `listar`, `jogos` |
 | `ResultadoRestService` | `recentes` | não |
 | `CaixaRestService` | `resumo` | sim (menu → Relatórios) |
 | `FechamentoDiaRestService` | `situacao`, `fechar` | sim (menu → Fechamento do dia) |
@@ -191,6 +191,25 @@ para exibir o valor pago pelo item use `total_sorteio`.
 `registrar` recusa modalidades sem apuração em `func_trg_mv_sorteio_regular` (`PS` sem
 sufixo e `DDCOMB`) com `Modalidade X não pode ser vendida: o sorteio não apura este jogo`.
 
+Cada item precisa estar numa extração do mesmo jogo da modalidade (`cad_extracao.filtro_banca` =
+`int_jogo.filtro_banca`); senão 422 `A extração escolhida não é deste jogo.`
+
+**Quininha, Seninha e Lotinha (cartela).** `palpites` = as dezenas marcadas, uma por posição
+(`["01","05",...]`). Regras (422 com a mensagem entre aspas):
+
+- exatamente `qtd_dezenas` dezenas da modalidade (`cad_modalidade.multiplicador`): "Marque
+  exatamente N dezenas.";
+- cada uma com 2 dígitos: "Dezena inválida: X. Use 2 dígitos.";
+- entre 01 e `qtd_dezenas_grade`: "Dezena X fora da cartela (01 a NN).";
+- sem repetir: "Dezena repetida: X.";
+- jogo ligado (`int_jogo.ativo` e `cfg_parametros.ativo_<jogo>`, mesma regra de `jogos`):
+  "Quininha não está liberada para venda.";
+- modalidade ativa: "Modalidade inativa.".
+
+O backend grava as dezenas em ordem crescente, num único palpite (`palpites_quantidade = 1`),
+ignora `colocacao_*` e `rateado` e fixa as colocações que a trigger apura (Quininha/Seninha 1º ao
+3º, Lotinha 1º). `total_sorteio = valor_palpites = valor_palpite` (a cartela é cobrada uma vez).
+
 **Idempotência.** `chave_idempotencia` (string opcional, `[A-Za-z0-9-]{8,64}`; o app manda um
 UUID por tentativa de venda) vai no body ao lado de `terminal_id`. Se o vendedor já tem bilhete
 com essa chave, `registrar` não grava nada e devolve esse bilhete, sem revalidar dia fechado, hora
@@ -210,7 +229,9 @@ ficou sem resposta. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idem
 ### `ModalidadeRestService::listar`
 
 Body: `{ filtro_banca?: int }` (padrão `1` = JB). Além dos campos de `cad_modalidade` e
-`int_jogo` (`abreviacao`/`sigla`, `tamanho_max`/`digitos`, `qtd_colocacao_premio`), retorna
+`int_jogo` (`abreviacao`/`sigla`, `tamanho_max`/`digitos`, `qtd_colocacao_premio`,
+`multiplicador_colocacao_01..05`), retorna `qtd_dezenas` (quantas dezenas marcar; = `multiplicador`,
+só faz sentido em Quininha/Seninha/Lotinha), `qtd_dezenas_grade` (cartela de 01 até este número) e
 `palpites_cotados`: lista de `{ palpite, cotacao, componente }` ativos em `cfg_palpite_cotado`
 que a trigger aplica na modalidade (aviso informativo no app; aplicação da cotação continua na
 trigger do banco). `cotacao` é o percentual do prêmio (`premio * cotacao / 100`). `componente`
@@ -220,6 +241,14 @@ trigger do banco). `cotacao` é o percentual do prêmio (`premio * cotacao / 100
 não é devolvida. O app compara pelo fim do palpite (MC/MCD/CD) ou por arranjo dos dígitos
 (invertidas).
 
+### `ModalidadeRestService::jogos`
+
+Sem body. Jogos que o app mostra na Home, na ordem JB, Quininha, Seninha, Lotinha:
+`[{ filtro_banca, sigla, nome }]` (`sigla`: `JB`, `QUI`, `SEN`, `LOT`). Um jogo entra se
+`int_jogo.ativo = 'S'`, tem ao menos uma modalidade ativa e, nos jogos de dezenas,
+`cfg_parametros.ativo_quininha|ativo_seninha|ativo_lotinha` não é `'N'` (sem linha em
+`cfg_parametros` = ligado). Vale para a banca toda, não por vendedor.
+
 ### `SorteioRestService::abertos` e `::datas`
 
 Sorteio **vendável** = `situacao = 'A'`, extração ativa e ligada (ativa) à área do vendedor, e
@@ -227,12 +256,15 @@ Sorteio **vendável** = `situacao = 'A'`, extração ativa e ligada (ativa) à �
 `app/service/jb/SorteioDisponibilidade.php`, também usada por `BilheteRestService::registrar`
 (`validarSorteioAberto`), que recusa com `Sorteio N não disponível para esta área ou já encerrado`.
 
-- `abertos` — body `{ data_sorteio?: "AAAA-MM-DD" }` (padrão: hoje em São Paulo). Devolve os
-  sorteios vendáveis daquela data, por hora limite: `sorteio_id`, `sorteio_numero`,
+Os dois aceitam `filtro_banca` (1 = JB, 2 = Quininha, 3 = Seninha, 4 = Lotinha; padrão 1) e
+devolvem só as extrações daquele jogo. Fora de 1 a 4: `filtro_banca inválido`.
+
+- `abertos` — body `{ data_sorteio?: "AAAA-MM-DD", filtro_banca?: int }` (padrão: hoje em São
+  Paulo). Devolve os sorteios vendáveis daquela data, por hora limite: `sorteio_id`, `sorteio_numero`,
   `data_sorteio`, `hora_sorteio`, `situacao`, `extracao_id`, `descricao_mobile`, `descricao`,
   `hora_limite`, `extracao_instantanea`, `minutos_restantes`, `urgente` (≤ 30 min).
   Erros: `data_sorteio inválida`; `Data do sorteio não pode ser anterior a hoje`.
-- `datas` — sem body. Devolve `string[]` com as datas (`AAAA-MM-DD`, crescentes, sem repetir) que
+- `datas` — body `{ filtro_banca?: int }`. Devolve `string[]` com as datas (`AAAA-MM-DD`, crescentes, sem repetir) que
   têm ao menos um sorteio vendável na área. Alimenta o calendário do app (venda antecipada).
 
 Cada extração mantém 7 sorteios abertos (ver `schema-banco.md`), então `datas` cobre em geral os

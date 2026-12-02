@@ -21,6 +21,77 @@ class ModalidadeRestService {
     ];
 
     /**
+     * Jogos da Home, por filtro_banca. `parametro` = coluna de cfg_parametros que liga o jogo para
+     * a banca toda (o Jogo do Bicho não tem).
+     */
+    private const JOGOS = [
+        1 => ['sigla' => 'JB',  'nome' => 'Jogo do Bicho', 'parametro' => null],
+        2 => ['sigla' => 'QUI', 'nome' => 'Quininha',      'parametro' => 'ativo_quininha'],
+        3 => ['sigla' => 'SEN', 'nome' => 'Seninha',       'parametro' => 'ativo_seninha'],
+        4 => ['sigla' => 'LOT', 'nome' => 'Lotinha',       'parametro' => 'ativo_lotinha'],
+    ];
+
+    /**
+     * O jogo (filtro_banca) está desligado em cfg_parametros? Sem parâmetros cadastrados = ligado.
+     * Mesma regra de `jogos`, usada também pelo BilheteRestService::registrar.
+     */
+    public static function jogoDesligado(\PDO $conn, int $filtroBanca): bool
+    {
+        $parametro = self::JOGOS[$filtroBanca]['parametro'] ?? null;
+        if ($parametro === null)
+        {
+            return false;
+        }
+        $valor = $conn->query("SELECT {$parametro} FROM cfg_parametros ORDER BY parametros_id LIMIT 1")->fetchColumn();
+        return trim((string) $valor) === 'N';
+    }
+
+    /** Nome do jogo para mensagens ("Quininha"). */
+    public static function nomeDoJogo(int $filtroBanca): string
+    {
+        return self::JOGOS[$filtroBanca]['nome'] ?? 'Jogo';
+    }
+
+    /**
+     * Jogos que o app oferece na Home: int_jogo ativo com ao menos uma modalidade ativa e, nos
+     * jogos de dezenas, cfg_parametros.ativo_<jogo> diferente de 'N' (sem parâmetros cadastrados
+     * = ligado). Vale para a banca toda. Devolve [{filtro_banca, sigla, nome}] na ordem JB,
+     * Quininha, Seninha, Lotinha.
+     */
+    public static function jogos($param)
+    {
+        try
+        {
+            TTransaction::open('permission');
+            $conn = TTransaction::get();
+
+            $comModalidade = $conn->query(
+                "SELECT DISTINCT j.filtro_banca
+                 FROM int_jogo j
+                 JOIN cad_modalidade m ON m.jogo_id = j.jogo_id
+                 WHERE j.ativo = 'S' AND m.ativo = 'S'"
+            )->fetchAll(\PDO::FETCH_COLUMN);
+            $comModalidade = array_map('intval', $comModalidade);
+            $result = [];
+            foreach (self::JOGOS as $filtro => $jogo)
+            {
+                if (in_array($filtro, $comModalidade, true) && !self::jogoDesligado($conn, $filtro))
+                {
+                    $result[] = ['filtro_banca' => $filtro, 'sigla' => $jogo['sigla'], 'nome' => $jogo['nome']];
+                }
+            }
+
+            TTransaction::close();
+            return $result;
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
+    }
+
+    /**
      * Lista as modalidades cadastradas filtradas por filtro_banca (1=JB, 2=Quininha, 3=Seninha, 4=Lotinha).
      */
     public static function listar($param)
@@ -46,6 +117,7 @@ class ModalidadeRestService {
                     m.multiplicador_colocacao_03,
                     m.multiplicador_colocacao_04,
                     m.multiplicador_colocacao_05,
+                    m.qtd_dezenas_grade,
                     m.ativo,
                     j.jogo_id,
                     j.filtro_banca,
@@ -104,6 +176,9 @@ class ModalidadeRestService {
                     'multiplicador_colocacao_04'  => (float) $row['multiplicador_colocacao_04'],
                     'multiplicador_colocacao_05'  => (float) $row['multiplicador_colocacao_05'],
                     'palpites_cotados'            => $palpitesCotados[$modalidade_id] ?? [],
+                    // Quininha/Seninha/Lotinha: marcar qtd_dezenas dezenas de 01 a qtd_dezenas_grade.
+                    'qtd_dezenas'                 => (int) $row['multiplicador'],
+                    'qtd_dezenas_grade'           => (int) $row['qtd_dezenas_grade'],
                 ];
             }
 

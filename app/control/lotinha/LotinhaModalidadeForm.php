@@ -11,6 +11,7 @@ use Adianti\Widget\Form\TCombo;
 use Adianti\Widget\Form\TEntry;
 use Adianti\Widget\Form\TLabel;
 use Adianti\Widget\Form\TNumeric;
+use Adianti\Widget\Form\TSpinner;
 use Adianti\Wrapper\BootstrapFormBuilder;
 
 class LotinhaModalidadeForm extends TPage
@@ -30,11 +31,14 @@ class LotinhaModalidadeForm extends TPage
         $apresentacao      = new TEntry('apresentacao');
         $multiplicador     = new TNumeric('multiplicador', 0, ',', '.', true);
         $limite_palpite    = new TNumeric('limite_palpite', 2, ',', '.', true);
+        $qtd_dezenas_grade = new TSpinner('qtd_dezenas_grade');
         $mult_colocacao_01 = new TNumeric('multiplicador_colocacao_01', 2, ',', '.', true);
         $ativo             = new TCombo('ativo');
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);
 
         $apresentacao->addValidation('Modalidade', new TRequiredValidator);
+        $qtd_dezenas_grade->addValidation('Números na cartela', new TRequiredValidator);
+        $qtd_dezenas_grade->setRange(1, 99, 1);
         $mult_colocacao_01->addValidation('Cotação', new TRequiredValidator);
 
         $id->setEditable(false);
@@ -42,12 +46,14 @@ class LotinhaModalidadeForm extends TPage
         $apresentacao->setSize('100%');
         $multiplicador->setSize('100%');
         $limite_palpite->setSize('100%');
+        $qtd_dezenas_grade->setSize('100%');
         $mult_colocacao_01->setSize('100%');
         $ativo->setSize('100%');
 
         $this->form->addFields([new TLabel('ID')], [$id]);
         $this->form->addFields([new TLabel('Modalidade <span class="text-danger">*</span>')], [$apresentacao]);
         $this->form->addFields([new TLabel('Qtd Números')], [$multiplicador]);
+        $this->form->addFields([new TLabel('Números na cartela <span class="text-danger">*</span>')], [$qtd_dezenas_grade]);
         $this->form->addFields([new TLabel('Limite Palpite')], [$limite_palpite]);
         $this->form->addFields(
             [new TLabel('Cotação <span class="text-danger">*</span>')],
@@ -92,11 +98,13 @@ class LotinhaModalidadeForm extends TPage
             $data = $this->form->getData();
             $this->form->validate();
             $this->form->setData($data);
+            Modalidade::validarCartela($data->multiplicador, $data->qtd_dezenas_grade);
 
             $modalidade = new Modalidade($data->modalidade_id);
             $modalidade->apresentacao               = strtoupper($data->apresentacao);
             $modalidade->multiplicador              = $data->multiplicador;
             $modalidade->limite_palpite             = $data->limite_palpite;
+            $modalidade->qtd_dezenas_grade          = (int) $data->qtd_dezenas_grade;
             $modalidade->multiplicador_colocacao_01 = $data->multiplicador_colocacao_01;
             $modalidade->ativo                      = $data->ativo == 'S' ? 'S' : 'N';
             $modalidade->store();

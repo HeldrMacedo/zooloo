@@ -22,6 +22,7 @@ class SorteioRestService
             }
 
             $data_sorteio = self::validarData($param['data']['data_sorteio'] ?? self::hoje());
+            $filtro_banca = self::filtroBanca($param);
 
             TTransaction::open('permission');
             $conn = TTransaction::get();
@@ -31,7 +32,7 @@ class SorteioRestService
                 throw new Exception('Data do sorteio não pode ser anterior a hoje');
             }
 
-            $rows = SorteioDisponibilidade::listarAbertos($conn, (int) $vendedor->area_id, $data_sorteio);
+            $rows = SorteioDisponibilidade::listarAbertos($conn, (int) $vendedor->area_id, $data_sorteio, $filtro_banca);
             TTransaction::close();
 
             $sorteios = [];
@@ -61,8 +62,8 @@ class SorteioRestService
     }
 
     /**
-     * Datas (Y-m-d, crescentes) com ao menos um sorteio vendável na área do vendedor.
-     * Alimenta o calendário do app.
+     * Datas (Y-m-d, crescentes) com ao menos um sorteio vendável do jogo (`filtro_banca`,
+     * padrão 1) na área do vendedor. Alimenta o calendário do app.
      */
     public static function datas($param)
     {
@@ -71,10 +72,11 @@ class SorteioRestService
             if (!$usuario_id) {
                 throw new Exception('Usuário não autenticado');
             }
+            $filtro_banca = self::filtroBanca($param);
 
             TTransaction::open('permission');
             $vendedor = self::getVendedor($usuario_id);
-            $datas = SorteioDisponibilidade::listarDatas(TTransaction::get(), (int) $vendedor->area_id);
+            $datas = SorteioDisponibilidade::listarDatas(TTransaction::get(), (int) $vendedor->area_id, $filtro_banca);
             TTransaction::close();
 
             return $datas;
@@ -87,6 +89,17 @@ class SorteioRestService
     private static function hoje(): string
     {
         return (new \DateTime('now', new \DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+    }
+
+    /** 1 = Jogo do Bicho, 2 = Quininha, 3 = Seninha, 4 = Lotinha. App antigo não manda: JB. */
+    private static function filtroBanca($param): int
+    {
+        $valor = $param['data']['filtro_banca'] ?? $param['filtro_banca'] ?? 1;
+        $filtro = filter_var($valor, FILTER_VALIDATE_INT);
+        if ($filtro === false || $filtro < 1 || $filtro > 4) {
+            throw new Exception('filtro_banca inválido');
+        }
+        return $filtro;
     }
 
     private static function validarData($data): string

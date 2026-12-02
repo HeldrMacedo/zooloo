@@ -34,3 +34,8 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 - [2026-11-29-perfis-master-admin-gerente](active/2026-11-29-perfis-master-admin-gerente.md) — perfis de acesso ao painel
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
+
+## Concluídos recentes
+
+- [2026-12-01-jogos-dezenas](completed/2026-12-01-jogos-dezenas.md) — Quininha, Seninha e Lotinha
+  (cartela por modalidade, venda validada, sorteios por jogo, jogos da Home)

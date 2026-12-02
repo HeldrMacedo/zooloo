@@ -109,6 +109,21 @@ class BilheteRestService
                 {
                     throw new Exception("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
                 }
+                // A apuração de cada jogo só olha as extrações dele (cad_extracao.filtro_banca).
+                self::validarJogoDaExtracao($sorteio_id, (int) $jogo_info['filtro_banca']);
+
+                $cartela = CartelaDezenas::eh($jogo_info['abreviacao']);
+                if ($cartela)
+                {
+                    // A Home esconde o jogo desligado; aqui fecha para quem já estava na cartela.
+                    self::validarCartelaVendavel($jogo_info);
+                    $palpites = CartelaDezenas::validar(
+                        $palpites, (int) $jogo_info['qtd_dezenas'], (int) $jogo_info['qtd_dezenas_grade']
+                    );
+                    // Colocações que a trigger apura para o jogo; o app não escolhe.
+                    $col_ini = 1;
+                    $col_fim = CartelaDezenas::colocacaoFinal($jogo_info['abreviacao']);
+                }
                 $valores   = ApostaValorCalculator::calcular(
                     $jogo_info['abreviacao'], (int) $jogo_info['qtd_colocacao_premio'],
                     $palpites, $col_ini, $col_fim, $valor_palpite, $rateado
@@ -120,6 +135,8 @@ class BilheteRestService
                 $sorteiosMap[$sorteio_id][] = [
                     'modalidade_id'    => $modalidade_id,
                     'palpites'         => $palpites,
+                    // A cartela inteira é um palpite (um registro em mov_jb_sort_palpite).
+                    'palpites_qtde'    => $cartela ? 1 : count($palpites),
                     'colocao_inicial'  => $col_ini,
                     'colocao_final'    => $col_fim,
                     'valor_palpites'   => $valores['valor_palpites'],
@@ -170,7 +187,7 @@ class BilheteRestService
                     $jbSorteio->sorteio_id        = $sorteio_id;
                     $jbSorteio->modalidade_id     = $mod['modalidade_id'];
                     $jbSorteio->palpites          = $palpites_str;
-                    $jbSorteio->palpites_quantidade = count($mod['palpites']);
+                    $jbSorteio->palpites_quantidade = $mod['palpites_qtde'];
                     $jbSorteio->colocao_inicial   = $mod['colocao_inicial'];
                     $jbSorteio->colocao_final      = $mod['colocao_final'];
                     // valor de uma aposta numa colocação: base das triggers de previsão e de pagamento
@@ -577,7 +594,9 @@ class BilheteRestService
     {
         $conn = TTransaction::get();
         $stmt = $conn->prepare(
-            "SELECT trim(j.abreviacao) AS abreviacao, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio
+            "SELECT trim(j.abreviacao) AS abreviacao, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio,
+                    j.filtro_banca, COALESCE(m.multiplicador, 0)::int AS qtd_dezenas, m.qtd_dezenas_grade,
+                    j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa
              FROM cad_modalidade m
              JOIN int_jogo j ON j.jogo_id = m.jogo_id
              WHERE m.modalidade_id = :mid"
@@ -595,6 +614,35 @@ class BilheteRestService
         if (!SorteioDisponibilidade::estaVendavel(TTransaction::get(), (int) $sorteio_id, (int) $area_id))
         {
             throw new Exception("Sorteio {$sorteio_id} não disponível para esta área ou já encerrado");
+        }
+    }
+
+    /** Quininha/Seninha/Lotinha: jogo ligado (int_jogo e cfg_parametros) e modalidade ativa. */
+    private static function validarCartelaVendavel(array $jogo_info)
+    {
+        $filtro = (int) $jogo_info['filtro_banca'];
+        if (trim((string) $jogo_info['jogo_ativo']) !== 'S'
+            || ModalidadeRestService::jogoDesligado(TTransaction::get(), $filtro))
+        {
+            throw new BusinessException(ModalidadeRestService::nomeDoJogo($filtro) . ' não está liberada para venda.');
+        }
+        if (trim((string) $jogo_info['modalidade_ativa']) !== 'S')
+        {
+            throw new BusinessException('Modalidade inativa.');
+        }
+    }
+
+    private static function validarJogoDaExtracao($sorteio_id, int $filtro_banca)
+    {
+        $stmt = TTransaction::get()->prepare(
+            'SELECT e.filtro_banca FROM mov_sorteio ms
+             JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
+             WHERE ms.sorteio_id = :sid'
+        );
+        $stmt->execute([':sid' => $sorteio_id]);
+        if ((int) $stmt->fetchColumn() !== $filtro_banca)
+        {
+            throw new BusinessException('A extração escolhida não é deste jogo.');
         }
     }
 

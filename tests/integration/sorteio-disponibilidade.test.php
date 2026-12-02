@@ -149,3 +149,18 @@ test('disponibilidade: existeOutroAbertoNaData', function () {
         assertTrue(!SorteioDisponibilidade::existeOutroAbertoNaData($pdo, $sid, fx_hoje(1)), 'própria data');
     });
 });
+
+test('disponibilidade: listarAbertos e listarDatas separam as extrações por jogo', function () {
+    sd_com_extracao(['filtro_banca' => 2], function (PDO $pdo, int $id, int $areaId) {
+        $sid = sd_sorteio_na_data($pdo, $id, fx_hoje(1));
+        assertSameValue([], sd_ids_da_extracao(SorteioDisponibilidade::listarAbertos($pdo, $areaId, fx_hoje(1)), $id));
+        assertSameValue([$sid], sd_ids_da_extracao(SorteioDisponibilidade::listarAbertos($pdo, $areaId, fx_hoje(1), 2), $id));
+        assertSameValue([], sd_ids_da_extracao(SorteioDisponibilidade::listarAbertos($pdo, $areaId, fx_hoje(1), 3), $id));
+
+        // Só a extração de Quininha tem sorteio em todas as 7 datas: ao menos elas vêm com filtro 2.
+        $datasQuininha = SorteioDisponibilidade::listarDatas($pdo, $areaId, 2);
+        foreach (array_column(fx_abertos($pdo, $id), 'data_sorteio') as $data) {
+            assertTrue(in_array($data, $datasQuininha, true), "{$data} deveria estar nas datas da Quininha");
+        }
+    });
+});
