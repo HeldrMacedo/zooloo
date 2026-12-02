@@ -116,6 +116,12 @@
   simultâneas. `CREATE INDEX CONCURRENTLY`, sem transação (idempotente; aplicada em `applications`
   e `teste`). **Aplicar antes de publicar o código**: sem a coluna, todo `registrar` falha.
 
+- `app/migrations/2026-12-01_mov_jb_vendedor_autorizacao_idx.sql` — índice comum
+  `idx_mov_jb_vendedor_autorizacao (vendedor_id, string_autorizacao)` para
+  `BilheteRestService::porAutorizacao` (leitura do QR Code do pule). Não é único: o legado não
+  garante código único. `CREATE INDEX CONCURRENTLY`, sem transação (idempotente; aplicada em
+  `applications` e `teste`).
+
 - `app/migrations/2026-12-01_modalidade_qtd_dezenas_grade.sql` — cartela de dezenas por
   modalidade: `cad_modalidade.qtd_dezenas_grade integer NOT NULL DEFAULT 80` (`CHECK` 1 a 99). O app
   desenha a cartela de 01 até esse número e o `registrar` recusa dezena fora dela; a quantidade de

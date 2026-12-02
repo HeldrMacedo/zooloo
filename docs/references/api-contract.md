@@ -66,7 +66,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
-| `BilheteRestService` | `registrar`, `porChave`, `cancelar`, `detalhe`, `lista` | `registrar`, `porChave`, `lista`, `detalhe`, `cancelar` |
+| `BilheteRestService` | `registrar`, `porChave`, `porAutorizacao`, `cancelar`, `detalhe`, `lista` | `registrar`, `porChave`, `porAutorizacao`, `lista`, `detalhe`, `cancelar` |
 | `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis`, `jogos` | `listar`, `jogos` |
 | `ResultadoRestService` | `recentes` | não |
@@ -225,6 +225,15 @@ Política do app (não vende offline, reenvio após timeout):
 Body: `{ chave_idempotencia }`. Devolve o bilhete do vendedor autenticado gravado com a chave (mesmo
 formato de `detalhe`, sem `reenvio`) ou `null`. O app consulta antes de descartar uma venda que
 ficou sem resposta. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idempotencia inválida`.
+
+### `BilheteRestService::porAutorizacao`
+
+Body: `{ autorizacao }`. Busca o bilhete do vendedor autenticado pelo código de autorização
+(`string_autorizacao`, o `Aut:` do pule). É o que o QR Code do pule carrega: o app lê o QR, ou o
+vendedor digita o código, e abre o detalhe. Aceita minúsculas e espaços nas pontas. Resposta: o
+mesmo formato de `detalhe`. O código não é único no banco; num conflito, vale o bilhete mais
+recente. Bilhete de outro vendedor conta como não encontrado. Erros: 422 `Informe o código do
+bilhete`, `Código do bilhete inválido` (fora de `[A-Z0-9]{6,60}`), `Bilhete não encontrado`.
 
 ### `ModalidadeRestService::listar`
 
