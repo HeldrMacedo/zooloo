@@ -15,4 +15,5 @@ return [
     'app/service/rest/ColetaRestService.php',
     'app/service/jb/CartelaDezenas.php',
     'app/service/jb/ApostaValorCalculator.php',
+    'app/service/jb/AppVersao.php',
 ];
