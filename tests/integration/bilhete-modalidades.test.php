@@ -371,3 +371,31 @@ test('bilhete: registrar e detalhe cobrem todas as modalidades JB com triggers r
         bm_remover_modalidades($pdo, $mods['criadas']);
     }
 });
+
+test('bilhete: registrar recusa modalidade JB inativa', function () {
+    $pdo = fx_pdo();
+    $vendedor = fx_vendedor($pdo);
+    $terminalId = bm_terminal($pdo, $vendedor);
+    $mods = ['mapa' => [], 'criadas' => []];
+    $extracaoId = 0;
+
+    try {
+        $mods = bm_garantir_modalidades($pdo, ['G']);
+        $pdo->exec("UPDATE cad_modalidade SET ativo = 'N' WHERE modalidade_id = {$mods['mapa']['G']}");
+        [$extracaoId, $sorteioId] = bm_abrir_sorteio($pdo, $vendedor);
+        assertThrows(fn () => BilheteRestService::registrar([
+            '_auth' => ['id' => $vendedor['usuario_id']],
+            'data'  => ['terminal_id' => $terminalId, 'jogos' => [
+                bm_jogo($sorteioId, $mods['mapa']['G'], ['09'], 1, 1, 1.00, true),
+            ]],
+        ]), 'Modalidade inativa.');
+    } finally {
+        if (isset($mods['mapa']['G'])) {
+            $pdo->exec("UPDATE cad_modalidade SET ativo = 'S' WHERE modalidade_id = {$mods['mapa']['G']}");
+        }
+        if ($extracaoId) {
+            fx_limpar_extracao($pdo, $extracaoId);
+        }
+        bm_remover_modalidades($pdo, $mods['criadas']);
+    }
+});

@@ -196,3 +196,12 @@ test('modalidade dezenas: editar mostra os números na cartela', function () {
         assertSameValue((string) $mod['qtd_dezenas_grade'], (string) $form->getField('qtd_dezenas_grade')->getValue());
     });
 });
+
+test('modalidade dezenas: recusa Qtd Números acima de 67 (tamanho do palpite gravado)', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        $saida = mf_salvar_quininha($mod, ['multiplicador' => '68', 'qtd_dezenas_grade' => '99']);
+        assertContainsText('Qtd Números (68) passa do máximo de 67 dezenas por cartela.', $saida);
+        $qtd = (int) $pdo->query("SELECT multiplicador FROM cad_modalidade WHERE modalidade_id = {$mod['modalidade_id']}")->fetchColumn();
+        assertSameValue((int) $mod['multiplicador'], $qtd);
+    });
+});

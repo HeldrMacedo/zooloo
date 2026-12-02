@@ -189,7 +189,9 @@ brutos gravados em `mov_jb_sorteio`), `valor_palpites`, `total_sorteio` e `previ
 para exibir o valor pago pelo item use `total_sorteio`.
 
 `registrar` recusa modalidades sem apuração em `func_trg_mv_sorteio_regular` (`PS` sem
-sufixo e `DDCOMB`) com `Modalidade X não pode ser vendida: o sorteio não apura este jogo`.
+sufixo e `DDCOMB`) com `Modalidade X não pode ser vendida: o sorteio não apura este jogo`,
+modalidade com `cad_modalidade.ativo <> 'S'` (qualquer jogo) com `Modalidade inativa.` e item cujo
+total arredonda para zero (ex.: R$ 0,01 rateado em 3 extrações) com `Valor da aposta abaixo de R$ 0,01.`
 
 Cada item precisa estar numa extração do mesmo jogo da modalidade (`cad_extracao.filtro_banca` =
 `int_jogo.filtro_banca`); senão 422 `A extração escolhida não é deste jogo.`
@@ -203,8 +205,7 @@ Cada item precisa estar numa extração do mesmo jogo da modalidade (`cad_extrac
 - entre 01 e `qtd_dezenas_grade`: "Dezena X fora da cartela (01 a NN).";
 - sem repetir: "Dezena repetida: X.";
 - jogo ligado (`int_jogo.ativo` e `cfg_parametros.ativo_<jogo>`, mesma regra de `jogos`):
-  "Quininha não está liberada para venda.";
-- modalidade ativa: "Modalidade inativa.".
+  "Quininha não está liberada para venda.".
 
 O backend grava as dezenas em ordem crescente, num único palpite (`palpites_quantidade = 1`),
 ignora `colocacao_*` e `rateado` e fixa as colocações que a trigger apura (Quininha/Seninha 1º ao

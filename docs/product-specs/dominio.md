@@ -35,9 +35,12 @@ Formato de `palpites` por modalidade (visão do app): `../app-zooloo/docs/produc
 ## Cartela de dezenas (Quininha, Seninha, Lotinha)
 
 O vendedor marca exatamente **"Qtd Números"** dezenas (`cad_modalidade.multiplicador`; ex.:
-"Quininha 13" = 13 dezenas) numa cartela de 01 a `cad_modalidade.qtd_dezenas_grade` (padrão 80,
-editável por modalidade no admin). Mesmo numa cartela de 80, a Quininha 13 aceita só 13 dezenas.
+"Quininha 13" = 13 dezenas) numa cartela de 01 a `cad_modalidade.qtd_dezenas_grade` (editável por
+modalidade no admin; Quininha e Seninha 80, Lotinha 25). Mesmo numa cartela de 80, a Quininha 13
+aceita só 13 dezenas. Lotinha tem modalidades de 17 a 23 dezenas.
 
+- "Qtd Números" vai no máximo a 67: a cartela é gravada como `01,02,...` (3n−1 caracteres) em
+  `mov_jb_sort_palpite.palpite varchar(200)` (`Modalidade::validarCartela`).
 - Sorteadas por concurso: Quininha 5, Seninha 6, Lotinha 15 (`*ResultadoForm::DEZENAS`).
 - Prêmios (`func_trg_mv_sorteio_qui_sen`): 1º = todas as sorteadas na cartela, 2º = todas menos 1,
   3º = todas menos 2 (só com `multiplicador_colocacao_0N > 0`). Lotinha

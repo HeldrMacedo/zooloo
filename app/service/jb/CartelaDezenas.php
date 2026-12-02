@@ -10,6 +10,9 @@ final class CartelaDezenas
 {
     public const SIGLAS = ['QUI', 'SEN', 'LOT'];
 
+    /** A cartela grava "01,02,..." (3n−1 caracteres) em mov_jb_sort_palpite.palpite varchar(200). */
+    public const MAX_DEZENAS = 67;
+
     public static function eh(string $sigla): bool
     {
         return in_array(strtoupper(trim($sigla)), self::SIGLAS, true);
