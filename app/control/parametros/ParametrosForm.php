@@ -59,6 +59,12 @@ class ParametrosForm extends TPage
         $coleta_data_inicio->setMask('dd/mm/yyyy');
         $coleta_data_inicio->setDatabaseMask('yyyy-mm-dd');
 
+        // Atualização do app (versionCode do Android). Mínima vazia = sem bloqueio de venda.
+        $app_versao_minima = new TEntry('app_versao_minima');
+        $app_versao_atual  = new TEntry('app_versao_atual');
+        $app_url_apk       = new TEntry('app_url_apk');
+        $app_url_apk->placeholder = 'https://.../download/zooloo-12.apk';
+
         // Campos boolean
         $ativo_modalidade = new TCombo('ativo_modalidade');
         $ativo_modalidade->addItems(['S' => 'Sim', 'N' => 'Não']);
@@ -126,6 +132,9 @@ class ParametrosForm extends TPage
         $qtde_num_mci->setSize('100%');
         $valor_milharpremiada->setSize('100%');
         $coleta_data_inicio->setSize('100%');
+        $app_versao_minima->setSize('100%');
+        $app_versao_atual->setSize('100%');
+        $app_url_apk->setSize('100%');
 
         // Layout dos campos
         $this->form->addFields([new TLabel('ID')], [$id]);
@@ -154,6 +163,8 @@ class ParametrosForm extends TPage
 
         $this->form->addFields([new TLabel('Ativo Milhar Premiada')], [$ativo_milharpremiada], [new TLabel('Valor Milhar Premiada')], [$valor_milharpremiada]);
         $this->form->addFields([new TLabel('Início da coleta (saldo dos pontos)')], [$coleta_data_inicio]);
+        $this->form->addFields([new TLabel('Versão mínima do app (bloqueia venda)')], [$app_versao_minima], [new TLabel('Versão atual do app')], [$app_versao_atual]);
+        $this->form->addFields([new TLabel('URL do APK')], [$app_url_apk]);
 
         // Botões
         $btn = $this->form->addAction(_t('Save'), new TAction(array($this, 'onSave')), 'far:save');
@@ -177,6 +188,23 @@ class ParametrosForm extends TPage
 
             $this->form->validate();
             $data = $this->form->getData();
+
+            // Versão do app: vazio grava NULL (sem bloqueio / sem valor).
+            foreach (['app_versao_minima', 'app_versao_atual', 'app_url_apk'] as $campo) {
+                if (isset($data->$campo) && trim((string) $data->$campo) === '') $data->$campo = null;
+            }
+
+            // TNumericValidator rejeita vazio, e esses campos são opcionais: valida aqui.
+            foreach (['app_versao_minima' => 'Versão mínima do app', 'app_versao_atual' => 'Versão atual do app'] as $campo => $label) {
+                if ($data->$campo !== null && !ctype_digit((string) $data->$campo)) {
+                    throw new Exception("O campo {$label} deve ser numérico.");
+                }
+            }
+
+            if (!empty($data->app_versao_minima) && !empty($data->app_versao_atual)
+                && (int) $data->app_versao_minima > (int) $data->app_versao_atual) {
+                throw new Exception('A versão mínima do app não pode ser maior que a versão atual.');
+            }
 
             // Validações específicas
             if ($data->qtde_num_mi < 4 || $data->qtde_num_mi > 10) {

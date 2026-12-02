@@ -43,5 +43,8 @@ class Parametros extends TRecord
         parent::addAttribute('ativo_milharpremiada');
         parent::addAttribute('valor_milharpremiada');
         parent::addAttribute('coleta_data_inicio');
+        parent::addAttribute('app_versao_minima');
+        parent::addAttribute('app_versao_atual');
+        parent::addAttribute('app_url_apk');
     }
 }
