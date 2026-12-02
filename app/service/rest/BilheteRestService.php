@@ -61,9 +61,6 @@ class BilheteRestService
 
             TTransaction::open('permission');
 
-            // APK abaixo da versão mínima do painel não vende (o app só antecipa para a UX).
-            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
-
             $vendedor = self::getVendedor($usuario_id);
 
             // Reenvio de uma venda cuja resposta se perdeu: devolve o bilhete gravado sem revalidar
@@ -74,6 +71,10 @@ class BilheteRestService
                 TTransaction::close();
                 return self::respostaRegistro($param, $jb_existente, true);
             }
+
+            // APK abaixo da versão mínima do painel não vende (o app só antecipa para a UX). Só
+            // se aplica a venda nova: o reenvio acima já devolveu o bilhete gravado antes daqui.
+            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
 
             // Lock compartilhado com `fechar`: a venda ou entra antes do fechamento (e no retrato
             // do comprovante) ou enxerga o dia fechado. Ver FechamentoDia.

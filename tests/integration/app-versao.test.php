@@ -99,7 +99,7 @@ test('app versão: info sem nada configurado devolve nulls', function () {
     });
 });
 
-test('app versão: info propaga e desfaz a transação quando a conexão falha', function () {
+test('app versão: info propaga o erro quando a conexão falha', function () {
     // Cobre o catch/rollback de AppVersaoRestService::info: força a conexão 'permission' a
     // falhar (porta inválida) para garantir que o erro é relançado, não engolido.
     //
@@ -128,14 +128,16 @@ test('app versão: info propaga e desfaz a transação quando a conexão falha',
     }
 });
 
-test('app versão: registrar recusa venda abaixo da mínima antes de tocar no bilhete', function () {
-    // A recusa vem antes de carregar o vendedor: qualquer usuário serve.
-    av_com_config(5, 5, null, function () {
+test('app versão: registrar recusa venda nova abaixo da mínima', function () {
+    // A recusa vem depois de carregar o vendedor e checar reenvio (chave inexistente aqui, então
+    // é sempre venda nova): precisa de um vendedor real para chegar até a checagem de versão.
+    $vendedor = fx_vendedor(fx_pdo());
+    av_com_config(5, 5, null, function () use ($vendedor) {
         foreach ([4, null] as $versao) {
             $e = null;
             try {
                 BilheteRestService::registrar([
-                    '_auth'       => ['id' => 1],
+                    '_auth'       => ['id' => $vendedor['usuario_id']],
                     '_app_versao' => $versao,
                     'data'        => ['terminal_id' => 1, 'jogos' => [['sorteio_id' => 0]]],
                 ]);
@@ -145,5 +147,38 @@ test('app versão: registrar recusa venda abaixo da mínima antes de tocar no bi
             assertTrue($e instanceof BusinessException, 'BusinessException para ' . var_export($versao, true));
             assertSameValue(AppVersao::MENSAGEM_DESATUALIZADA, $e->getMessage());
         }
+    });
+});
+
+test('app versão: registrar devolve o bilhete já gravado mesmo com o app abaixo da mínima', function () {
+    // Reenvio de uma venda já registrada não deve ser bloqueado por versão: o app só relê o que
+    // já foi vendido, não está vendendo de novo.
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = bi_chave();
+        $primeiro = bi_vender($pdo, $sorteioId, $chave);
+
+        av_com_config(5, 5, null, function () use ($pdo, $sorteioId, $chave, $primeiro) {
+            // bi_vender não manda _app_versao; registra direto para simular o app desatualizado.
+            $vendedor = fx_vendedor($pdo);
+            $resposta = BilheteRestService::registrar([
+                '_auth'       => ['id' => $vendedor['usuario_id']],
+                '_app_versao' => 4,
+                'data'        => [
+                    'terminal_id'        => bm_terminal($pdo, $vendedor),
+                    'chave_idempotencia' => $chave,
+                    'jogos'              => [[
+                        'sorteio_id'        => $sorteioId,
+                        'modalidade_id'     => fd_modalidade_mb($pdo),
+                        'palpites'          => ['1234'],
+                        'colocacao_inicial' => 1,
+                        'colocacao_final'   => 1,
+                        'valor_palpite'     => 1.00,
+                    ]],
+                ],
+            ]);
+
+            assertSameValue(true, $resposta['reenvio']);
+            assertSameValue($primeiro['jb_id'], $resposta['jb_id']);
+        });
     });
 });
