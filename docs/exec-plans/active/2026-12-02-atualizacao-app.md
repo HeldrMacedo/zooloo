@@ -45,3 +45,8 @@ Colunas de versão em `cfg_parametros`, serviço `AppVersao`, endpoint público
 
 - 2026-12-02: Tarefas 1–3 implementadas (ver commits acima). Tarefa 4: pasta de download do APK,
   docs de contrato e schema, plano criado.
+- 2026-12-02: Tarefas 5–10 do plano do `app-zooloo` (app: header, serviço e provider de versão,
+  banner e bloqueio na home, tela `atualizar`, assinatura de release própria, docs e ADR-002)
+  feitas e com `npm run check` verde. Falta a Tarefa 11: smoke no aparelho (instalar versão N,
+  publicar N+1 como mínima, confirmar bloqueio da venda no app e no backend, baixar e instalar
+  pelo app, conferir os três campos novos no painel). Continua `em-andamento` até essa validação.
