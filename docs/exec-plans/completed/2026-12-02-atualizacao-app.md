@@ -1,13 +1,13 @@
 ---
 created: 2026-12-02
-status: em-andamento
+status: concluido
 branch: feat/atualizacao-app
 ---
 # Atualização do app e versão mínima: backend
 
 ## Objetivo
 
-Lado backend do plano `../app-zooloo/docs/exec-plans/active/2026-12-02-atualizacao-app.md` (decisões
+Lado backend do plano `../app-zooloo/docs/exec-plans/completed/2026-12-02-atualizacao-app.md` (decisões
 de negócio, stack e log ficam lá). Spec: `../app-zooloo/docs/design-docs/atualizacao-app.md`.
 Colunas de versão em `cfg_parametros`, serviço `AppVersao`, endpoint público
 `AppVersaoRestService::info` e bloqueio da venda abaixo da versão mínima em
@@ -34,9 +34,6 @@ Colunas de versão em `cfg_parametros`, serviço `AppVersao`, endpoint público
 
 ## Pendente antes de publicar
 
-- Backend concluído (Tarefas 1–4). Fica `em-andamento` até o app (Tarefas 5–11 no plano do
-  `app-zooloo`) ser implementado e a feature publicada; mover para `completed/` junto com o
-  fechamento do plano do app.
 - Preencher `app_versao_atual`, `app_versao_minima` e `app_url_apk` em `cfg_parametros` (painel
   → Parâmetros do Sistema) antes de liberar a primeira versão com atualização automática;
   publicar o APK em `download/` no servidor.
@@ -53,3 +50,7 @@ Colunas de versão em `cfg_parametros`, serviço `AppVersao`, endpoint público
   feitas e com `npm run check` verde. Falta a Tarefa 11: smoke no aparelho (instalar versão N,
   publicar N+1 como mínima, confirmar bloqueio da venda no app e no backend, baixar e instalar
   pelo app, conferir os três campos novos no painel). Continua `em-andamento` até essa validação.
+- 2026-12-02: revisão final da branch: aviso de migration antes do deploy, `info` na lista de
+  endpoints públicos e duas dívidas em `tech-debt.md` (commit `9a26cb9`).
+- 2026-12-03: smoke no aparelho feito pelo usuário (Tarefa 11 do app), tudo ok. Plano concluído;
+  os itens de "Pendente antes de publicar" valem para o deploy em produção.
