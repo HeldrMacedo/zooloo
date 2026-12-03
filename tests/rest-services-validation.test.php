@@ -30,6 +30,7 @@ namespace {
 require_once __DIR__ . '/../app/lib/util/BusinessException.php';
 require_once __DIR__ . '/../app/service/jb/CaixaResumo.php';
 require_once __DIR__ . '/../app/service/jb/FechamentoDia.php';
+require_once __DIR__ . '/../app/service/jb/ResultadoSorteio.php';
 require_once __DIR__ . '/../app/service/rest/BilheteRestService.php';
 require_once __DIR__ . '/../app/service/rest/CaixaRestService.php';
 require_once __DIR__ . '/../app/service/rest/FechamentoDiaRestService.php';
@@ -189,6 +190,15 @@ test('modalidade.disponiveis exige sorteio_id', function () {
 
 test('resultado.recentes exige autenticação', function () {
     assertThrows(fn () => ResultadoRestService::recentes([]), 'Usuário não autenticado');
+});
+
+test('resultado.recentes valida data, filtro_banca e extracao_id', function () {
+    $auth = ['_auth' => ['id' => 1]];
+    assertThrows(fn () => ResultadoRestService::recentes($auth + ['data' => '2026/12/01']), 'data inválida. Use AAAA-MM-DD');
+    assertThrows(fn () => ResultadoRestService::recentes($auth + ['data' => '2999-01-01']), 'Data não pode ser posterior a hoje');
+    assertThrows(fn () => ResultadoRestService::recentes($auth + ['filtro_banca' => 5]), 'filtro_banca inválido');
+    assertThrows(fn () => ResultadoRestService::recentes($auth + ['filtro_banca' => 'x']), 'filtro_banca inválido');
+    assertThrows(fn () => ResultadoRestService::recentes($auth + ['extracao_id' => -1]), 'extracao_id inválido');
 });
 
 test('sorteio.abertos exige autenticação', function () {

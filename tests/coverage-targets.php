@@ -17,4 +17,6 @@ return [
     'app/service/jb/ApostaValorCalculator.php',
     'app/service/jb/AppVersao.php',
     'app/service/rest/AppVersaoRestService.php',
+    'app/service/jb/ResultadoSorteio.php',
+    'app/service/rest/ResultadoRestService.php',
 ];

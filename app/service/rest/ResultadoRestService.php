@@ -8,98 +8,46 @@ use Adianti\Database\TFilter;
 class ResultadoRestService
 {
     /**
-     * Retorna os resultados recentes dos sorteios disponíveis para a área do vendedor.
-     * Parâmetros opcionais: dias (padrão 3), extracao_id
+     * Resultados dos sorteios encerrados de um dia, nas extrações da área do vendedor.
+     * Parâmetros opcionais: `data` (AAAA-MM-DD, padrão hoje em America/Sao_Paulo, até
+     * ResultadoSorteio::DIAS_CONSULTA dias atrás), `filtro_banca` (1 = JB, padrão; 2 = Quininha,
+     * 3 = Seninha, 4 = Lotinha) e `extracao_id`.
+     * Devolve `{ data, hoje, data_minima, resultados[] }`.
      */
     public static function recentes($param)
     {
         try
         {
-            $usuario_id  = $param['_auth']['id'] ?? null;
-            $dias        = min(30, max(1, (int) ($param['dias'] ?? 3)));
-            $extracao_id = (int) ($param['extracao_id'] ?? 0);
-
+            $usuario_id = $param['_auth']['id'] ?? null;
             if (!$usuario_id) throw new Exception('Usuário não autenticado');
 
-            TTransaction::open('permission');
+            $hoje         = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+            $data         = ResultadoSorteio::validarData($param['data'] ?? null, $hoje);
+            $filtro_banca = filter_var($param['filtro_banca'] ?? 1, FILTER_VALIDATE_INT);
+            $extracao_id  = filter_var($param['extracao_id'] ?? 0, FILTER_VALIDATE_INT);
 
-            $vendedor = self::getVendedor($usuario_id);
-            $area_id  = $vendedor->area_id;
-            $conn     = TTransaction::get();
-
-            $filtro_extracao = $extracao_id ? "AND ms.extracao_id = {$extracao_id}" : '';
-
-            $sql = "
-                SELECT
-                    ms.sorteio_id,
-                    ms.sorteio_numero,
-                    ms.data_sorteio,
-                    ms.hora_sorteio,
-                    ms.numeros_sorteados,
-                    ms.situacao,
-                    e.extracao_id,
-                    COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao
-                FROM mov_sorteio ms
-                JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
-                JOIN cfg_area_extracao ae ON ae.extracao_id = e.extracao_id
-                    AND ae.area_id = :area_id AND ae.ativo = true
-                WHERE ms.situacao = 'F'
-                  AND ms.data_sorteio >= CURRENT_DATE - INTERVAL '{$dias} days'
-                  {$filtro_extracao}
-                ORDER BY ms.data_sorteio DESC, e.hora_limite DESC
-                LIMIT 50
-            ";
-
-            $stmt = $conn->prepare($sql);
-            $stmt->execute([':area_id' => $area_id]);
-            $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
-
-            TTransaction::close();
-
-            $grupos = [
-                1  => 'Avestruz',  2  => 'Águia',   3  => 'Burro',    4  => 'Borboleta',
-                5  => 'Cachorro',  6  => 'Cabra',    7  => 'Carneiro', 8  => 'Camelo',
-                9  => 'Cobra',     10 => 'Coelho',   11 => 'Cavalo',   12 => 'Elefante',
-                13 => 'Galo',      14 => 'Gato',     15 => 'Jacaré',   16 => 'Leão',
-                17 => 'Macaco',    18 => 'Porco',    19 => 'Pavão',    20 => 'Peru',
-                21 => 'Touro',     22 => 'Tigre',    23 => 'Urso',     24 => 'Veado',
-                25 => 'Vaca',
-            ];
-
-            $resultados = [];
-            foreach ($rows as $row)
+            if ($filtro_banca === false || $filtro_banca < 1 || $filtro_banca > 4)
             {
-                $numeros = [];
-                if (!empty($row['numeros_sorteados']))
-                {
-                    $partes = explode(',', $row['numeros_sorteados']);
-                    foreach ($partes as $i => $num)
-                    {
-                        $num    = trim($num);
-                        $milhar = str_pad($num, 4, '0', STR_PAD_LEFT);
-                        $grupo  = (int) ceil((int) substr($milhar, -2) / 4);
-                        $grupo  = max(1, min(25, $grupo));
-                        $numeros[] = [
-                            'posicao'         => $i + 1,
-                            'numero'          => $milhar,
-                            'grupo'           => $grupo,
-                            'grupo_descricao' => $grupos[$grupo] ?? '',
-                        ];
-                    }
-                }
-
-                $resultados[] = [
-                    'sorteio_id'         => (int) $row['sorteio_id'],
-                    'sorteio_numero'     => (int) $row['sorteio_numero'],
-                    'data_sorteio'       => $row['data_sorteio'],
-                    'hora_sorteio'       => $row['hora_sorteio'],
-                    'extracao_id'        => (int) $row['extracao_id'],
-                    'extracao_descricao' => $row['extracao_descricao'],
-                    'numeros'            => $numeros,
-                ];
+                throw new BusinessException('filtro_banca inválido');
+            }
+            if ($extracao_id === false || $extracao_id < 0)
+            {
+                throw new BusinessException('extracao_id inválido');
             }
 
-            return $resultados;
+            TTransaction::open('permission');
+            $vendedor   = self::getVendedor($usuario_id);
+            $resultados = ResultadoSorteio::listar(
+                TTransaction::get(), (int) $vendedor->area_id, $data, $filtro_banca, $extracao_id
+            );
+            TTransaction::close();
+
+            return [
+                'data'        => $data,
+                'hoje'        => $hoje,
+                'data_minima' => ResultadoSorteio::dataMinima($hoje),
+                'resultados'  => $resultados,
+            ];
         }
         catch (Exception $e)
         {
