@@ -30,8 +30,8 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       Migrar para `BusinessException` as que forem seguras para o usuário.
 
 - [ ] **`CURRENT_DATE` com o banco em UTC** vira o dia às 21h de Brasília. Corrigido em
-      `BilheteRestService` (numeração do bilhete e limite diário de cancelamentos). Ainda usam:
-      `ResultadoRestService::recentes` e `ResultadoList` (sorteios do dia). Trocar por data do PHP
+      `BilheteRestService` (numeração do bilhete e limite diário de cancelamentos) e em
+      `ResultadoRestService::recentes` (2026-12-03). Ainda usa: `ResultadoList` (sorteios do dia). Trocar por data do PHP
       ou `(now() AT TIME ZONE 'America/Sao_Paulo')::date`.
       Efeito visto em 2026-12-01 às 21h28 de Brasília (00h28 UTC): 8 testes de integração de
       caixa, coleta e fechamento falham (valores zerados), além de

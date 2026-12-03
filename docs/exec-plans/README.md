@@ -32,6 +32,7 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 ## Ativos
 
 - [2026-11-29-perfis-master-admin-gerente](active/2026-11-29-perfis-master-admin-gerente.md) — perfis de acesso ao painel
+- [2026-12-03-resultados](active/2026-12-03-resultados.md) — consulta de resultados pelo app (`ResultadoRestService::recentes`)
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 

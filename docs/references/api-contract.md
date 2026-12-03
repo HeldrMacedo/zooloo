@@ -78,7 +78,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | `BilheteRestService` | `registrar`, `porChave`, `porAutorizacao`, `cancelar`, `detalhe`, `lista` | `registrar`, `porChave`, `porAutorizacao`, `lista`, `detalhe`, `cancelar` |
 | `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis`, `jogos` | `listar`, `jogos` |
-| `ResultadoRestService` | `recentes` | não |
+| `ResultadoRestService` | `recentes` | sim (menu → Relatórios → Resultados) |
 | `CaixaRestService` | `resumo` | sim (menu → Relatórios) |
 | `FechamentoDiaRestService` | `situacao`, `fechar` | sim (menu → Fechamento do dia) |
 | `ColetaRestService` | `saldos`, `lancamentos`, `lancar`, `excluir` | em desenvolvimento (app: menu → Coleta, só coletor) |
@@ -296,6 +296,31 @@ devolvem só as extrações daquele jogo. Fora de 1 a 4: `filtro_banca inválido
 Cada extração mantém 7 sorteios abertos (ver `schema-banco.md`), então `datas` cobre em geral os
 próximos 7 dias de sorteio de cada extração.
 
+### `ResultadoRestService::recentes`
+
+Resultados dos sorteios **encerrados** (`situacao = 'F'`) de um dia, nas extrações do jogo ligadas
+(ativas) à área do vendedor. Regra em `app/service/jb/ResultadoSorteio.php`. Params planos (sem o
+envelope `data`), todos opcionais:
+
+- `data` (`AAAA-MM-DD`, padrão hoje em São Paulo). Aceita de hoje até 30 dias atrás.
+- `filtro_banca` (1 = JB, padrão; 2 = Quininha, 3 = Seninha, 4 = Lotinha).
+- `extracao_id` (0 ou ausente = todas).
+
+Resposta `{ data, hoje, data_minima, resultados[] }`: `hoje` e `data_minima` (hoje − 30) são do
+servidor, para o app montar o seletor de dias sem usar o relógio do aparelho. Item de
+`resultados` (da última hora limite para a primeira): `sorteio_id`, `sorteio_numero`,
+`data_sorteio`, `hora_sorteio`, `extracao_id`, `extracao_descricao` (`descricao_mobile` ou
+`descricao`), `numeros[]` = `{ posicao, numero, grupo, grupo_descricao }` na ordem sorteada (1º ao
+último prêmio lançado). No JB `numero` é a milhar com 4 dígitos e o grupo vem da dezena final
+(01–04 = 1 Avestruz ... 97–00 = 25 Vaca). Nos jogos de dezenas `numero` tem 2 dígitos e `grupo` e
+`grupo_descricao` são `null`.
+
+Erros 422: `data inválida. Use AAAA-MM-DD`, `Data não pode ser posterior a hoje`,
+`Consulta limitada aos últimos 30 dias`, `filtro_banca inválido`, `extracao_id inválido`.
+
+Até 2026-12-03 o método aceitava `dias` e devolvia uma lista solta. Nenhum cliente usava. O grupo
+da milhar terminada em `00` saía errado (1 em vez de 25), e a data vinha do `CURRENT_DATE` em UTC.
+
 Testes de contrato: `tests/rest-endpoints-contract.test.php`, `tests/rest-services-validation.test.php`.
 
-Última verificação contra o código: 2026-11-15.
+Última verificação contra o código: 2026-12-03.
