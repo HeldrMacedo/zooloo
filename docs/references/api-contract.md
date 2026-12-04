@@ -75,7 +75,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
-| `BilheteRestService` | `registrar`, `porChave`, `porAutorizacao`, `cancelar`, `detalhe`, `lista` | `registrar`, `porChave`, `porAutorizacao`, `lista`, `detalhe`, `cancelar` |
+| `BilheteRestService` | `registrar`, `validar`, `porChave`, `porAutorizacao`, `cancelar`, `detalhe`, `repetir`, `lista` | todos |
 | `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis`, `jogos` | `listar`, `jogos` |
 | `ResultadoRestService` | `recentes` | sim (menu → Relatórios → Resultados) |
@@ -236,6 +236,57 @@ chave já gravada devolve o bilhete existente (`reenvio: true`) mesmo vindo de u
 ou sem o header `X-App-Version` — não é venda nova. Só a venda nova é recusada com 422 quando
 falta o header ou a versão é menor que `cfg_parametros.app_versao_minima` (mensagem em
 `AppVersao::MENSAGEM_DESATUALIZADA`, ver seção de segurança do `rest.php` acima).
+
+### `BilheteRestService::validar`
+
+Pré-validação do carrinho no Preview, antes de gerar a venda. Body: o mesmo do `registrar`
+(`chave_idempotencia` é ignorada). Roda as mesmas regras sem gravar nada e sem o lock do
+fechamento. Resposta:
+
+```json
+{
+  "valido": false,
+  "total_bilhete": 10.00,
+  "erro_geral": null,
+  "erros": [{ "indice": 1, "sorteio_id": 9, "modalidade_id": 2, "mensagem": "Valor R$ 50 excede o limite de R$ 20.00 para esta modalidade" }]
+}
+```
+
+- `erros`: um por jogo recusado. `indice` é a posição em `data.jogos` (base 0) e a mensagem é a
+  mesma que o `registrar` daria para esse jogo. Um erro de banco vira `Não foi possível validar
+  esta aposta.`
+- `erro_geral`: regra que vale para o bilhete todo (dia fechado, terminal, limite de venda do
+  vendedor) ou `null`.
+- `total_bilhete`: soma dos jogos válidos (o limite de venda é checado sobre ela).
+- Sem autenticação, `terminal_id` ou `jogos`, e com versão abaixo da mínima, responde 422 como o
+  `registrar`.
+
+`valido: true` não garante o `registrar`: hora limite e limites podem mudar entre as duas chamadas.
+
+### `BilheteRestService::repetir`
+
+Botão "Repetir aposta" do app (detalhe do bilhete e pule). Body: `{ bilhete_id }`, de um bilhete
+do vendedor autenticado (pode estar cancelado). Resposta:
+
+```json
+{
+  "jb_id": 123,
+  "itens": [{ "modalidade_id": 2, "filtro_banca": 1, "palpites": ["1234"], "colocacao_inicial": 1,
+              "colocacao_final": 5, "valor_palpite": 10.00, "rateado": true }],
+  "ignorados": 0
+}
+```
+
+- Cada item vem no formato de jogo do `registrar`, sem `sorteio_id`: o vendedor escolhe data e
+  extrações de novo.
+- `mov_jb_sorteio` não guarda se o item era rateado nem o valor digitado. Por isso o item volta
+  `rateado: true` com `valor_palpite = total_sorteio / palpites_quantidade`, que cobra o mesmo
+  total e grava o mesmo `valor_palpites` da venda original.
+- O mesmo item em várias extrações volta uma vez, com o valor de uma extração. O rateio entre
+  extrações da venda original não é refeito.
+- Item de modalidade ou jogo inativo fica de fora e conta em `ignorados`.
+
+Erros: 422 `bilhete_id é obrigatório`, `Bilhete não pertence a este vendedor`.
 
 ### `BilheteRestService::porChave`
 

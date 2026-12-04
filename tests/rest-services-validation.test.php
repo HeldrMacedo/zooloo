@@ -61,6 +61,20 @@ test('bilhete.registrar recusa chave_idempotencia fora do formato', function () 
     }
 });
 
+test('bilhete.repetir exige autenticação e bilhete', function () {
+    assertThrows(fn () => BilheteRestService::repetir([]), 'Usuário não autenticado');
+    assertThrows(fn () => BilheteRestService::repetir(['_auth' => ['id' => 1]]), 'bilhete_id é obrigatório');
+});
+
+test('bilhete.validar exige autenticação, terminal e jogos', function () {
+    assertThrows(fn () => BilheteRestService::validar([]), 'Usuário não autenticado');
+    assertThrows(fn () => BilheteRestService::validar(['_auth' => ['id' => 1], 'data' => []]), 'terminal_id é obrigatório');
+    assertThrows(
+        fn () => BilheteRestService::validar(['_auth' => ['id' => 1], 'data' => ['terminal_id' => 1]]),
+        'Nenhum jogo informado'
+    );
+});
+
 test('bilhete.porChave exige autenticação e chave', function () {
     assertThrows(fn () => BilheteRestService::porChave([]), 'Usuário não autenticado');
     assertThrows(fn () => BilheteRestService::porChave(['_auth' => ['id' => 1]]), 'chave_idempotencia é obrigatória');

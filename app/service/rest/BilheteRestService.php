@@ -92,69 +92,9 @@ class BilheteRestService
 
             foreach ($jogos as $jogo)
             {
-                $sorteio_id    = (int) ($jogo['sorteio_id'] ?? 0);
-                $modalidade_id = (int) ($jogo['modalidade_id'] ?? 0);
-                $palpites      = $jogo['palpites'] ?? [];
-                $col_ini       = (int) ($jogo['colocacao_inicial'] ?? 1);
-                $col_fim       = (int) ($jogo['colocacao_final'] ?? 1);
-                $valor_palpite = (float) ($jogo['valor_palpite'] ?? 0);
-                $rateado       = filter_var($jogo['rateado'] ?? true, FILTER_VALIDATE_BOOLEAN);
-
-                if (!$sorteio_id)    throw new Exception('sorteio_id inválido');
-                if (!$modalidade_id) throw new Exception('modalidade_id inválido');
-                if (empty($palpites)) throw new Exception('Palpites não informados');
-                if ($valor_palpite <= 0) throw new Exception('Valor do palpite deve ser maior que zero');
-
-                self::validarSorteioAberto($sorteio_id, $vendedor->area_id);
-                self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
-
-                $jogo_info = self::getJogoDaModalidade($modalidade_id);
-                if (trim((string) $jogo_info['modalidade_ativa']) !== 'S')
-                {
-                    throw new BusinessException('Modalidade inativa.');
-                }
-                if (in_array($jogo_info['abreviacao'], self::SEM_APURACAO, true))
-                {
-                    throw new Exception("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
-                }
-                // A apuração de cada jogo só olha as extrações dele (cad_extracao.filtro_banca).
-                self::validarJogoDaExtracao($sorteio_id, (int) $jogo_info['filtro_banca']);
-
-                $cartela = CartelaDezenas::eh($jogo_info['abreviacao']);
-                if ($cartela)
-                {
-                    // A Home esconde o jogo desligado; aqui fecha para quem já estava na cartela.
-                    self::validarJogoLigado($jogo_info);
-                    $palpites = CartelaDezenas::validar(
-                        $palpites, (int) $jogo_info['qtd_dezenas'], (int) $jogo_info['qtd_dezenas_grade']
-                    );
-                    // Colocações que a trigger apura para o jogo; o app não escolhe.
-                    $col_ini = 1;
-                    $col_fim = CartelaDezenas::colocacaoFinal($jogo_info['abreviacao']);
-                }
-                $valores   = ApostaValorCalculator::calcular(
-                    $jogo_info['abreviacao'], (int) $jogo_info['qtd_colocacao_premio'],
-                    $palpites, $col_ini, $col_fim, $valor_palpite, $rateado
-                );
-
-                $total_jogo = $valores['total_sorteio'];
-                // Ex.: R$ 0,01 rateado em 3 extrações no app; o item gravaria R$ 0,00.
-                if ($total_jogo <= 0)
-                {
-                    throw new BusinessException('Valor da aposta abaixo de R$ 0,01.');
-                }
-                $totalBilhete += $total_jogo;
-
-                $sorteiosMap[$sorteio_id][] = [
-                    'modalidade_id'    => $modalidade_id,
-                    'palpites'         => $palpites,
-                    // A cartela inteira é um palpite (um registro em mov_jb_sort_palpite).
-                    'palpites_qtde'    => $cartela ? 1 : count($palpites),
-                    'colocao_inicial'  => $col_ini,
-                    'colocao_final'    => $col_fim,
-                    'valor_palpites'   => $valores['valor_palpites'],
-                    'total_jogo'       => $total_jogo,
-                ];
+                $preparado = self::prepararJogo($jogo, $vendedor);
+                $totalBilhete += $preparado['total_jogo'];
+                $sorteiosMap[$preparado['sorteio_id']][] = $preparado;
             }
 
             self::validarLimiteVenda($vendedor, $totalBilhete);
@@ -244,6 +184,109 @@ class BilheteRestService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Pré-validação do carrinho: roda as validações do `registrar` sem gravar nada e devolve
+     * o erro de cada jogo, para o app mostrar por item antes de confirmar a venda.
+     *
+     * Body: o mesmo do `registrar` (`chave_idempotencia` é ignorada).
+     * Resposta:
+     * {
+     *   "valido": false,
+     *   "total_bilhete": 10.00,        // soma dos jogos válidos
+     *   "erro_geral": "Dia fechado...", // terminal, dia fechado, limite de venda; ou null
+     *   "erros": [{ "indice": 1, "sorteio_id": 9, "modalidade_id": 2, "mensagem": "..." }]
+     * }
+     * `indice` é a posição do jogo em `jogos` (base 0). Passar aqui não garante o `registrar`:
+     * hora limite e limites podem mudar entre as duas chamadas.
+     */
+    public static function validar($param)
+    {
+        try
+        {
+            $usuario_id  = $param['_auth']['id'] ?? null;
+            $data        = $param['data'] ?? [];
+            $terminal_id = (int) ($data['terminal_id'] ?? 0);
+            $jogos       = $data['jogos'] ?? [];
+
+            if (!$usuario_id)                throw new Exception('Usuário não autenticado');
+            if (!$terminal_id)               throw new Exception('terminal_id é obrigatório');
+            if (empty($jogos))               throw new Exception('Nenhum jogo informado');
+
+            TTransaction::open('permission');
+
+            $vendedor = self::getVendedor($usuario_id);
+            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
+
+            $erro_geral = null;
+            if (FechamentoDia::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id))
+            {
+                $erro_geral = 'Dia fechado. Novas vendas só a partir do próximo dia.';
+            }
+            else
+            {
+                try
+                {
+                    self::validarTerminal($terminal_id, $vendedor->vendedor_id);
+                }
+                catch (Exception $e)
+                {
+                    $erro_geral = self::mensagemValidacao($e);
+                }
+            }
+
+            $erros = [];
+            $total = 0.0;
+            foreach (array_values($jogos) as $indice => $jogo)
+            {
+                try
+                {
+                    $total += self::prepararJogo(is_array($jogo) ? $jogo : [], $vendedor)['total_jogo'];
+                }
+                catch (Exception $e)
+                {
+                    $erros[] = [
+                        'indice'        => $indice,
+                        'sorteio_id'    => (int) ($jogo['sorteio_id'] ?? 0),
+                        'modalidade_id' => (int) ($jogo['modalidade_id'] ?? 0),
+                        'mensagem'      => self::mensagemValidacao($e),
+                    ];
+                }
+            }
+
+            if ($erro_geral === null)
+            {
+                try
+                {
+                    self::validarLimiteVenda($vendedor, $total);
+                }
+                catch (Exception $e)
+                {
+                    $erro_geral = self::mensagemValidacao($e);
+                }
+            }
+
+            TTransaction::close();
+
+            return [
+                'valido'        => $erro_geral === null && empty($erros),
+                'total_bilhete' => round($total, 2),
+                'erro_geral'    => $erro_geral,
+                'erros'         => $erros,
+            ];
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
+    }
+
+    /** Mensagem de uma validação para o app; erro de banco não vaza SQL. */
+    private static function mensagemValidacao(Exception $e): string
+    {
+        return $e instanceof PDOException ? 'Não foi possível validar esta aposta.' : $e->getMessage();
     }
 
     /**
@@ -509,6 +552,88 @@ class BilheteRestService
     }
 
     /**
+     * Itens de um bilhete do vendedor prontos para voltar ao carrinho do app ("Repetir").
+     *
+     * O bilhete não guarda o valor digitado nem a opção rateado/por cada; o item volta como
+     * `rateado` com `valor_palpite` = total_sorteio / palpites_quantidade, que cobra o mesmo
+     * valor e grava o mesmo valor_palpites. Itens iguais em extrações diferentes voltam uma
+     * vez só (o vendedor escolhe as extrações de novo). Modalidade inativa fica de fora e conta
+     * em `ignorados`.
+     *
+     * Body: `{ bilhete_id }`. Resposta: `{ jb_id, itens: [...], ignorados }`.
+     */
+    public static function repetir($param)
+    {
+        try
+        {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            $jb_id      = (int) ($param['bilhete_id'] ?? 0);
+
+            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            if (!$jb_id)      throw new Exception('bilhete_id é obrigatório');
+
+            TTransaction::open('permission');
+
+            $vendedor = self::getVendedor($usuario_id);
+            $jb       = new MovJb($jb_id);
+
+            if ($jb->vendedor_id != $vendedor->vendedor_id)
+            {
+                throw new Exception('Bilhete não pertence a este vendedor');
+            }
+
+            $stmt = TTransaction::get()->prepare(
+                "SELECT js.modalidade_id, js.palpites, js.palpites_quantidade,
+                        js.colocao_inicial, js.colocao_final, js.total_sorteio,
+                        j.filtro_banca, j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa
+                 FROM mov_jb_sorteio js
+                 JOIN cad_modalidade m ON m.modalidade_id = js.modalidade_id
+                 JOIN int_jogo j ON j.jogo_id = m.jogo_id
+                 WHERE js.jb_id = :jb_id
+                 ORDER BY js.jb_sorteio_id"
+            );
+            $stmt->execute([':jb_id' => $jb_id]);
+            $linhas = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+            TTransaction::close();
+
+            $itens     = [];
+            $ignorados = [];
+            foreach ($linhas as $l)
+            {
+                $valor = round((float) $l['total_sorteio'] / max(1, (int) $l['palpites_quantidade']), 2);
+                $item  = [
+                    'modalidade_id'     => (int) $l['modalidade_id'],
+                    'filtro_banca'      => (int) $l['filtro_banca'],
+                    'palpites'          => explode(',', $l['palpites']),
+                    'colocacao_inicial' => (int) $l['colocao_inicial'],
+                    'colocacao_final'   => (int) $l['colocao_final'],
+                    'valor_palpite'     => $valor,
+                    'rateado'           => true,
+                ];
+                $chave = json_encode($item);
+                if (trim((string) $l['modalidade_ativa']) !== 'S' || trim((string) $l['jogo_ativo']) !== 'S')
+                {
+                    $ignorados[$chave] = true;
+                    continue;
+                }
+                $itens[$chave] = $item;
+            }
+
+            return [
+                'jb_id'     => $jb_id,
+                'itens'     => array_values($itens),
+                'ignorados' => count($ignorados),
+            ];
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
+    }
+
+    /**
      * Lista os bilhetes do vendedor autenticado com filtros opcionais.
      */
     public static function lista($param)
@@ -595,6 +720,77 @@ class BilheteRestService
             throw new BusinessException('chave_idempotencia inválida');
         }
         return $chave;
+    }
+
+    /**
+     * Valida um jogo do `registrar` e calcula os valores do item. Lança a exceção da primeira
+     * regra violada. Devolve o item de mov_jb_sorteio (com `sorteio_id` e `total_jogo`).
+     */
+    private static function prepararJogo(array $jogo, $vendedor): array
+    {
+        $sorteio_id    = (int) ($jogo['sorteio_id'] ?? 0);
+        $modalidade_id = (int) ($jogo['modalidade_id'] ?? 0);
+        $palpites      = $jogo['palpites'] ?? [];
+        $col_ini       = (int) ($jogo['colocacao_inicial'] ?? 1);
+        $col_fim       = (int) ($jogo['colocacao_final'] ?? 1);
+        $valor_palpite = (float) ($jogo['valor_palpite'] ?? 0);
+        $rateado       = filter_var($jogo['rateado'] ?? true, FILTER_VALIDATE_BOOLEAN);
+
+        if (!$sorteio_id)    throw new Exception('sorteio_id inválido');
+        if (!$modalidade_id) throw new Exception('modalidade_id inválido');
+        if (empty($palpites)) throw new Exception('Palpites não informados');
+        if ($valor_palpite <= 0) throw new Exception('Valor do palpite deve ser maior que zero');
+
+        self::validarSorteioAberto($sorteio_id, $vendedor->area_id);
+        self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
+
+        $jogo_info = self::getJogoDaModalidade($modalidade_id);
+        if (trim((string) $jogo_info['modalidade_ativa']) !== 'S')
+        {
+            throw new BusinessException('Modalidade inativa.');
+        }
+        if (in_array($jogo_info['abreviacao'], self::SEM_APURACAO, true))
+        {
+            throw new Exception("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
+        }
+        // A apuração de cada jogo só olha as extrações dele (cad_extracao.filtro_banca).
+        self::validarJogoDaExtracao($sorteio_id, (int) $jogo_info['filtro_banca']);
+
+        $cartela = CartelaDezenas::eh($jogo_info['abreviacao']);
+        if ($cartela)
+        {
+            // A Home esconde o jogo desligado; aqui fecha para quem já estava na cartela.
+            self::validarJogoLigado($jogo_info);
+            $palpites = CartelaDezenas::validar(
+                $palpites, (int) $jogo_info['qtd_dezenas'], (int) $jogo_info['qtd_dezenas_grade']
+            );
+            // Colocações que a trigger apura para o jogo; o app não escolhe.
+            $col_ini = 1;
+            $col_fim = CartelaDezenas::colocacaoFinal($jogo_info['abreviacao']);
+        }
+        $valores   = ApostaValorCalculator::calcular(
+            $jogo_info['abreviacao'], (int) $jogo_info['qtd_colocacao_premio'],
+            $palpites, $col_ini, $col_fim, $valor_palpite, $rateado
+        );
+
+        $total_jogo = $valores['total_sorteio'];
+        // Ex.: R$ 0,01 rateado em 3 extrações no app; o item gravaria R$ 0,00.
+        if ($total_jogo <= 0)
+        {
+            throw new BusinessException('Valor da aposta abaixo de R$ 0,01.');
+        }
+
+        return [
+            'sorteio_id'       => $sorteio_id,
+            'modalidade_id'    => $modalidade_id,
+            'palpites'         => $palpites,
+            // A cartela inteira é um palpite (um registro em mov_jb_sort_palpite).
+            'palpites_qtde'    => $cartela ? 1 : count($palpites),
+            'colocao_inicial'  => $col_ini,
+            'colocao_final'    => $col_fim,
+            'valor_palpites'   => $valores['valor_palpites'],
+            'total_jogo'       => $total_jogo,
+        ];
     }
 
     private static function bilhetePorChave(int $vendedor_id, string $chave): ?int
