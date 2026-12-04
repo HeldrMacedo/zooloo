@@ -1,0 +1,85 @@
+<?php
+
+use Adianti\Database\TTransaction;
+use Adianti\Database\TRepository;
+use Adianti\Database\TCriteria;
+use Adianti\Database\TFilter;
+
+/**
+ * Pagamento de bilhete premiado pelo app. Só o vendedor que vendeu consulta e paga. Regra em
+ * app/service/jb/PagamentoPremio.php (a mesma do painel, PremiacaoList).
+ */
+class PremioRestService
+{
+    /** Body: `{ bilhete_id }`. Itens premiados, total a pagar e, se não pode pagar, o motivo. */
+    public static function situacao($param)
+    {
+        try
+        {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            $jb_id = (int) ($param['bilhete_id'] ?? 0);
+            if (!$jb_id) throw new BusinessException('bilhete_id é obrigatório');
+
+            TTransaction::open('permission');
+            $vendedor = self::getVendedor($usuario_id);
+            $situacao = PagamentoPremio::situacao(
+                TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, self::agora()->format('Y-m-d')
+            );
+            TTransaction::close();
+            return $situacao;
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
+    }
+
+    /**
+     * Body: `{ bilhete_id, chave_idempotencia }`. Paga todos os itens premiados, não pagos e no
+     * prazo. Reenvio com a mesma chave devolve o mesmo comprovante com `reenvio: true`.
+     */
+    public static function pagar($param)
+    {
+        try
+        {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            $jb_id = (int) ($param['bilhete_id'] ?? 0);
+            if (!$jb_id) throw new BusinessException('bilhete_id é obrigatório');
+            $chave = PagamentoPremio::validarChave($param['chave_idempotencia'] ?? null);
+
+            TTransaction::open('permission');
+            $vendedor = self::getVendedor($usuario_id);
+            $comprovante = PagamentoPremio::pagar(
+                TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, (int) $usuario_id, $chave,
+                self::agora()->format('Y-m-d H:i:s')
+            );
+            TTransaction::close();
+            return $comprovante;
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
+    }
+
+    private static function agora(): DateTime
+    {
+        return new DateTime('now', new DateTimeZone('America/Sao_Paulo'));
+    }
+
+    private static function getVendedor($usuario_id)
+    {
+        $repo = new TRepository('Vendedor');
+        $criteria = new TCriteria;
+        $criteria->add(new TFilter('usuario_id', '=', $usuario_id));
+        $criteria->add(new TFilter('ativo', '=', 'S'));
+        $lista = $repo->load($criteria);
+
+        if (empty($lista)) throw new Exception('Vendedor não encontrado');
+        return $lista[0];
+    }
+}

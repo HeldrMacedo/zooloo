@@ -184,3 +184,25 @@ test('pagamento de prêmio: prazoDias lê cfg_parametros e cai em 90 sem linha',
         }
     }
 });
+
+test('pagamento de prêmio: REST situacao, pagar e detalhe com sorteado_pago', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 50.00);
+        $auth = fd_auth();
+
+        $s = PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']]);
+        assertSameValue(50.0, $s['total_a_pagar']);
+
+        $chave = bi_chave();
+        $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave]);
+        assertSameValue(50.0, $r['total_pago']);
+        $r2 = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave]);
+        assertSameValue(true, $r2['reenvio']);
+
+        $d = BilheteRestService::detalhe(['_auth' => $auth, 'bilhete_id' => $b['jb_id']]);
+        $pago = array_column($d['sorteios'], 'sorteado_pago', 'jb_sorteio_id');
+        assertSameValue('S', $pago[pp_ids($b)[0]]);
+        assertSameValue('N', $pago[pp_ids($b)[1]]);
+    });
+});
