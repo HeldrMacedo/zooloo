@@ -59,6 +59,9 @@ class ParametrosForm extends TPage
         $coleta_data_inicio->setMask('dd/mm/yyyy');
         $coleta_data_inicio->setDatabaseMask('yyyy-mm-dd');
 
+        // Pagamento de prêmio: dias após o sorteio em que o prêmio ainda pode ser pago.
+        $dias_prazo_premio = new TEntry('dias_prazo_premio');
+
         // Atualização do app (versionCode do Android). Mínima vazia = sem bloqueio de venda.
         $app_versao_minima = new TEntry('app_versao_minima');
         $app_versao_atual  = new TEntry('app_versao_atual');
@@ -132,6 +135,7 @@ class ParametrosForm extends TPage
         $qtde_num_mci->setSize('100%');
         $valor_milharpremiada->setSize('100%');
         $coleta_data_inicio->setSize('100%');
+        $dias_prazo_premio->setSize('100%');
         $app_versao_minima->setSize('100%');
         $app_versao_atual->setSize('100%');
         $app_url_apk->setSize('100%');
@@ -163,6 +167,7 @@ class ParametrosForm extends TPage
 
         $this->form->addFields([new TLabel('Ativo Milhar Premiada')], [$ativo_milharpremiada], [new TLabel('Valor Milhar Premiada')], [$valor_milharpremiada]);
         $this->form->addFields([new TLabel('Início da coleta (saldo dos pontos)')], [$coleta_data_inicio]);
+        $this->form->addFields([new TLabel('Prazo para pagar prêmio (dias)')], [$dias_prazo_premio]);
         $this->form->addFields([new TLabel('Versão mínima do app (bloqueia venda)')], [$app_versao_minima], [new TLabel('Versão atual do app')], [$app_versao_atual]);
         $this->form->addFields([new TLabel('URL do APK')], [$app_url_apk]);
 
@@ -204,6 +209,10 @@ class ParametrosForm extends TPage
             if (!empty($data->app_versao_minima) && !empty($data->app_versao_atual)
                 && (int) $data->app_versao_minima > (int) $data->app_versao_atual) {
                 throw new Exception('A versão mínima do app não pode ser maior que a versão atual.');
+            }
+
+            if (!ctype_digit((string) $data->dias_prazo_premio) || (int) $data->dias_prazo_premio < 1) {
+                throw new Exception('O prazo para pagar prêmio deve ser um número de dias maior que zero.');
             }
 
             // Validações específicas

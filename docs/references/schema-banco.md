@@ -137,6 +137,14 @@
   (idempotente; aplicada em `applications` e `teste`). **Aplicar antes de publicar o código**: sem
   as colunas, `AppVersao::config` lança exceção e todo `registrar` e todo `info` falham com 500.
 
+- `app/migrations/2026-12-04_pagamento_premio.sql` — pagamento de prêmio (`PagamentoPremio`,
+  `PremioRestService`, `PremiacaoList`): `mov_jb_sorteio` ganha `pago_em timestamp`,
+  `pago_usuario_id integer` (FK `system_users`) e `pagamento_chave varchar(64)` (chave de
+  idempotência do pagamento; índice parcial `(jb_id, pagamento_chave)`). Itens pagos antes ficam
+  com as três `NULL`. `cfg_parametros.dias_prazo_premio integer NOT NULL DEFAULT 90` (prazo contado
+  da data do sorteio; editável em Parâmetros do Sistema). Idempotente; aplicada em `applications` e
+  `teste`. **Aplicar antes de publicar o código**: sem as colunas, `situacao`/`pagar` falham com 500.
+
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
 falha (`relation "mov_fechamento_dia" does not exist`).

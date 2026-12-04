@@ -27,6 +27,9 @@ class MovJbSorteio extends TRecord
         parent::addAttribute('sorteado_pago');
         parent::addAttribute('previsao_premio');
         parent::addAttribute('sorteado_valor_pago');
+        parent::addAttribute('pago_em');
+        parent::addAttribute('pago_usuario_id');
+        parent::addAttribute('pagamento_chave');
     }
 
     public function get_jb()

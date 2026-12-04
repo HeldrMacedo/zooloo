@@ -46,5 +46,6 @@ class Parametros extends TRecord
         parent::addAttribute('app_versao_minima');
         parent::addAttribute('app_versao_atual');
         parent::addAttribute('app_url_apk');
+        parent::addAttribute('dias_prazo_premio');
     }
 }
