@@ -229,9 +229,8 @@ final class Coleta
                 throw new BusinessException("Tipo do lançamento {$n} inválido (coleta ou pagamento)");
             }
 
-            $valor = $l['valor'] ?? null;
-            if (!is_numeric($valor) || (float) $valor <= 0 || (float) $valor > self::MAX_VALOR
-                || abs(round((float) $valor, 2) - (float) $valor) > 1e-9) {
+            $valor = Dinheiro::exato($l['valor'] ?? null);
+            if ($valor === null || !$valor->ehPositivo() || $valor->maiorQue(Dinheiro::de(self::MAX_VALOR))) {
                 throw new BusinessException("Valor do lançamento {$n} inválido");
             }
 
@@ -249,7 +248,7 @@ final class Coleta
                 'chave'       => $chave,
                 'vendedor_id' => $vendedor_id,
                 'tipo'        => $tipo,
-                'valor'       => round((float) $valor, 2),
+                'valor'       => $valor->paraFloat(),
                 'observacao'  => $obs !== '' ? $obs : null,
             ];
         }
@@ -382,7 +381,7 @@ final class Coleta
             $vid = (int) $r['vendedor_id'];
             $lista[] = self::recibo(
                 (int) $r['lancamento_id'], $vid, $pontos[$vid], $r['tipo_dc'] === 'D' ? 'coleta' : 'pagamento',
-                self::reais((float) $r['valor']), $r['historico'], (int) $r['coletor_id'], (string) $r['coletor_nome'],
+                self::reais($r['valor']), $r['historico'], (int) $r['coletor_id'], (string) $r['coletor_nome'],
                 substr((string) $r['data_hora'], 0, 19), false, null
             ) + ['permite_exclusao' => (int) $r['coletor_id'] === $coletor['coletor_id'] && substr((string) $r['data'], 0, 10) === $hoje];
         }
@@ -470,17 +469,17 @@ final class Coleta
 
     private static function reais($v): float
     {
-        return round((float) $v, 2);
+        return Dinheiro::de($v)->paraFloat();
     }
 
     /** Valor em reais (numeric do banco, string ou float) para centavos inteiros. */
     private static function centavos($v): int
     {
-        return (int) round((float) $v * 100);
+        return Dinheiro::de($v)->centavos();
     }
 
     private static function deCentavos(int $c): float
     {
-        return round($c / 100, 2);
+        return Dinheiro::deCentavos($c)->paraFloat();
     }
 }
