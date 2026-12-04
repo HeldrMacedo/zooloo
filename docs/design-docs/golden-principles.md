@@ -55,3 +55,13 @@ Chaves, senhas e seeds vêm de variáveis de ambiente.
 Links da base resolvem; `AGENTS.md` fica curto.
 
 - **Verificação:** `composer docs:check`.
+
+## 9. Dinheiro não passa por float
+
+O banco guarda `numeric(15,2)` (exato). No PHP, soma, subtração, comparação, validação e
+arredondamento de valor em reais usam `Dinheiro` (`app/lib/util/Dinheiro.php`); `float` só no
+array de resposta, via `paraFloat()`. Multiplicador, cotação e percentual não são dinheiro.
+Decisão: [ADR-001](adr/ADR-001-dinheiro-numeric-no-banco-dinheiro-no-php.md).
+
+- **Verificação:** `tests/dinheiro-sem-float.test.php` (arquivos migrados). Restante em
+  `docs/exec-plans/tech-debt.md`.

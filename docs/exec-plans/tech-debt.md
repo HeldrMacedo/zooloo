@@ -49,6 +49,12 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 ## Verificação mecânica
 
+- [ ] **Dinheiro ainda em float fora dos serviços migrados (ADR-001).** Só ecoam valor, sem conta,
+  mas devem passar por `Dinheiro` e entrar em `tests/dinheiro-sem-float.test.php`:
+  `VendasJbRestService` (`comissao_sorteio`, `total_sorteio`, `sorteado_valor*`, `previsao_premio`),
+  `ModalidadeRestService` (`limite_palpite`, `limite_aceite`, `limite_descarga`; multiplicadores
+  ficam float), `VendedorRestService` e `ApplicationAuthenticationRestService` (`limite_venda`) e
+  as telas de `app/control/relatorio/`, `premiacao/`, `descarrego/`.
 - [ ] CI (GitHub Actions) com Postgres de serviço rodando `composer check` no banco `teste`.
 - [ ] Análise estática (phpstan nível baixo) no `composer check`.
 - [ ] `tests/bilhete-palpites-trigger.integration.php` é script solto, fora de `composer check`
