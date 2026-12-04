@@ -143,10 +143,10 @@ final class CaixaResumo
         $stmtModalidades->execute($periodo);
         $modalidades = $stmtModalidades->fetchAll(PDO::FETCH_ASSOC);
 
-        $total_vendido   = self::reais($vendas['total_vendido']);
-        $total_cancelado = self::reais($vendas['total_cancelado']);
-        $total_premios   = self::reais($premios['total_premios_pagos']);
-        $total_liquido   = self::reais($total_vendido - $total_cancelado);
+        $total_vendido   = Dinheiro::de($vendas['total_vendido']);
+        $total_cancelado = Dinheiro::de($vendas['total_cancelado']);
+        $total_premios   = Dinheiro::de($premios['total_premios_pagos']);
+        $total_liquido   = $total_vendido->subtrair($total_cancelado);
 
         return [
             'data'                => $data_inicio,
@@ -157,12 +157,12 @@ final class CaixaResumo
             'exibe_comissao'      => $vendedor->exibe_comissao,
             'qtde_bilhetes'       => (int) $vendas['qtde_bilhetes'],
             'qtde_cancelados'     => (int) $vendas['qtde_cancelados'],
-            'total_vendido'       => $total_vendido,
-            'total_cancelado'     => $total_cancelado,
-            'total_liquido'       => $total_liquido,
+            'total_vendido'       => $total_vendido->paraFloat(),
+            'total_cancelado'     => $total_cancelado->paraFloat(),
+            'total_liquido'       => $total_liquido->paraFloat(),
             'total_comissao'      => self::reais($vendas['total_comissao']),
-            'total_premios_pagos' => $total_premios,
-            'saldo_liquido'       => self::reais($total_liquido - $total_premios),
+            'total_premios_pagos' => $total_premios->paraFloat(),
+            'saldo_liquido'       => $total_liquido->subtrair($total_premios)->paraFloat(),
             'por_extracao'        => array_map(fn($e) => [
                 'extracao_id'        => (int)   $e['extracao_id'],
                 'extracao_descricao' => $e['extracao_descricao'],
@@ -181,6 +181,6 @@ final class CaixaResumo
 
     private static function reais($valor): float
     {
-        return round((float) $valor, 2);
+        return Dinheiro::de($valor)->paraFloat();
     }
 }

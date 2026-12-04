@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../app/lib/util/BusinessException.php';
+require_once __DIR__ . '/../app/lib/util/Dinheiro.php';
 require_once __DIR__ . '/../app/service/jb/PagamentoPremio.php';
 
 function pp_item(array $over = []): array

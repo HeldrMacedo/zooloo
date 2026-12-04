@@ -74,7 +74,7 @@ class PagamentoPremio
             'string_autorizacao' => $jb['string_autorizacao'],
             'cancelado'          => $jb['cancelado'],
             'itens'              => $itens,
-            'total_a_pagar'      => $motivo === null ? round(array_sum(array_column($a_pagar, 'sorteado_valor')), 2) : 0.0,
+            'total_a_pagar'      => $motivo === null ? self::somaValores($a_pagar)->paraFloat() : 0.0,
             'pode_pagar'         => $motivo === null,
             'motivo'             => $motivo,
         ];
@@ -188,7 +188,7 @@ class PagamentoPremio
             'string_autorizacao' => $jb['string_autorizacao'],
             'vendedor_nome'      => $jb['vendedor_nome'],
             'itens'              => $itens,
-            'total_pago'         => round(array_sum(array_column($itens, 'sorteado_valor')), 2),
+            'total_pago'         => self::somaValores($itens)->paraFloat(),
             'pago_em'            => $pago_em,
             'reenvio'            => $reenvio,
         ];
@@ -217,10 +217,15 @@ class PagamentoPremio
             'modalidade_apresentacao' => $i['modalidade_apresentacao'],
             'palpites'                => explode(',', $i['palpites']),
             'sorteado_colocacao'      => trim((string) $i['sorteado_colocacao']),
-            'sorteado_valor'          => (float) $i['sorteado_valor'],
-            'sorteado_valor_pago'     => $i['sorteado_valor_pago'] === null ? null : (float) $i['sorteado_valor_pago'],
+            'sorteado_valor'          => Dinheiro::de($i['sorteado_valor'])->paraFloat(),
+            'sorteado_valor_pago'     => $i['sorteado_valor_pago'] === null ? null : Dinheiro::de($i['sorteado_valor_pago'])->paraFloat(),
             'sorteado_pago'           => $i['sorteado_pago'],
             'pago_em'                 => $i['pago_em'],
         ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    private static function somaValores(array $itens): Dinheiro
+    {
+        return Dinheiro::soma(array_map(fn ($i) => Dinheiro::de($i['sorteado_valor']), $itens));
     }
 }

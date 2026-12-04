@@ -79,6 +79,21 @@ test('pagamento de prêmio: situacao lista os premiados e o total a pagar', func
     });
 });
 
+test('pagamento de prêmio: total soma centavos sem erro de float', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 0.10);
+        pp_premiar($pdo, $c, 0.20);
+
+        $s = PagamentoPremio::situacao($pdo, $b['jb_id'], fx_vendedor($pdo)['vendedor_id'], fx_hoje());
+        assertSameValue(0.3, $s['total_a_pagar']);
+
+        $r = pp_pagar($pdo, $b, bi_chave());
+        assertSameValue(0.3, $r['total_pago']);
+    });
+});
+
 test('pagamento de prêmio: paga tudo de uma vez e grava data, usuário e chave', function () {
     bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
         $b = pp_vender2($pdo, $sorteioId);
