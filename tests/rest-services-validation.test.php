@@ -28,6 +28,7 @@ namespace Adianti\Database {
 
 namespace {
 require_once __DIR__ . '/../app/lib/util/BusinessException.php';
+require_once __DIR__ . '/../app/lib/util/Dinheiro.php';
 require_once __DIR__ . '/../app/service/jb/CaixaResumo.php';
 require_once __DIR__ . '/../app/service/jb/FechamentoDia.php';
 require_once __DIR__ . '/../app/service/jb/PagamentoPremio.php';
@@ -247,5 +248,22 @@ test('terminal.registrar exige serial', function () {
 
 test('vendedor.me exige autenticação', function () {
     assertThrows(fn () => VendedorRestService::me([]), 'Usuário não autenticado');
+});
+
+test('BilheteRestService: limite de venda compara em centavos, sem erro de float', function () {
+    $m = new ReflectionMethod('BilheteRestService', 'validarLimiteVenda');
+    $m->setAccessible(true);
+    $vendedor = (object) ['limite_venda' => '0.30'];
+
+    // 0.1 + 0.2 em float é 0.30000000000000004: não pode exceder o limite de 0.30
+    $m->invoke(null, $vendedor, Dinheiro::de('0.10')->somar(Dinheiro::de('0.20')));
+
+    assertThrows(
+        fn () => $m->invoke(null, $vendedor, Dinheiro::de('0.31')),
+        'Total do bilhete R$ 0,31 excede o limite de venda do vendedor'
+    );
+
+    // limite 0 = sem limite
+    $m->invoke(null, (object) ['limite_venda' => '0.00'], Dinheiro::de('9999.99'));
 });
 }

@@ -249,7 +249,7 @@ fechamento. Resposta:
   "valido": false,
   "total_bilhete": 10.00,
   "erro_geral": null,
-  "erros": [{ "indice": 1, "sorteio_id": 9, "modalidade_id": 2, "mensagem": "Valor R$ 50 excede o limite de R$ 20.00 para esta modalidade" }]
+  "erros": [{ "indice": 1, "sorteio_id": 9, "modalidade_id": 2, "mensagem": "Valor R$ 50,00 excede o limite de R$ 20,00 para esta modalidade" }]
 }
 ```
 

@@ -88,12 +88,12 @@ class BilheteRestService
 
             // Valida e agrupa jogos por sorteio
             $sorteiosMap = [];
-            $totalBilhete = 0.0;
+            $totalBilhete = Dinheiro::zero();
 
             foreach ($jogos as $jogo)
             {
                 $preparado = self::prepararJogo($jogo, $vendedor);
-                $totalBilhete += $preparado['total_jogo'];
+                $totalBilhete = $totalBilhete->somar(Dinheiro::de($preparado['total_jogo']));
                 $sorteiosMap[$preparado['sorteio_id']][] = $preparado;
             }
 
@@ -117,7 +117,7 @@ class BilheteRestService
             $jb->data_hora          = $agora;
             $jb->nome_cliente       = $data['nome_cliente'] ?? null;
             $jb->fone_cliente       = $data['fone_cliente'] ?? null;
-            $jb->total_bilhete      = $totalBilhete;
+            $jb->total_bilhete      = $totalBilhete->paraBanco();
             $jb->comissao_valor     = 0;
             $jb->comissao_pago      = 'N';
             $jb->string_autorizacao = $string_autorizacao;
@@ -237,12 +237,12 @@ class BilheteRestService
             }
 
             $erros = [];
-            $total = 0.0;
+            $total = Dinheiro::zero();
             foreach (array_values($jogos) as $indice => $jogo)
             {
                 try
                 {
-                    $total += self::prepararJogo(is_array($jogo) ? $jogo : [], $vendedor)['total_jogo'];
+                    $total = $total->somar(Dinheiro::de(self::prepararJogo(is_array($jogo) ? $jogo : [], $vendedor)['total_jogo']));
                 }
                 catch (Exception $e)
                 {
@@ -271,7 +271,7 @@ class BilheteRestService
 
             return [
                 'valido'        => $erro_geral === null && empty($erros),
-                'total_bilhete' => round($total, 2),
+                'total_bilhete' => $total->paraFloat(),
                 'erro_geral'    => $erro_geral,
                 'erros'         => $erros,
             ];
@@ -517,7 +517,7 @@ class BilheteRestService
                 'data_hora'          => $jb->data_hora,
                 'nome_cliente'       => $jb->nome_cliente,
                 'fone_cliente'       => $jb->fone_cliente,
-                'total_bilhete'      => (float) $jb->total_bilhete,
+                'total_bilhete'      => Dinheiro::de($jb->total_bilhete)->paraFloat(),
                 'cancelado'          => $jb->cancelado,
                 'reimpressao'        => (int) $jb->reimpressao,
                 'vendedor_nome'      => $vendedor->nome,
@@ -535,12 +535,12 @@ class BilheteRestService
                         'palpites'               => explode(',', $s['palpites']),
                         'colocao_inicial'        => (int) $s['colocao_inicial'],
                         'colocao_final'          => (int) $s['colocao_final'],
-                        'valor_palpites'         => (float) $s['valor_palpites'],
-                        'total_sorteio'          => (float) $s['total_sorteio'],
+                        'valor_palpites'         => Dinheiro::de($s['valor_palpites'])->paraFloat(),
+                        'total_sorteio'          => Dinheiro::de($s['total_sorteio'])->paraFloat(),
                         'sorteado'               => $s['sorteado'],
-                        'sorteado_valor'         => (float) $s['sorteado_valor'],
+                        'sorteado_valor'         => Dinheiro::de($s['sorteado_valor'])->paraFloat(),
                         'sorteado_pago'          => $s['sorteado_pago'],
-                        'previsao_premio'        => (float) $s['previsao_premio'],
+                        'previsao_premio'        => Dinheiro::de($s['previsao_premio'])->paraFloat(),
                     ];
                 }, $sorteios),
             ];
@@ -602,7 +602,7 @@ class BilheteRestService
             $ignorados = [];
             foreach ($linhas as $l)
             {
-                $valor = round((float) $l['total_sorteio'] / max(1, (int) $l['palpites_quantidade']), 2);
+                $valor = Dinheiro::de($l['total_sorteio'])->divididoPor(max(1, (int) $l['palpites_quantidade']))->paraFloat();
                 $item  = [
                     'modalidade_id'     => (int) $l['modalidade_id'],
                     'filtro_banca'      => (int) $l['filtro_banca'],
@@ -693,8 +693,8 @@ class BilheteRestService
                     'jb_id'              => (int)   $r['jb_id'],
                     'bilhete_numero'     => (int)   $r['bilhete_numero'],
                     'data_hora'          =>          $r['data_hora'],
-                    'total_bilhete'      => (float) $r['total_bilhete'],
-                    'comissao_valor'     => (float) $r['comissao_valor'],
+                    'total_bilhete'      => Dinheiro::de($r['total_bilhete'])->paraFloat(),
+                    'comissao_valor'     => Dinheiro::de($r['comissao_valor'])->paraFloat(),
                     'cancelado'          =>          $r['cancelado'],
                     'string_autorizacao' =>          $r['string_autorizacao'],
                     'sorteios_ids'       =>          $r['sorteios_ids'],
@@ -734,13 +734,13 @@ class BilheteRestService
         $palpites      = $jogo['palpites'] ?? [];
         $col_ini       = (int) ($jogo['colocacao_inicial'] ?? 1);
         $col_fim       = (int) ($jogo['colocacao_final'] ?? 1);
-        $valor_palpite = (float) ($jogo['valor_palpite'] ?? 0);
+        $valor_palpite = $jogo['valor_palpite'] ?? 0;
         $rateado       = filter_var($jogo['rateado'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
         if (!$sorteio_id)    throw new Exception('sorteio_id inválido');
         if (!$modalidade_id) throw new Exception('modalidade_id inválido');
         if (empty($palpites)) throw new Exception('Palpites não informados');
-        if ($valor_palpite <= 0) throw new Exception('Valor do palpite deve ser maior que zero');
+        if (!is_numeric($valor_palpite) || $valor_palpite <= 0) throw new Exception('Valor do palpite deve ser maior que zero');
 
         self::validarSorteioAberto($sorteio_id, $vendedor->area_id);
         self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
@@ -909,17 +909,20 @@ class BilheteRestService
         $stmt->execute([':area_id' => $area_id, ':mid' => $modalidade_id]);
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
 
-        if ($row && (float) $row['limite'] > 0 && $valor > (float) $row['limite'])
+        $limite = Dinheiro::de($row['limite'] ?? null);
+        $valor  = Dinheiro::de($valor);
+        if ($row && $limite->ehPositivo() && $valor->maiorQue($limite))
         {
-            throw new Exception("Valor R$ {$valor} excede o limite de R$ {$row['limite']} para esta modalidade");
+            throw new Exception("Valor {$valor->formatar()} excede o limite de {$limite->formatar()} para esta modalidade");
         }
     }
 
-    private static function validarLimiteVenda($vendedor, $total)
+    private static function validarLimiteVenda($vendedor, Dinheiro $total)
     {
-        if ((float) $vendedor->limite_venda > 0 && $total > (float) $vendedor->limite_venda)
+        $limite = Dinheiro::de($vendedor->limite_venda ?? null);
+        if ($limite->ehPositivo() && $total->maiorQue($limite))
         {
-            throw new Exception("Total do bilhete R$ {$total} excede o limite de venda do vendedor");
+            throw new Exception("Total do bilhete {$total->formatar()} excede o limite de venda do vendedor");
         }
     }
 
