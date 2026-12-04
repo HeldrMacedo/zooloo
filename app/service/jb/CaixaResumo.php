@@ -11,7 +11,8 @@
  * - `saldo_liquido`  = `total_liquido` - `total_premios_pagos`
  *   (a comissão **não** é descontada do saldo; vem à parte em `total_comissao`)
  * - `total_comissao` ignora bilhetes cancelados.
- * - `total_premios_pagos` considera os bilhetes do período (data da venda), não a data do pagamento.
+ * - `total_premios_pagos` conta pela data do pagamento (`mov_jb_sorteio.pago_em`); pagamentos
+ *   antigos, sem data, pela data da venda do bilhete.
  * - `por_extracao` e `por_modalidade` só contam bilhetes ativos.
  */
 final class CaixaResumo
@@ -88,13 +89,17 @@ final class CaixaResumo
         $stmtVendas->execute($periodo);
         $vendas = $stmtVendas->fetch(PDO::FETCH_ASSOC);
 
+        // Prêmio conta no dia em que foi pago (`pago_em`): é quando o dinheiro sai do caixa.
+        // Pagamentos antigos, sem data, contam pela data da venda.
         $stmtPremios = $conn->prepare(
             "SELECT COALESCE(SUM(jsp.sorteado_valor_pago), 0) AS total_premios_pagos
              FROM mov_jb_sorteio jsp
              JOIN mov_jb jb ON jb.jb_id = jsp.jb_id
              WHERE jb.vendedor_id = :vid
-               AND jb.data_hora >= :di AND jb.data_hora < :df
-               AND jsp.sorteado_pago = 'S'"
+               AND jsp.sorteado_pago = 'S'
+               AND jb.data_hora < :df
+               AND COALESCE(jsp.pago_em, jb.data_hora) >= :di
+               AND COALESCE(jsp.pago_em, jb.data_hora) < :df"
         );
         $stmtPremios->execute($periodo);
         $premios = $stmtPremios->fetch(PDO::FETCH_ASSOC);

@@ -30,11 +30,13 @@ namespace {
 require_once __DIR__ . '/../app/lib/util/BusinessException.php';
 require_once __DIR__ . '/../app/service/jb/CaixaResumo.php';
 require_once __DIR__ . '/../app/service/jb/FechamentoDia.php';
+require_once __DIR__ . '/../app/service/jb/PagamentoPremio.php';
 require_once __DIR__ . '/../app/service/jb/ResultadoSorteio.php';
 require_once __DIR__ . '/../app/service/rest/BilheteRestService.php';
 require_once __DIR__ . '/../app/service/rest/CaixaRestService.php';
 require_once __DIR__ . '/../app/service/rest/FechamentoDiaRestService.php';
 require_once __DIR__ . '/../app/service/rest/ModalidadeRestService.php';
+require_once __DIR__ . '/../app/service/rest/PremioRestService.php';
 require_once __DIR__ . '/../app/service/rest/ResultadoRestService.php';
 require_once __DIR__ . '/../app/service/rest/SorteioRestService.php';
 require_once __DIR__ . '/../app/service/rest/TerminalRestService.php';
@@ -213,6 +215,19 @@ test('resultado.recentes valida data, filtro_banca e extracao_id', function () {
     assertThrows(fn () => ResultadoRestService::recentes($auth + ['filtro_banca' => 5]), 'filtro_banca inválido');
     assertThrows(fn () => ResultadoRestService::recentes($auth + ['filtro_banca' => 'x']), 'filtro_banca inválido');
     assertThrows(fn () => ResultadoRestService::recentes($auth + ['extracao_id' => -1]), 'extracao_id inválido');
+});
+
+test('premio.situacao e premio.pagar exigem autenticação', function () {
+    assertThrows(fn () => PremioRestService::situacao([]), 'Usuário não autenticado');
+    assertThrows(fn () => PremioRestService::pagar([]), 'Usuário não autenticado');
+});
+
+test('premio.situacao e premio.pagar validam bilhete_id e chave antes do banco', function () {
+    $auth = ['_auth' => ['id' => 1]];
+    assertThrows(fn () => PremioRestService::situacao($auth), 'bilhete_id é obrigatório');
+    assertThrows(fn () => PremioRestService::pagar($auth + ['chave_idempotencia' => 'p-12345678']), 'bilhete_id é obrigatório');
+    assertThrows(fn () => PremioRestService::pagar($auth + ['bilhete_id' => 10]), 'chave_idempotencia é obrigatória');
+    assertThrows(fn () => PremioRestService::pagar($auth + ['bilhete_id' => 10, 'chave_idempotencia' => 'x y']), 'chave_idempotencia inválida');
 });
 
 test('sorteio.abertos exige autenticação', function () {

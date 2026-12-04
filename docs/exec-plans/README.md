@@ -39,6 +39,8 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-04-pagamento-premio](completed/2026-12-04-pagamento-premio.md) — pagamento de bilhete
+  premiado pelo app (`PremioRestService`) e painel, com prazo e idempotência
 - [2026-12-03-resultados](completed/2026-12-03-resultados.md) — resultados por dia e por jogo
   para o app (`ResultadoRestService::recentes`)
 - [2026-12-02-atualizacao-app](completed/2026-12-02-atualizacao-app.md) — versão mínima e

@@ -114,14 +114,16 @@ final class Coleta
         $stmtVendas->execute($periodo);
         $vendas = self::porVendedor($stmtVendas->fetchAll(PDO::FETCH_ASSOC));
 
-        // Prêmio conta pela data da venda do bilhete (mesmo critério do CaixaResumo).
+        // Prêmio conta no dia em que foi pago (`pago_em`); pagamentos antigos, sem data, pela data
+        // da venda. Mesmo critério do CaixaResumo.
         $stmtPremios = $conn->prepare(
             "SELECT jb.vendedor_id,
                     COALESCE(SUM(jsp.sorteado_valor_pago), 0) AS total,
-                    COALESCE(SUM(jsp.sorteado_valor_pago) FILTER (WHERE jb.data_hora >= :di), 0) AS dia
+                    COALESCE(SUM(jsp.sorteado_valor_pago) FILTER (WHERE COALESCE(jsp.pago_em, jb.data_hora) >= :di), 0) AS dia
              FROM mov_jb_sorteio jsp JOIN mov_jb jb ON jb.jb_id = jsp.jb_id
              WHERE jb.vendedor_id = ANY(:ids::int[]) AND jsp.sorteado_pago = 'S'
-               AND jb.data_hora >= :ini AND jb.data_hora < :df
+               AND jb.data_hora < :df
+               AND COALESCE(jsp.pago_em, jb.data_hora) >= :ini AND COALESCE(jsp.pago_em, jb.data_hora) < :df
              GROUP BY jb.vendedor_id"
         );
         $stmtPremios->execute($periodo);

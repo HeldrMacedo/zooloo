@@ -270,7 +270,7 @@ class PremiacaoList extends TPage
 
             $action = new TAction([$this, 'onConfirmPagar']);
             $action->setParameter('jb_sorteio_id', $jb_sorteio_id);
-            new TQuestion('Deseja pagar esta premiação?', $action);
+            new TQuestion('Deseja pagar todos os prêmios deste bilhete?', $action);
 
         } catch (Exception $e) {
             TTransaction::rollback();
@@ -283,20 +283,20 @@ class PremiacaoList extends TPage
         try {
             TTransaction::open('permission');
             $item = new MovJbSorteio($param['jb_sorteio_id']);
+            $jb   = new MovJb($item->jb_id);
 
-            if ($item->sorteado_pago === 'S') {
-                throw new Exception('Este bilhete já foi pago!');
-            }
-            if ((float)$item->sorteado_valor <= 0) {
-                throw new Exception('Não há prêmio para este jogo.');
-            }
-
-            $item->sorteado_pago       = 'S';
-            $item->sorteado_valor_pago = $item->sorteado_valor;
-            $item->store();
+            // Mesma regra do app (prazo, cancelado, já pago); paga todos os premiados do bilhete.
+            $comprovante = PagamentoPremio::pagar(
+                TTransaction::get(),
+                (int) $jb->jb_id,
+                (int) $jb->vendedor_id,
+                (int) TSession::getValue('userid'),
+                'web-' . bin2hex(random_bytes(12)),
+                (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d H:i:s')
+            );
             TTransaction::close();
 
-            new TMessage('info', 'Premiação paga com sucesso!');
+            new TMessage('info', 'Prêmio pago: R$ ' . number_format($comprovante['total_pago'], 2, ',', '.'));
             $this->onReload([]);
         } catch (Exception $e) {
             TTransaction::rollback();

@@ -490,7 +490,7 @@ class BilheteRestService
                 "SELECT js.jb_sorteio_id, js.sorteio_id, js.modalidade_id,
                         js.palpites, js.colocao_inicial, js.colocao_final,
                         js.valor_palpites, js.total_sorteio,
-                        js.sorteado, js.sorteado_valor, js.previsao_premio,
+                        js.sorteado, js.sorteado_valor, js.sorteado_pago, js.previsao_premio,
                         m.apresentacao AS modalidade_apresentacao,
                         TRIM(j.abreviacao) AS modalidade_sigla,
                         ms.data_sorteio, ms.sorteio_numero,
@@ -539,6 +539,7 @@ class BilheteRestService
                         'total_sorteio'          => (float) $s['total_sorteio'],
                         'sorteado'               => $s['sorteado'],
                         'sorteado_valor'         => (float) $s['sorteado_valor'],
+                        'sorteado_pago'          => $s['sorteado_pago'],
                         'previsao_premio'        => (float) $s['previsao_premio'],
                     ];
                 }, $sorteios),
