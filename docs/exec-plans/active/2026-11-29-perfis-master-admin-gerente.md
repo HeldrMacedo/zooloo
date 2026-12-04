@@ -149,6 +149,24 @@ Groups, Units, Roles, Users, Preferences, Wiki/Post management, Schedules), todo
 `SystemDataBrowser`, `SystemSQLPanel`, `SystemModulesCheckView`, `SystemFilesDiff`,
 `SystemInformationView`, `SystemPHPInfoView`).
 
+Programa de negócio **só do Master**: `ParametrosSistemaForm` (Fase 1b). Como o nome não começa
+com `System`, a regra da Fase 1 (passo 3) o colocaria no grupo 6; ele entra numa lista de exclusão
+explícita.
+
+### Parâmetros divididos em duas telas
+
+`cfg_parametros` continua com uma linha só, mas a tela atual (`ParametrosForm`, menu
+Configurações › Parâmetros) mistura dados da banca com chaves que ligam jogos inteiros, regras de
+apuração e a versão do app. Divisão:
+
+| Tela | Quem | Campos |
+|---|---|---|
+| **Configurações › Parâmetros** (`ParametrosList`/`ParametrosForm`, título "Parâmetros") | Master e Administrador | `nome_banca`, `cnpj`, `telefone`, `cidade`, `estado`, `site`, `email`, `mensagem_01` a `mensagem_05`, `valor_milhar_brinde`, `qtde_num_mi`, `qtde_num_ci`, `qtde_num_mci` |
+| **Administração › Parâmetros do Sistema** (`ParametrosSistemaForm`, nova) | só Master | todo o resto da tela atual: `ativo_modalidade`, `ativo_bilhetinho`, `ativo_instantaneo`, `ativo_quininha`, `ativo_seninha`, `ativo_lotinha`, `ativo_jb`, `limite_extracao`, `sena_inc_quina`, `sena_inc_quadra`, `quina_inc_quadra`, `quina_inc_terno`, `ativo_milharpremiada`, `valor_milharpremiada`, `coleta_data_inicio`, `app_versao_minima`, `app_versao_atual`, `app_url_apk` |
+
+`valor_bilhetinho` existe em `Parametros` mas não aparece em nenhuma tela hoje: entra na tela do
+Master. Coluna nova em `cfg_parametros` entra na tela do Master, a não ser que seja dado da banca.
+
 ### Escopo de dados do gerente
 
 Definição única, reaproveitando a "carteira" que já existe em `Coleta::pontos()`:
@@ -221,6 +239,10 @@ Regra de precedência: Master/Admin → sem restrição, mesmo que também estej
 - [ ] Login `admin` (Master) vê todos os menus, inclusive Administração e Logs.
 - [ ] Usuário do grupo Administrador vê todos os menus de negócio e **não** vê Administração nem
       Logs; abrir `engine.php?class=SystemProgramList` (e cada `System*` restrito) dá "Permission denied".
+- [ ] Configurações › Parâmetros (Master e Administrador) mostra só dados da banca, mensagens,
+      Milhar Brinde e `qtde_num_mi/ci/mci`. Administração › Parâmetros do Sistema mostra o resto e
+      só o Master abre; `engine.php?class=ParametrosSistemaForm` com Administrador dá "Permission
+      denied". Salvar uma tela não altera os campos da outra, nem com POST forjado.
 - [ ] Gerente vê só os menus de D3; telas fora de D3 dão "Permission denied" por URL.
 - [ ] Gerente: combos, listas e relatórios trazem só áreas/vendedores do escopo; parâmetro forjado
       (`area_id`/`vendedor_id`/`key` de outro gerente) não vaza nem altera dado — teste por tela.
@@ -253,8 +275,10 @@ banco) sem passar por `system_program`. A verificar com teste antes de corrigir.
 
 1. `UPDATE system_group SET name='Master' WHERE id=1`.
 2. `INSERT system_group (6,'Administrador')` se não existir.
-3. Grupo 6 recebe todos os programas que **não** começam com `System` nem são `CommonPage`
-   (`SELECT id FROM system_program WHERE controller NOT LIKE 'System%' AND controller <> 'CommonPage'`).
+3. Grupo 6 recebe todos os programas que **não** começam com `System` nem são `CommonPage` nem
+   estão na lista de negócio só do Master (`ParametrosSistemaForm`)
+   (`SELECT id FROM system_program WHERE controller NOT LIKE 'System%' AND controller NOT IN ('CommonPage', 'ParametrosSistemaForm')`).
+   Se o programa já estiver no grupo 6 (migration rodada antes), apagar o vínculo.
 4. Grupo 1 recebe **todos** os programas (garante que nada novo fica de fora).
 5. Grupo 4 recebe os programas de D3 (lista explícita por `controller`).
 6. Apagar grupo 3 e seus vínculos; tirar `admin` dele.
@@ -264,6 +288,48 @@ banco) sem passar por `system_program`. A verificar com teste antes de corrigir.
 8. Constantes `MASTER_GROUP_ID`, `ADMIN_GROUP_ID` em `SystemGroup`.
 9. Teste de integração: para cada perfil, `SystemUser::getPrograms()` contém/não contém as classes
    esperadas (sobretudo: grupo 6 sem nenhum `System*` restrito).
+
+### Fase 1b — Parâmetros × Parâmetros do Sistema
+
+Divisão descrita em "Parâmetros divididos em duas telas" (Parte 2). Independente das Fases 2 e 3;
+depende da Fase 1 (grupos 1 e 6).
+
+1. **Testes (falham primeiro)** em `tests/integration/parametros-form.test.php`:
+   - `ParametrosForm` não tem os campos do sistema (`ativo_*`, `sena_inc_*`, `quina_inc_*`,
+     `limite_extracao`, `*_milharpremiada`, `coleta_data_inicio`, `app_*`) e `ParametrosSistemaForm`
+     não tem os da banca;
+   - salvar a tela da banca não muda nenhuma coluna do sistema, e vice-versa (gravar valores
+     conhecidos, salvar a outra tela, reler a linha);
+   - as validações atuais continuam cada uma na sua tela: `qtde_num_*` de 4/3/4 a 10 na banca;
+     versão mínima ≤ atual e numéricas na do sistema;
+   - nenhuma das duas cria uma segunda linha em `cfg_parametros`.
+2. **`ParametrosForm`**: título "Parâmetros" (hoje é "Parâmetros do Sistema", que passa a ser o da tela nova), só os campos da banca, validação de
+   `qtde_num_*` mantida. `ParametrosList` já mostra só campos da banca; não muda.
+3. **`ParametrosSistemaForm`** (nova, `app/control/parametros/`): mesmo padrão de
+   `ParametrosForm` (`BootstrapFormBuilder`, painel lateral, `onEdit` carrega a única linha),
+   campos do sistema agrupados (Jogos ligados, Quininha/Seninha, Milhar Premiada, Coleta, App) e
+   as validações de versão do app que hoje estão no `ParametrosForm`. Abre direto no `onEdit`, sem
+   lista (`ParametrosSistemaForm#method=onEdit` no menu). Se não existir linha em
+   `cfg_parametros`, avisa "Cadastre os Parâmetros primeiro (Configurações › Parâmetros)." e não cria (a banca é que
+   cria a linha, com `nome_banca` obrigatório).
+4. **Gravação parcial nas duas telas**: carregar a linha existente (`new Parametros($id)`),
+   copiar só os campos da própria tela (lista de campos em constante da classe) e dar `store()`.
+   Nunca `fromArray` do POST inteiro: um campo forjado no POST da tela da banca não pode mudar
+   `ativo_jb` nem `app_versao_minima`.
+5. **Menu** (`menu.xml`, dentro de `_t{Administration}`, depois de `_t{Preferences}`):
+
+   ```xml
+              <menuitem label='Parâmetros do Sistema'>
+                  <icon>fas:cogs fa-fw</icon>
+                  <action>ParametrosSistemaForm#method=onEdit</action>
+              </menuitem>
+   ```
+
+6. **Permissão**: na migration da Fase 1 (ou em `2026-11-29_perfis_acesso.sql`, se ainda não
+   aplicada), cadastrar `ParametrosSistemaForm` em `system_program` e ligar só ao grupo 1. Teste
+   da Fase 1 (passo 9) ganha: grupo 6 não contém `ParametrosSistemaForm`; grupo 1 contém.
+7. **Docs**: `schema-banco.md` (nota em `cfg_parametros`: quais colunas cada tela edita) e o
+   checklist do `ARCHITECTURE.md` ("coluna nova em `cfg_parametros`: decidir a tela").
 
 ### Fase 2 — `EscopoAcesso`
 
@@ -304,3 +370,7 @@ Uma tela por vez, cada uma com teste de vazamento:
 
 - 2026-11-29: análise do mecanismo de permissão e plano criado. Achado de segurança no REST
   (Fase 0).
+- 2026-12-03: Fase 1b acrescentada. A tela de Parâmetros fica com os dados da banca
+  (identificação, mensagens, Milhar Brinde e quantidades de MI/CI/MCI). Os outros campos (jogos
+  ligados, regras de Quininha/Seninha, Milhar Premiada, coleta e versão do app) vão para
+  Administração › Parâmetros do Sistema, só do Master.
