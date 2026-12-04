@@ -2,7 +2,7 @@
 
 - **Status:** aceita
 - **Data:** 2026-12-04
-- **Plano:** [2026-12-04-dinheiro](../../exec-plans/active/2026-12-04-dinheiro.md)
+- **Plano:** [2026-12-04-dinheiro](../../exec-plans/completed/2026-12-04-dinheiro.md)
 
 ## Contexto
 
