@@ -51,4 +51,140 @@ class PagamentoPremio
         if (empty($datas)) return 'Prêmio já pago';
         return 'Prêmio já pago em ' . (new DateTimeImmutable(max($datas)))->format('d/m/Y H:i');
     }
+
+    public static function prazoDias(PDO $conn): int
+    {
+        $dias = $conn->query('SELECT dias_prazo_premio FROM cfg_parametros ORDER BY parametros_id LIMIT 1')->fetchColumn();
+        return $dias === false || $dias === null ? self::PRAZO_PADRAO : (int) $dias;
+    }
+
+    /** Itens premiados do bilhete do vendedor, com o que falta pagar. `$hoje` = `Y-m-d` em São Paulo. */
+    public static function situacao(PDO $conn, int $jb_id, int $vendedor_id, string $hoje): array
+    {
+        $jb = self::bilhete($conn, $jb_id, $vendedor_id, false);
+        $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), $hoje);
+        $motivo = self::motivo($jb['cancelado'], $itens);
+        $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
+
+        return [
+            'jb_id'              => (int) $jb['jb_id'],
+            'bilhete_numero'     => (int) $jb['bilhete_numero'],
+            'string_autorizacao' => $jb['string_autorizacao'],
+            'cancelado'          => $jb['cancelado'],
+            'itens'              => $itens,
+            'total_a_pagar'      => $motivo === null ? round(array_sum(array_column($a_pagar, 'sorteado_valor')), 2) : 0.0,
+            'pode_pagar'         => $motivo === null,
+            'motivo'             => $motivo,
+        ];
+    }
+
+    /**
+     * Paga os itens premiados, não pagos e no prazo. Reenvio com a mesma chave devolve o
+     * comprovante gravado (`reenvio: true`) sem revalidar. `$agora` = `Y-m-d H:i:s` em São Paulo.
+     * Chamar dentro de transação: o `FOR UPDATE` no mov_jb serializa pagamentos do mesmo bilhete.
+     */
+    public static function pagar(PDO $conn, int $jb_id, int $vendedor_id, int $usuario_id, $chave, string $agora): array
+    {
+        $chave = self::validarChave($chave);
+        $jb = self::bilhete($conn, $jb_id, $vendedor_id, true);
+
+        $usada = $conn->prepare('SELECT 1 FROM mov_jb_sorteio WHERE jb_id = :jb AND pagamento_chave = :chave LIMIT 1');
+        $usada->execute([':jb' => $jb_id, ':chave' => $chave]);
+        if ($usada->fetchColumn())
+        {
+            return self::comprovante($conn, $jb, $chave, true);
+        }
+
+        $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), substr($agora, 0, 10));
+        $motivo = self::motivo($jb['cancelado'], $itens);
+        if ($motivo !== null) throw new BusinessException($motivo);
+
+        $ids = array_column(array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']), 'jb_sorteio_id');
+        $conn->prepare(
+            "UPDATE mov_jb_sorteio
+                SET sorteado_pago = 'S', sorteado_valor_pago = sorteado_valor,
+                    pago_em = :agora, pago_usuario_id = :usuario, pagamento_chave = :chave
+              WHERE jb_sorteio_id = ANY(CAST(:ids AS int[])) AND sorteado_pago = 'N'"
+        )->execute([
+            ':agora'   => $agora,
+            ':usuario' => $usuario_id,
+            ':chave'   => $chave,
+            ':ids'     => '{' . implode(',', $ids) . '}',
+        ]);
+
+        return self::comprovante($conn, $jb, $chave, false);
+    }
+
+    private static function bilhete(PDO $conn, int $jb_id, int $vendedor_id, bool $travar): array
+    {
+        $stmt = $conn->prepare(
+            'SELECT jb.jb_id, jb.bilhete_numero, jb.string_autorizacao, jb.cancelado, v.nome AS vendedor_nome
+               FROM mov_jb jb JOIN cad_vendedor v ON v.vendedor_id = jb.vendedor_id
+              WHERE jb.jb_id = :jb AND jb.vendedor_id = :vid' . ($travar ? ' FOR UPDATE OF jb' : '')
+        );
+        $stmt->execute([':jb' => $jb_id, ':vid' => $vendedor_id]);
+        $jb = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$jb) throw new BusinessException('Bilhete não encontrado');
+        return $jb;
+    }
+
+    private static function itensPremiados(PDO $conn, int $jb_id, int $dias, string $hoje): array
+    {
+        $itens = self::itens($conn, "js.jb_id = :jb AND js.sorteado = 'S' AND js.sorteado_valor > 0", [':jb' => $jb_id]);
+        return array_map(function ($i) use ($dias, $hoje) {
+            $prazo_ate = self::prazoAte($i['data_sorteio'], $dias);
+            return $i + [
+                'pago'      => $i['sorteado_pago'],
+                'pago_em'   => $i['pago_em'],
+                'prazo_ate' => $prazo_ate,
+                'expirado'  => $i['sorteado_pago'] !== 'S' && $hoje > $prazo_ate,
+            ];
+        }, $itens);
+    }
+
+    private static function comprovante(PDO $conn, array $jb, string $chave, bool $reenvio): array
+    {
+        $itens = self::itens($conn, 'js.jb_id = :jb AND js.pagamento_chave = :chave', [':jb' => $jb['jb_id'], ':chave' => $chave]);
+        $pago_em = $itens[0]['pago_em'] ?? null;
+        $itens = array_map(fn ($i) => array_diff_key($i, ['sorteado_pago' => 0, 'pago_em' => 0]), $itens);
+
+        return [
+            'jb_id'              => (int) $jb['jb_id'],
+            'bilhete_numero'     => (int) $jb['bilhete_numero'],
+            'string_autorizacao' => $jb['string_autorizacao'],
+            'vendedor_nome'      => $jb['vendedor_nome'],
+            'itens'              => $itens,
+            'total_pago'         => round(array_sum(array_column($itens, 'sorteado_valor')), 2),
+            'pago_em'            => $pago_em,
+            'reenvio'            => $reenvio,
+        ];
+    }
+
+    private static function itens(PDO $conn, string $where, array $params): array
+    {
+        $stmt = $conn->prepare(
+            "SELECT js.jb_sorteio_id, ms.data_sorteio::text AS data_sorteio,
+                    COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao,
+                    m.apresentacao AS modalidade_apresentacao, js.palpites, js.sorteado_colocacao,
+                    js.sorteado_valor, js.sorteado_pago, to_char(js.pago_em, 'YYYY-MM-DD HH24:MI:SS') AS pago_em
+               FROM mov_jb_sorteio js
+               JOIN mov_sorteio ms ON ms.sorteio_id = js.sorteio_id
+               JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
+               JOIN cad_modalidade m ON m.modalidade_id = js.modalidade_id
+              WHERE {$where}
+              ORDER BY ms.data_sorteio, js.jb_sorteio_id"
+        );
+        $stmt->execute($params);
+        return array_map(fn ($i) => [
+            'jb_sorteio_id'           => (int) $i['jb_sorteio_id'],
+            'data_sorteio'            => $i['data_sorteio'],
+            'extracao_descricao'      => $i['extracao_descricao'],
+            'modalidade_apresentacao' => $i['modalidade_apresentacao'],
+            'palpites'                => explode(',', $i['palpites']),
+            'sorteado_colocacao'      => trim((string) $i['sorteado_colocacao']),
+            'sorteado_valor'          => (float) $i['sorteado_valor'],
+            'sorteado_pago'           => $i['sorteado_pago'],
+            'pago_em'                 => $i['pago_em'],
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
 }

@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Pagamento de prêmio (PagamentoPremio e PremioRestService) no banco `teste`. A apuração é
+ * simulada com UPDATE em mov_jb_sorteio (não dispara a trigger de palpites).
+ */
+
+/** Vende um bilhete com dois itens (dois palpites em jogos separados) no sorteio. */
+function pp_vender2(PDO $pdo, int $sorteioId): array
+{
+    $vendedor = fx_vendedor($pdo);
+    $jogo = fn (string $palpite) => [
+        'sorteio_id' => $sorteioId, 'modalidade_id' => fd_modalidade_mb($pdo), 'palpites' => [$palpite],
+        'colocacao_inicial' => 1, 'colocacao_final' => 1, 'valor_palpite' => 1.00,
+    ];
+    return BilheteRestService::registrar([
+        '_auth' => ['id' => $vendedor['usuario_id']],
+        'data' => ['terminal_id' => bm_terminal($pdo, $vendedor), 'jogos' => [$jogo('1234'), $jogo('5678')]],
+    ]);
+}
+
+function pp_premiar(PDO $pdo, int $jbSorteioId, float $valor): void
+{
+    $pdo->prepare("UPDATE mov_jb_sorteio SET sorteado = 'S', sorteado_valor = ?, sorteado_colocacao = '1' WHERE jb_sorteio_id = ?")
+        ->execute([$valor, $jbSorteioId]);
+}
+
+/** jb_sorteio_id dos itens, em ordem crescente (o detalhe ordena por sorteio e modalidade). */
+function pp_ids(array $bilhete): array
+{
+    $ids = array_column($bilhete['sorteios'], 'jb_sorteio_id');
+    sort($ids);
+    assertSameValue(2, count($ids), 'pp_vender2 deve gravar dois itens');
+    return $ids;
+}
+
+function pp_agora(): string
+{
+    return (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d H:i:s');
+}
+
+function pp_pagar(PDO $pdo, array $bilhete, string $chave, ?string $agora = null): array
+{
+    $v = fx_vendedor($pdo);
+    return PagamentoPremio::pagar($pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora());
+}
+
+test('pagamento de prêmio: situacao lista os premiados e o total a pagar', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 50.00);
+        pp_premiar($pdo, $c, 30.00);
+
+        $s = PagamentoPremio::situacao($pdo, $b['jb_id'], fx_vendedor($pdo)['vendedor_id'], fx_hoje());
+        assertSameValue(true, $s['pode_pagar']);
+        assertSameValue(null, $s['motivo']);
+        assertSameValue(80.0, $s['total_a_pagar']);
+        assertSameValue(2, count($s['itens']));
+        assertSameValue('N', $s['itens'][0]['pago']);
+        assertSameValue(false, $s['itens'][0]['expirado']);
+    });
+});
+
+test('pagamento de prêmio: paga tudo de uma vez e grava data, usuário e chave', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 50.00);
+        pp_premiar($pdo, $c, 30.00);
+        $chave = bi_chave();
+
+        $r = pp_pagar($pdo, $b, $chave, '2026-12-04 10:05:33');
+        assertSameValue(false, $r['reenvio']);
+        assertSameValue(80.0, $r['total_pago']);
+        assertSameValue('2026-12-04 10:05:33', $r['pago_em']);
+        assertSameValue(2, count($r['itens']));
+
+        $linhas = $pdo->query("SELECT sorteado_pago, sorteado_valor_pago::float AS vp, pago_usuario_id, pagamento_chave
+                               FROM mov_jb_sorteio WHERE jb_id = {$b['jb_id']} ORDER BY jb_sorteio_id")->fetchAll();
+        foreach ($linhas as $l) {
+            assertSameValue('S', $l['sorteado_pago']);
+            assertSameValue(fx_vendedor($pdo)['usuario_id'], (int) $l['pago_usuario_id']);
+            assertSameValue($chave, $l['pagamento_chave']);
+        }
+        assertSameValue([50.0, 30.0], array_map('floatval', array_column($linhas, 'vp')));
+    });
+});
+
+test('pagamento de prêmio: reenvio com a mesma chave devolve o mesmo comprovante', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 50.00);
+        $chave = bi_chave();
+
+        $primeiro = pp_pagar($pdo, $b, $chave, '2026-12-04 10:05:33');
+        $reenvio = pp_pagar($pdo, $b, $chave, '2026-12-04 10:09:00');
+        assertSameValue(true, $reenvio['reenvio']);
+        $reenvio['reenvio'] = false;
+        assertSameValue($primeiro, $reenvio);
+    });
+});
+
+test('pagamento de prêmio: chave nova sobre bilhete pago dá "já pago"', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 50.00);
+        pp_pagar($pdo, $b, bi_chave(), '2026-12-04 10:05:33');
+
+        assertThrows(fn () => pp_pagar($pdo, $b, bi_chave()), 'Prêmio já pago em 04/12/2026 10:05');
+    });
+});
+
+test('pagamento de prêmio: pagamento parcial paga só o item premiado depois', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 50.00);
+        pp_pagar($pdo, $b, bi_chave());
+
+        pp_premiar($pdo, $c, 30.00);
+        $r = pp_pagar($pdo, $b, bi_chave());
+        assertSameValue(30.0, $r['total_pago']);
+        assertSameValue([$c], array_column($r['itens'], 'jb_sorteio_id'));
+    });
+});
+
+test('pagamento de prêmio: não premiado, cancelado e outro vendedor', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        assertThrows(fn () => pp_pagar($pdo, $b, bi_chave()), 'Bilhete não premiado');
+
+        $v = fx_vendedor($pdo);
+        assertThrows(
+            fn () => PagamentoPremio::pagar($pdo, $b['jb_id'], $v['vendedor_id'] + 999999, $v['usuario_id'], bi_chave(), pp_agora()),
+            'Bilhete não encontrado'
+        );
+
+        pp_premiar($pdo, pp_ids($b)[0], 50.00);
+        $pdo->prepare("UPDATE mov_jb SET cancelado = 'S' WHERE jb_id = ?")->execute([$b['jb_id']]);
+        assertThrows(fn () => pp_pagar($pdo, $b, bi_chave()), 'Bilhete cancelado');
+    });
+});
+
+test('pagamento de prêmio: prazo padrão de 90 dias, vencido não paga', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 50.00);
+        $dataSorteio = (string) $pdo->query("SELECT data_sorteio::text FROM mov_sorteio WHERE sorteio_id = {$sorteioId}")->fetchColumn();
+        $prazo = PagamentoPremio::prazoAte($dataSorteio, PagamentoPremio::prazoDias($pdo));
+        $depois = (new DateTimeImmutable($prazo))->modify('+1 day')->format('Y-m-d');
+
+        $s = PagamentoPremio::situacao($pdo, $b['jb_id'], fx_vendedor($pdo)['vendedor_id'], $prazo);
+        assertSameValue(true, $s['pode_pagar'], 'no último dia ainda paga');
+
+        $s = PagamentoPremio::situacao($pdo, $b['jb_id'], fx_vendedor($pdo)['vendedor_id'], $depois);
+        assertSameValue(false, $s['pode_pagar']);
+        assertSameValue(true, $s['itens'][0]['expirado']);
+        assertSameValue(0.0, $s['total_a_pagar']);
+        assertThrows(fn () => pp_pagar($pdo, $b, bi_chave(), $depois . ' 08:00:00'), 'Prazo de pagamento expirado');
+    });
+});
+
+test('pagamento de prêmio: prazoDias lê cfg_parametros e cai em 90 sem linha', function () {
+    $pdo = fx_pdo();
+    $id = $pdo->query('SELECT parametros_id FROM cfg_parametros ORDER BY parametros_id LIMIT 1')->fetchColumn();
+    $criada = false;
+    if ($id === false) {
+        assertSameValue(PagamentoPremio::PRAZO_PADRAO, PagamentoPremio::prazoDias($pdo));
+        $id = (int) $pdo->query("INSERT INTO cfg_parametros (nome_banca) VALUES ('Teste prazo prêmio') RETURNING parametros_id")->fetchColumn();
+        $criada = true;
+    }
+    $antes = (int) $pdo->query("SELECT dias_prazo_premio FROM cfg_parametros WHERE parametros_id = {$id}")->fetchColumn();
+    try {
+        $pdo->exec("UPDATE cfg_parametros SET dias_prazo_premio = 7 WHERE parametros_id = {$id}");
+        assertSameValue(7, PagamentoPremio::prazoDias($pdo));
+    } finally {
+        if ($criada) {
+            $pdo->exec("DELETE FROM cfg_parametros WHERE parametros_id = {$id}");
+        } else {
+            $pdo->exec("UPDATE cfg_parametros SET dias_prazo_premio = {$antes} WHERE parametros_id = {$id}");
+        }
+    }
+});
