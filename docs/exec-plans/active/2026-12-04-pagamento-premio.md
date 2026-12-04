@@ -1048,3 +1048,13 @@ git commit -m "docs(premio): contrato do PremioRestService e schema do pagamento
 ## Log de progresso
 
 - 2026-12-04: plano criado a partir da spec aprovada.
+- 2026-12-04: Tarefa 1 — migration e entidades do pagamento/prazo do prêmio.
+- 2026-12-04: Tarefa 2 — regras puras de `PagamentoPremio` (`validarChave`, `prazoAte`, `motivo`).
+- 2026-12-04: Tarefa 3 — `situacao`/`pagar`/`prazoDias` com banco, idempotentes.
+- 2026-12-04: Tarefa 4 — `PremioRestService` e `sorteado_pago` no `detalhe`.
+- 2026-12-04: Tarefa 5 — `PremiacaoList::onConfirmPagar` paga pela regra do `PagamentoPremio`.
+- 2026-12-04: Tarefa 6 — `api-contract.md` e `comparativo-allsystem-zooloo.md` atualizados;
+  `PagamentoPremio.php` e `PremioRestService.php` entraram no gate de cobertura
+  (`tests/coverage-targets.php`). Plano continua em `active/`: a atualização de
+  `../app-zooloo/docs/references/backend-zooloo.md` é feita pelo plano do app (Tarefa A5, mesmo
+  ciclo); mover para `completed/` quando o app também fechar.

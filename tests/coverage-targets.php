@@ -19,4 +19,6 @@ return [
     'app/service/rest/AppVersaoRestService.php',
     'app/service/jb/ResultadoSorteio.php',
     'app/service/rest/ResultadoRestService.php',
+    'app/service/jb/PagamentoPremio.php',
+    'app/service/rest/PremioRestService.php',
 ];

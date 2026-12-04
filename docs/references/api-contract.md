@@ -76,6 +76,7 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
 | `BilheteRestService` | `registrar`, `validar`, `porChave`, `porAutorizacao`, `cancelar`, `detalhe`, `repetir`, `lista` | todos |
+| `PremioRestService` | `situacao`, `pagar` | sim (bilhete → Pagar prêmio) |
 | `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis`, `jogos` | `listar`, `jogos` |
 | `ResultadoRestService` | `recentes` | sim (menu → Relatórios → Resultados) |
@@ -347,6 +348,33 @@ devolvem só as extrações daquele jogo. Fora de 1 a 4: `filtro_banca inválido
 Cada extração mantém 7 sorteios abertos (ver `schema-banco.md`), então `datas` cobre em geral os
 próximos 7 dias de sorteio de cada extração.
 
+### `PremioRestService::situacao` e `pagar`
+
+Pagamento de bilhete premiado, só pelo vendedor que vendeu. Regra em
+`app/service/jb/PagamentoPremio.php` (a mesma do painel). Params planos (sem envelope `data`).
+
+- `situacao` — `{ bilhete_id }`. Resposta `{ jb_id, bilhete_numero, string_autorizacao, cancelado,
+  itens[], total_a_pagar, pode_pagar, motivo }`. Item: `{ jb_sorteio_id, data_sorteio,
+  extracao_descricao, modalidade_apresentacao, palpites[], sorteado_colocacao, sorteado_valor, pago
+  ('S'|'N'), pago_em ('AAAA-MM-DD HH:MM:SS' ou null), prazo_ate ('AAAA-MM-DD'), expirado }`.
+  `motivo` é `null` quando há o que pagar; senão a mesma mensagem que `pagar` devolveria.
+- `pagar` — `{ bilhete_id, chave_idempotencia }` (8–64 caracteres, letras, dígitos e `-`; gerada
+  pelo app por tentativa). Paga todos os itens premiados, não pagos e no prazo
+  (`cfg_parametros.dias_prazo_premio`, padrão 90, contado da data do sorteio). Resposta
+  `{ jb_id, bilhete_numero, string_autorizacao, vendedor_nome, itens[], total_pago, pago_em,
+  reenvio }`; item sem `pago`/`pago_em`/`prazo_ate`/`expirado`. Reenvio com a mesma chave devolve o
+  mesmo comprovante com `reenvio: true`.
+
+Erros 422: `bilhete_id é obrigatório`, `chave_idempotencia é obrigatória`,
+`chave_idempotencia inválida`, `Bilhete não encontrado` (inclui bilhete de outro vendedor),
+`Bilhete cancelado`, `Bilhete não premiado`, `Prazo de pagamento expirado em DD/MM/AAAA`,
+`Prêmio já pago em DD/MM/AAAA HH:MM` (ou `Prêmio já pago` em pagamentos antigos sem data).
+
+`BilheteRestService::detalhe`: cada item de `sorteios` traz `sorteado_pago` (`'S'|'N'`).
+
+Testes: `tests/pagamento-premio.test.php`, `tests/integration/pagamento-premio.test.php`,
+`tests/rest-services-validation.test.php`.
+
 ### `ResultadoRestService::recentes`
 
 Resultados dos sorteios **encerrados** (`situacao = 'F'`) de um dia, nas extrações do jogo ligadas
@@ -374,4 +402,4 @@ da milhar terminada em `00` saía errado (1 em vez de 25), e a data vinha do `CU
 
 Testes de contrato: `tests/rest-endpoints-contract.test.php`, `tests/rest-services-validation.test.php`.
 
-Última verificação contra o código: 2026-12-03.
+Última verificação contra o código: 2026-12-04.

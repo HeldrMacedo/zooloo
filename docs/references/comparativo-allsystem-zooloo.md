@@ -215,7 +215,9 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 #### 4.2 Premiação
 
 - **allsystem:** native query em `mov_jb_sort_palpite` com `ganhou_colocacao_01..10`; pagar individual e pagar todos; grava por palpite.
-- **zooloo:** `vw_vendajb` com `sorteado = 'S'`; pagar em `MovJbSorteio` (`sorteado_pago`).
+- **zooloo:** `vw_vendajb` com `sorteado = 'S'`; pagar por bilhete (todos os itens premiados) via
+  `PagamentoPremio`, gravando `pago_em`, `pago_usuario_id` e chave; prazo em
+  `cfg_parametros.dias_prazo_premio`. App paga pelo `PremioRestService`.
 
 #### 4.3 Descarrego (gap crítico)
 
@@ -238,7 +240,7 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 |---|---|---|---|
 | Geral Extração JB | `MovimentoExtracaoList` | **Parcial** | Quebra **área** vs legado **vendedor** |
 | Geral Caixa JB | `GeralCaixaJbList` | **Parcial** | Sem `filtro_banca`; menu rotulado de forma confusa (“Movimento Geral Financeiro”) |
-| Geral Financeiro | `GeralFinanceiroList` | **Parcial** | **Prêmio pago de terceiros = 0 fixo**; não usa `pago_usuario_id` |
+| Geral Financeiro | `GeralFinanceiroList` | **Parcial** | **Prêmio pago de terceiros = 0 fixo**; ainda não usa `mov_jb_sorteio.pago_usuario_id` (gravado desde 2026-12-04) |
 | Geral Comissão | `GeralComissaoList` | **Implementado** | Modos vendedor/área; gaps de perfil |
 | Vendas por Modalidade | `MovimentoVendasModalidadeList` | **Parcial** | Agrupamento **invertido** vs service Java |
 | Vendas por Vendedor | `MovimentoVendasVendedorList` | **Parcial** | Dimensão diferente do legado |
