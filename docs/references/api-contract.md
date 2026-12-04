@@ -368,7 +368,10 @@ Pagamento de bilhete premiado, só pelo vendedor que vendeu. Regra em
 Erros 422: `bilhete_id é obrigatório`, `chave_idempotencia é obrigatória`,
 `chave_idempotencia inválida`, `Bilhete não encontrado` (inclui bilhete de outro vendedor),
 `Bilhete cancelado`, `Bilhete não premiado`, `Prazo de pagamento expirado em DD/MM/AAAA`,
-`Prêmio já pago em DD/MM/AAAA HH:MM` (ou `Prêmio já pago` em pagamentos antigos sem data).
+`Prêmio já pago em DD/MM/AAAA HH:MM` (ou `Prêmio já pago` em pagamentos antigos sem data),
+`Prêmio alterado, consulte novamente` (o `UPDATE` não encontrou todos os itens elegíveis — uma
+correção de resultado mudou o item entre a leitura e a gravação; o app deve chamar `situacao` de
+novo).
 
 `BilheteRestService::detalhe`: cada item de `sorteios` traz `sorteado_pago` (`'S'|'N'`).
 

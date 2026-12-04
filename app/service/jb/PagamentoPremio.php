@@ -85,6 +85,11 @@ class PagamentoPremio
      */
     public static function pagar(PDO $conn, int $jb_id, int $vendedor_id, int $usuario_id, $chave, string $agora): array
     {
+        if (!$conn->inTransaction())
+        {
+            throw new LogicException('PagamentoPremio::pagar exige transação aberta');
+        }
+
         $chave = self::validarChave($chave);
         $jb = self::bilhete($conn, $jb_id, $vendedor_id, true);
 
@@ -100,17 +105,23 @@ class PagamentoPremio
         if ($motivo !== null) throw new BusinessException($motivo);
 
         $ids = array_column(array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']), 'jb_sorteio_id');
-        $conn->prepare(
+        $update = $conn->prepare(
             "UPDATE mov_jb_sorteio
                 SET sorteado_pago = 'S', sorteado_valor_pago = sorteado_valor,
                     pago_em = :agora, pago_usuario_id = :usuario, pagamento_chave = :chave
-              WHERE jb_sorteio_id = ANY(CAST(:ids AS int[])) AND sorteado_pago = 'N'"
-        )->execute([
+              WHERE jb_sorteio_id = ANY(CAST(:ids AS int[])) AND sorteado_pago = 'N'
+                AND sorteado = 'S' AND sorteado_valor > 0"
+        );
+        $update->execute([
             ':agora'   => $agora,
             ':usuario' => $usuario_id,
             ':chave'   => $chave,
             ':ids'     => '{' . implode(',', $ids) . '}',
         ]);
+        if ($update->rowCount() !== count($ids))
+        {
+            throw new BusinessException('Prêmio alterado, consulte novamente');
+        }
 
         return self::comprovante($conn, $jb, $chave, false);
     }
@@ -130,9 +141,14 @@ class PagamentoPremio
 
     private static function itensPremiados(PDO $conn, int $jb_id, int $dias, string $hoje): array
     {
-        $itens = self::itens($conn, "js.jb_id = :jb AND js.sorteado = 'S' AND js.sorteado_valor > 0", [':jb' => $jb_id]);
+        $itens = self::itens(
+            $conn,
+            "js.jb_id = :jb AND js.sorteado = 'S' AND js.sorteado_valor > 0 AND ms.data_sorteio IS NOT NULL",
+            [':jb' => $jb_id]
+        );
         return array_map(function ($i) use ($dias, $hoje) {
             $prazo_ate = self::prazoAte($i['data_sorteio'], $dias);
+            $i = array_diff_key($i, ['sorteado_valor_pago' => 0]);
             return $i + [
                 'pago'      => $i['sorteado_pago'],
                 'pago_em'   => $i['pago_em'],
@@ -142,11 +158,19 @@ class PagamentoPremio
         }, $itens);
     }
 
+    /**
+     * Comprovante por `pagamento_chave`: usa `sorteado_valor_pago` (gravado no momento do
+     * pagamento) como `sorteado_valor` do item e no `total_pago`, para não mudar com uma
+     * correção de resultado posterior (trigger de apuração pode zerar `sorteado_valor`).
+     */
     private static function comprovante(PDO $conn, array $jb, string $chave, bool $reenvio): array
     {
         $itens = self::itens($conn, 'js.jb_id = :jb AND js.pagamento_chave = :chave', [':jb' => $jb['jb_id'], ':chave' => $chave]);
         $pago_em = $itens[0]['pago_em'] ?? null;
-        $itens = array_map(fn ($i) => array_diff_key($i, ['sorteado_pago' => 0, 'pago_em' => 0]), $itens);
+        $itens = array_map(function ($i) {
+            $i['sorteado_valor'] = $i['sorteado_valor_pago'] ?? $i['sorteado_valor'];
+            return array_diff_key($i, ['sorteado_pago' => 0, 'pago_em' => 0, 'sorteado_valor_pago' => 0]);
+        }, $itens);
 
         return [
             'jb_id'              => (int) $jb['jb_id'],
@@ -166,7 +190,8 @@ class PagamentoPremio
             "SELECT js.jb_sorteio_id, ms.data_sorteio::text AS data_sorteio,
                     COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao,
                     m.apresentacao AS modalidade_apresentacao, js.palpites, js.sorteado_colocacao,
-                    js.sorteado_valor, js.sorteado_pago, to_char(js.pago_em, 'YYYY-MM-DD HH24:MI:SS') AS pago_em
+                    js.sorteado_valor, js.sorteado_valor_pago, js.sorteado_pago,
+                    to_char(js.pago_em, 'YYYY-MM-DD HH24:MI:SS') AS pago_em
                FROM mov_jb_sorteio js
                JOIN mov_sorteio ms ON ms.sorteio_id = js.sorteio_id
                JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
@@ -183,6 +208,7 @@ class PagamentoPremio
             'palpites'                => explode(',', $i['palpites']),
             'sorteado_colocacao'      => trim((string) $i['sorteado_colocacao']),
             'sorteado_valor'          => (float) $i['sorteado_valor'],
+            'sorteado_valor_pago'     => $i['sorteado_valor_pago'] === null ? null : (float) $i['sorteado_valor_pago'],
             'sorteado_pago'           => $i['sorteado_pago'],
             'pago_em'                 => $i['pago_em'],
         ], $stmt->fetchAll(PDO::FETCH_ASSOC));

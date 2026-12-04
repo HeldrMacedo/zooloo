@@ -41,10 +41,25 @@ function pp_agora(): string
     return (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d H:i:s');
 }
 
+/** PagamentoPremio::pagar exige transação aberta; os chamadores reais (PremioRestService,
+ *  PremiacaoList) sempre a abrem antes de chamar. */
+function pp_tx(PDO $pdo, callable $fn)
+{
+    $pdo->beginTransaction();
+    try {
+        $r = $fn();
+        $pdo->commit();
+        return $r;
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
+
 function pp_pagar(PDO $pdo, array $bilhete, string $chave, ?string $agora = null): array
 {
     $v = fx_vendedor($pdo);
-    return PagamentoPremio::pagar($pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora());
+    return pp_tx($pdo, fn () => PagamentoPremio::pagar($pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora()));
 }
 
 test('pagamento de prêmio: situacao lista os premiados e o total a pagar', function () {
@@ -134,7 +149,7 @@ test('pagamento de prêmio: não premiado, cancelado e outro vendedor', function
 
         $v = fx_vendedor($pdo);
         assertThrows(
-            fn () => PagamentoPremio::pagar($pdo, $b['jb_id'], $v['vendedor_id'] + 999999, $v['usuario_id'], bi_chave(), pp_agora()),
+            fn () => pp_tx($pdo, fn () => PagamentoPremio::pagar($pdo, $b['jb_id'], $v['vendedor_id'] + 999999, $v['usuario_id'], bi_chave(), pp_agora())),
             'Bilhete não encontrado'
         );
 
@@ -204,5 +219,58 @@ test('pagamento de prêmio: REST situacao, pagar e detalhe com sorteado_pago', f
         $pago = array_column($d['sorteios'], 'sorteado_pago', 'jb_sorteio_id');
         assertSameValue('S', $pago[pp_ids($b)[0]]);
         assertSameValue('N', $pago[pp_ids($b)[1]]);
+    });
+});
+
+test('pagamento de prêmio: comprovante mantém o valor pago mesmo após correção do resultado', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        $id = pp_ids($b)[0];
+        pp_premiar($pdo, $id, 50.00);
+        $chave = bi_chave();
+
+        $primeiro = pp_pagar($pdo, $b, $chave, '2026-12-04 10:05:33');
+        assertSameValue(50.0, $primeiro['total_pago']);
+
+        // Trigger de apuração reprocessa o resultado e zera o item (correção posterior ao pagamento).
+        $pdo->prepare("UPDATE mov_jb_sorteio SET sorteado = 'N', sorteado_valor = 0 WHERE jb_sorteio_id = ?")
+            ->execute([$id]);
+
+        $reenvio = pp_pagar($pdo, $b, $chave, '2026-12-04 10:09:00');
+        assertSameValue(true, $reenvio['reenvio']);
+        assertSameValue(50.0, $reenvio['total_pago']);
+        assertSameValue(50.0, $reenvio['itens'][0]['sorteado_valor']);
+    });
+});
+
+test('pagamento de prêmio: pagar fora de transação recusa', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 50.00);
+        $v = fx_vendedor($pdo);
+
+        assertThrows(
+            fn () => PagamentoPremio::pagar($pdo, $b['jb_id'], $v['vendedor_id'], $v['usuario_id'], bi_chave(), pp_agora()),
+            'PagamentoPremio::pagar exige transação aberta'
+        );
+    });
+});
+
+test('pagamento de prêmio: ignora item premiado em sorteio sem data_sorteio', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 50.00);
+        pp_premiar($pdo, $c, 30.00);
+        $pdo->prepare("UPDATE mov_sorteio SET data_sorteio = NULL WHERE sorteio_id = ?")->execute([$sorteioId]);
+
+        try {
+            $s = PagamentoPremio::situacao($pdo, $b['jb_id'], fx_vendedor($pdo)['vendedor_id'], fx_hoje());
+            assertSameValue(0, count($s['itens']), 'itens sem data_sorteio não entram na situação');
+            assertSameValue(false, $s['pode_pagar']);
+            assertSameValue('Bilhete não premiado', $s['motivo']);
+        } finally {
+            $pdo->prepare("UPDATE mov_sorteio SET data_sorteio = ? WHERE sorteio_id = ?")->execute([fx_hoje(), $sorteioId]);
+        }
     });
 });

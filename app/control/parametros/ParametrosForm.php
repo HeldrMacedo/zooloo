@@ -211,8 +211,8 @@ class ParametrosForm extends TPage
                 throw new Exception('A versão mínima do app não pode ser maior que a versão atual.');
             }
 
-            if (!ctype_digit((string) $data->dias_prazo_premio) || (int) $data->dias_prazo_premio < 1) {
-                throw new Exception('O prazo para pagar prêmio deve ser um número de dias maior que zero.');
+            if (!ctype_digit((string) $data->dias_prazo_premio) || (int) $data->dias_prazo_premio < 1 || (int) $data->dias_prazo_premio > 3650) {
+                throw new Exception('O prazo para pagar prêmio deve ser um número de dias maior que zero e até 3650.');
             }
 
             // Validações específicas
