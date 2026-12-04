@@ -17,12 +17,12 @@ class ApostaValorCalculator
      * @param string $abreviacao           int_jogo.abreviacao (M, MI, MC, TG1/5, ...)
      * @param int    $qtdColocacaoPremio   int_jogo.qtd_colocacao_premio (1 = número único; >1 = duque/terno/passe)
      * @param array  $palpites             palpites como digitados
-     * @param float  $valor                valor digitado no app para cada palpite
+     * @param string|int|float $valor      valor digitado no app para cada palpite (pode ter fração de centavo)
      * @param bool   $rateado              true: valor dividido entre as colocações; false: valor por colocação
      * @return array{total_sorteio: float, valor_palpites: float, apostas: int, colocacoes: int}
      */
     public static function calcular(string $abreviacao, int $qtdColocacaoPremio, array $palpites,
-                                    int $colocacaoInicial, int $colocacaoFinal, float $valor, bool $rateado): array
+                                    int $colocacaoInicial, int $colocacaoFinal, $valor, bool $rateado): array
     {
         $abreviacao = strtoupper(trim($abreviacao));
         $qtdPalpites = count($palpites);
@@ -30,9 +30,10 @@ class ApostaValorCalculator
         // Cartela de Quininha/Seninha/Lotinha: a trigger grava todas as dezenas num único
         // mov_jb_sort_palpite e paga multiplicador_colocacao_NN × valor_palpites. Cobrada uma vez.
         if (CartelaDezenas::eh($abreviacao)) {
+            $v = Dinheiro::de($valor)->paraFloat();
             return [
-                'total_sorteio'  => round($valor, 2),
-                'valor_palpites' => round($valor, 2),
+                'total_sorteio'  => $v,
+                'valor_palpites' => $v,
                 'apostas'        => 1,
                 'colocacoes'     => 1,
             ];
@@ -40,8 +41,8 @@ class ApostaValorCalculator
 
         if (in_array($abreviacao, self::BILHETINHO, true)) {
             return [
-                'total_sorteio'  => round($valor * $qtdPalpites, 2),
-                'valor_palpites' => round($valor, 2),
+                'total_sorteio'  => Dinheiro::produto($valor, $qtdPalpites)->paraFloat(),
+                'valor_palpites' => Dinheiro::de($valor)->paraFloat(),
                 'apostas'        => 1,
                 'colocacoes'     => 1,
             ];
@@ -50,13 +51,13 @@ class ApostaValorCalculator
         // Duque/terno/passe: o intervalo de colocações é a "janela" do jogo, não multiplica a aposta
         $colocacoes = $qtdColocacaoPremio > 1 ? 1 : max(1, $colocacaoFinal - $colocacaoInicial + 1);
 
-        $valorPorPalpite = $rateado ? $valor : $valor * $colocacoes;
-        $total = round($valorPorPalpite * $qtdPalpites, 2);
+        // O valor pode ter fração de centavo (rateio no app): arredonda só o total.
+        $total = Dinheiro::produto($valor, ($rateado ? 1 : $colocacoes) * $qtdPalpites);
         $apostas = self::contarApostas($abreviacao, $palpites);
 
         return [
-            'total_sorteio'  => $total,
-            'valor_palpites' => $apostas > 0 ? round($total / ($apostas * $colocacoes), 2) : 0.0,
+            'total_sorteio'  => $total->paraFloat(),
+            'valor_palpites' => $apostas > 0 ? $total->divididoPor($apostas * $colocacoes)->paraFloat() : 0.0,
             'apostas'        => $apostas,
             'colocacoes'     => $colocacoes,
         ];

@@ -9,6 +9,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/../app/lib/util/BusinessException.php';
+require_once __DIR__ . '/../app/lib/util/Dinheiro.php';
 require_once __DIR__ . '/../app/service/jb/CartelaDezenas.php';
 require_once __DIR__ . '/../app/service/jb/ApostaValorCalculator.php';
 
@@ -92,4 +93,21 @@ test('BilheteRestService::registrar grava valor_palpites calculado, não o valor
     assertTrue(strpos($code, 'ApostaValorCalculator::calcular(') !== false, 'registrar deve usar ApostaValorCalculator');
     assertTrue(strpos($code, "\$jbSorteio->valor_palpites     = \$mod['valor_palpites']") !== false, 'valor_palpites deve vir da calculadora');
     assertTrue(strpos($code, "\$jogo['rateado']") !== false, 'registrar deve aceitar o campo rateado');
+});
+
+test('ApostaValorCalculator: aceita valor em string sem passar por float', function () {
+    $r = ApostaValorCalculator::calcular('M', 1, ['1234', '5678', '9012'], 1, 1, '0.10', true);
+    assertSameValue(0.30, $r['total_sorteio']);
+    assertSameValue(0.10, $r['valor_palpites']);
+
+    // Mesmo caso do MCI rateado (10,00 / 3), vindo como string com fração de centavo
+    $r = ApostaValorCalculator::calcular('MCI', 1, ['8831', '2900', '6688'], 1, 1, '3.3333333333', true);
+    assertSameValue(10.00, $r['total_sorteio']);
+    assertSameValue(0.17, $r['valor_palpites']);
+});
+
+test('ApostaValorCalculator: Bilhetinho e cartela aceitam valor em string', function () {
+    $r = ApostaValorCalculator::calcular('BIL', 1, ['12', '34', '56'], 1, 1, '0.10', true);
+    assertSameValue(0.30, $r['total_sorteio']);
+    assertSameValue(0.10, $r['valor_palpites']);
 });
