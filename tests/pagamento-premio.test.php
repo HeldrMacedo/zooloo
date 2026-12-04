@@ -23,7 +23,7 @@ test('PagamentoPremio: validarChave aceita UUID e recusa vazio ou formato invál
 });
 
 test('PagamentoPremio: prazoAte soma os dias à data do sorteio', function () {
-    assertSameValue('2027-03-04', PagamentoPremio::prazoAte('2026-12-04', 90));
+    assertSameValue('2026-12-10', PagamentoPremio::prazoAte('2026-12-04', 6));
     assertSameValue('2026-12-05', PagamentoPremio::prazoAte('2026-12-04', 1));
 });
 

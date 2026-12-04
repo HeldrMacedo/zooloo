@@ -42,13 +42,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   vendas do legado. Conferir com a primeira venda real e com o relatório de vendas do painel.
 - [ ] **`cfg_parametros.sena_inc_quina`/`quina_inc_quadra`/`quina_inc_terno`** existem no admin mas
   nenhuma trigger lê. Descobrir no legado se mudavam a apuração.
-- [ ] **Prêmio pago contabiliza pela data da venda, não do pagamento.** `CaixaResumo.php`
-  (~91-97) e `Coleta.php` (~116-124) somam `total_premios_pagos`/`sorteado_valor_pago` por
-  `jb.data_hora` (data da venda), não por `mov_jb_sorteio.pago_em`. Com o prazo de pagamento de
-  até 90 dias após o sorteio, o caixa sai hoje mas o lançamento é contado no dia da venda —
-  possivelmente um dia já fechado em `FechamentoDia`. `PagamentoPremio::pagar` também não toma o
-  advisory lock do fechamento do dia. Proposta: contar por
-  `COALESCE(pago_em, jb.data_hora)`. Origem: plano 2026-12-04-pagamento-premio.
+- [ ] **Relatórios do painel ainda contam prêmio pago pela data da venda.** `CaixaResumo` e
+  `Coleta` (app) já contam por `COALESCE(mov_jb_sorteio.pago_em, jb.data_hora)`, mas
+  `GeralCaixaJbList` e `GeralFinanceiroList` filtram pela venda. Com prazo de 6 dias a diferença é
+  pequena; alinhar quando esses relatórios forem revistos. Origem: plano 2026-12-04-pagamento-premio.
 
 ## Verificação mecânica
 

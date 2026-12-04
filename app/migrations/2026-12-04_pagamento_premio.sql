@@ -22,4 +22,5 @@ END $$;
 CREATE INDEX IF NOT EXISTS idx_mov_jb_sorteio_pagamento_chave
     ON mov_jb_sorteio (jb_id, pagamento_chave) WHERE pagamento_chave IS NOT NULL;
 
-ALTER TABLE cfg_parametros ADD COLUMN IF NOT EXISTS dias_prazo_premio integer NOT NULL DEFAULT 90;
+ALTER TABLE cfg_parametros ADD COLUMN IF NOT EXISTS dias_prazo_premio integer NOT NULL DEFAULT 6;
+ALTER TABLE cfg_parametros ALTER COLUMN dias_prazo_premio SET DEFAULT 6;

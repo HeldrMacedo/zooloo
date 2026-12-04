@@ -9,7 +9,8 @@
  */
 class PagamentoPremio
 {
-    public const PRAZO_PADRAO = 90;
+    public const PRAZO_PADRAO = 6;
+    public const DIA_FECHADO = 'Dia fechado. Pagamentos só a partir do próximo dia.';
 
     public static function validarChave($valor): string
     {
@@ -64,6 +65,7 @@ class PagamentoPremio
         $jb = self::bilhete($conn, $jb_id, $vendedor_id, false);
         $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), $hoje);
         $motivo = self::motivo($jb['cancelado'], $itens);
+        if ($motivo === null && FechamentoDia::diaFechado($conn, $vendedor_id, $hoje)) $motivo = self::DIA_FECHADO;
         $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
 
         return [
@@ -98,6 +100,14 @@ class PagamentoPremio
         if ($usada->fetchColumn())
         {
             return self::comprovante($conn, $jb, $chave, true);
+        }
+
+        // O pagamento entra no caixa do dia (`pago_em`): mesmo lock e mesma trava da venda, para não
+        // mudar um dia já fechado. Ver FechamentoDia.
+        FechamentoDia::travarVenda($conn, $vendedor_id);
+        if (FechamentoDia::diaFechado($conn, $vendedor_id, substr($agora, 0, 10)))
+        {
+            throw new BusinessException(self::DIA_FECHADO);
         }
 
         $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), substr($agora, 0, 10));

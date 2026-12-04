@@ -159,7 +159,7 @@ test('pagamento de prêmio: não premiado, cancelado e outro vendedor', function
     });
 });
 
-test('pagamento de prêmio: prazo padrão de 90 dias, vencido não paga', function () {
+test('pagamento de prêmio: prazo padrão de 6 dias, vencido não paga', function () {
     bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
         $b = pp_vender2($pdo, $sorteioId);
         pp_premiar($pdo, pp_ids($b)[0], 50.00);
@@ -178,7 +178,7 @@ test('pagamento de prêmio: prazo padrão de 90 dias, vencido não paga', functi
     });
 });
 
-test('pagamento de prêmio: prazoDias lê cfg_parametros e cai em 90 sem linha', function () {
+test('pagamento de prêmio: prazoDias lê cfg_parametros e cai em 6 sem linha', function () {
     $pdo = fx_pdo();
     $id = $pdo->query('SELECT parametros_id FROM cfg_parametros ORDER BY parametros_id LIMIT 1')->fetchColumn();
     $criada = false;
@@ -272,5 +272,47 @@ test('pagamento de prêmio: ignora item premiado em sorteio sem data_sorteio', f
         } finally {
             $pdo->prepare("UPDATE mov_sorteio SET data_sorteio = ? WHERE sorteio_id = ?")->execute([fx_hoje(), $sorteioId]);
         }
+    });
+});
+
+test('pagamento de prêmio: dia fechado recusa pagamento novo, mas reenvio devolve o comprovante', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$id1, $id2] = pp_ids($b);
+        pp_premiar($pdo, $id1, 50.00);
+        $agora = pp_agora();
+        $chave = bi_chave();
+        pp_pagar($pdo, $b, $chave, $agora);
+
+        pp_premiar($pdo, $id2, 30.00);
+        FechamentoDia::inserir($pdo, fx_vendedor($pdo)['vendedor_id'], substr($agora, 0, 10), $agora);
+
+        $s = PagamentoPremio::situacao($pdo, $b['jb_id'], fx_vendedor($pdo)['vendedor_id'], substr($agora, 0, 10));
+        assertSameValue(false, $s['pode_pagar']);
+        assertSameValue(PagamentoPremio::DIA_FECHADO, $s['motivo']);
+        assertThrows(fn () => pp_pagar($pdo, $b, bi_chave(), $agora), 'Dia fechado. Pagamentos só a partir do próximo dia.');
+        $r = pp_pagar($pdo, $b, $chave, $agora);
+        assertSameValue(true, $r['reenvio']);
+        assertSameValue(50.0, $r['total_pago']);
+    });
+});
+
+test('pagamento de prêmio: caixa conta o prêmio no dia do pagamento, não da venda', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 50.00);
+        $agora = pp_agora();
+        $hoje = substr($agora, 0, 10);
+        $venda = (new DateTimeImmutable($hoje))->modify('-3 day')->format('Y-m-d');
+        $pdo->prepare('UPDATE mov_jb SET data_hora = ? WHERE jb_id = ?')->execute([$venda . ' 10:00:00', $b['jb_id']]);
+        pp_pagar($pdo, $b, bi_chave(), $agora);
+
+        $v = fx_vendedor($pdo);
+        $vendedor = (object) ['vendedor_id' => $v['vendedor_id'], 'nome' => 'Teste', 'exibe_comissao' => 'N'];
+        assertSameValue(50.0, (float) CaixaResumo::calcular($pdo, $vendedor, $hoje, $hoje)['total_premios_pagos']);
+        assertSameValue(0.0, (float) CaixaResumo::calcular($pdo, $vendedor, $venda, $venda)['total_premios_pagos']);
+
+        $pdo->exec('UPDATE mov_jb_sorteio SET pago_em = NULL WHERE jb_id = ' . (int) $b['jb_id']);
+        assertSameValue(50.0, (float) CaixaResumo::calcular($pdo, $vendedor, $venda, $venda)['total_premios_pagos'], 'sem pago_em conta pela venda');
     });
 });

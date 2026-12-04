@@ -1063,3 +1063,9 @@ git commit -m "docs(premio): contrato do PremioRestService e schema do pagamento
   (`Prêmio alterado, consulte novamente`); `pagar` exige transação aberta; item sem data de sorteio
   fica fora; prazo limitado a 3650 dias no painel. Caixa/coleta contarem prêmio pela data da venda
   ficou em `tech-debt.md`. App fechou o ciclo; plano concluído.
+- 2026-12-04: decisão do negócio após a revisão: prazo padrão de **6 dias** (migration com
+  `DEFAULT 6`; `applications` atualizado de 90 para 6). Prêmio vencido é perdido, mas o bilhete não
+  é cancelado (cancelar tiraria a venda do caixa). `CaixaResumo` e `Coleta` passam a contar o prêmio
+  pago pela data do pagamento (`COALESCE(pago_em, jb.data_hora)`); `pagar` toma o lock do
+  `FechamentoDia` e recusa em dia fechado (`situacao` devolve o mesmo motivo). Relatórios do painel
+  pela data da venda ficaram em `tech-debt.md`.
