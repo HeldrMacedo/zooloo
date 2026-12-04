@@ -34,13 +34,13 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 - [2026-11-29-perfis-master-admin-gerente](active/2026-11-29-perfis-master-admin-gerente.md) — perfis de acesso ao painel
 - [2026-12-03-milhar-instantanea](active/2026-12-03-milhar-instantanea.md) — Jogos instantâneos (Milhar, Centena, Dezena e Grupo)
   igual ao legado (sorteio no ato da venda, trava da banca, venda pelo app)
-- [2026-12-04-pagamento-premio](active/2026-12-04-pagamento-premio.md) — pagamento de bilhete
-  premiado pelo app (`PremioRestService`) e painel, com prazo e idempotência
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-04-pagamento-premio](completed/2026-12-04-pagamento-premio.md) — pagamento de bilhete
+  premiado pelo app (`PremioRestService`) e painel, com prazo e idempotência
 - [2026-12-03-resultados](completed/2026-12-03-resultados.md) — resultados por dia e por jogo
   para o app (`ResultadoRestService::recentes`)
 - [2026-12-02-atualizacao-app](completed/2026-12-02-atualizacao-app.md) — versão mínima e

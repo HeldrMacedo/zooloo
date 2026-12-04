@@ -1,6 +1,6 @@
 ---
 created: 2026-12-04
-status: em-andamento
+status: concluido
 branch: feat/pagamento-premio
 ---
 
@@ -70,7 +70,7 @@ Plano do app (consome este contrato): `../app-zooloo/docs/exec-plans/active/2026
 **Produz:** colunas `mov_jb_sorteio.pago_em timestamp`, `pago_usuario_id integer` (FK
 `system_users`), `pagamento_chave varchar(64)`; `cfg_parametros.dias_prazo_premio integer NOT NULL DEFAULT 90`.
 
-- [ ] **Passo 1: escrever a migration**
+- [x] **Passo 1: escrever a migration**
 
 ```sql
 -- Pagamento de prêmio pelo app (PremioRestService) e pelo painel (PremiacaoList): grava quando,
@@ -100,7 +100,7 @@ CREATE INDEX IF NOT EXISTS idx_mov_jb_sorteio_pagamento_chave
 ALTER TABLE cfg_parametros ADD COLUMN IF NOT EXISTS dias_prazo_premio integer NOT NULL DEFAULT 90;
 ```
 
-- [ ] **Passo 2: aplicar nos dois bancos e conferir**
+- [x] **Passo 2: aplicar nos dois bancos e conferir**
 
 ```bash
 for db in applications teste; do
@@ -111,7 +111,7 @@ docker exec applications_db psql -U postgres -d teste -c "\d mov_jb_sorteio" | g
 
 Esperado: as três colunas listadas. Rodar de novo não dá erro (idempotente).
 
-- [ ] **Passo 3: atributos nas entidades**
+- [x] **Passo 3: atributos nas entidades**
 
 Em `MovJbSorteio.php`, depois de `parent::addAttribute('sorteado_valor_pago');`:
 
@@ -127,7 +127,7 @@ Em `Parametros.php`, depois do último `addAttribute`:
         parent::addAttribute('dias_prazo_premio');
 ```
 
-- [ ] **Passo 4: campo no `ParametrosForm`**
+- [x] **Passo 4: campo no `ParametrosForm`**
 
 Junto dos campos da coleta:
 
@@ -151,7 +151,7 @@ No `onSave`, depois da validação das versões do app:
             }
 ```
 
-- [ ] **Passo 5: registrar em `schema-banco.md`**
+- [x] **Passo 5: registrar em `schema-banco.md`**
 
 Depois do item de `2026-12-02_cfg_parametros_app_versao.sql`:
 
@@ -165,7 +165,7 @@ Depois do item de `2026-12-02_cfg_parametros_app_versao.sql`:
   `teste`. **Aplicar antes de publicar o código**: sem as colunas, `situacao`/`pagar` falham com 500.
 ```
 
-- [ ] **Passo 6: lint e commit**
+- [x] **Passo 6: lint e commit**
 
 ```bash
 docker exec -i applications_www sh -lc "cd /var/www/html && composer lint"
@@ -187,7 +187,7 @@ git commit -m "feat(premio): colunas de pagamento e prazo do prêmio"
 - `PagamentoPremio::motivo(string $cancelado, array $itens): ?string` — `null` quando há item a
   pagar; itens no formato de `situacao` (`pago`, `pago_em`, `prazo_ate`, `expirado`).
 
-- [ ] **Passo 1: teste que falha**
+- [x] **Passo 1: teste que falha**
 
 `tests/pagamento-premio.test.php`:
 
@@ -251,7 +251,7 @@ test('PagamentoPremio: pago pelo painel antes da migration (sem pago_em) diz só
 });
 ```
 
-- [ ] **Passo 2: rodar e ver falhar**
+- [x] **Passo 2: rodar e ver falhar**
 
 ```bash
 docker exec -i applications_www sh -lc "cd /var/www/html && php -r \"require 'tests/bootstrap.php'; require 'tests/pagamento-premio.test.php'; exit(runTests());\""
@@ -259,7 +259,7 @@ docker exec -i applications_www sh -lc "cd /var/www/html && php -r \"require 'te
 
 Esperado: erro fatal `Failed opening required '.../PagamentoPremio.php'`.
 
-- [ ] **Passo 3: implementar o mínimo**
+- [x] **Passo 3: implementar o mínimo**
 
 `app/service/jb/PagamentoPremio.php` (os métodos com banco entram na Tarefa 3):
 
@@ -320,11 +320,11 @@ class PagamentoPremio
 }
 ```
 
-- [ ] **Passo 4: rodar e ver passar**
+- [x] **Passo 4: rodar e ver passar**
 
 Mesmo comando do Passo 2. Esperado: `Passed: 5 | Failed: 0`.
 
-- [ ] **Passo 5: commit**
+- [x] **Passo 5: commit**
 
 ```bash
 git add app/service/jb/PagamentoPremio.php tests/pagamento-premio.test.php
@@ -350,7 +350,7 @@ git commit -m "feat(premio): regras puras do pagamento de prêmio"
   item: `{ jb_sorteio_id, data_sorteio, extracao_descricao, modalidade_apresentacao, palpites[],
   sorteado_colocacao, sorteado_valor }`. `$agora` = `Y-m-d H:i:s` em São Paulo.
 
-- [ ] **Passo 1: testes de integração que falham**
+- [x] **Passo 1: testes de integração que falham**
 
 `tests/integration/pagamento-premio.test.php` (helpers `bi_*` em `bilhete-idempotencia.test.php`,
 `fd_*` em `fechamento-dia.test.php`, `bm_*` em `bilhete-modalidades.test.php`):
@@ -544,7 +544,7 @@ test('pagamento de prêmio: prazoDias lê cfg_parametros e cai em 90 sem linha',
 });
 ```
 
-- [ ] **Passo 2: rodar e ver falhar**
+- [x] **Passo 2: rodar e ver falhar**
 
 ```bash
 docker exec -i applications_www sh -lc "cd /var/www/html && composer test:integration" 2>&1 | grep -E "pagamento de prêmio|Total"
@@ -553,7 +553,7 @@ docker exec -i applications_www sh -lc "cd /var/www/html && composer test:integr
 Esperado: `[FAIL] pagamento de prêmio: ...` com `Call to undefined method PagamentoPremio::situacao()`
 (e `pagar`, `prazoDias`).
 
-- [ ] **Passo 3: implementar**
+- [x] **Passo 3: implementar**
 
 Acrescentar a `PagamentoPremio` (antes do `}` final):
 
@@ -695,14 +695,14 @@ Acrescentar a `PagamentoPremio` (antes do `}` final):
     }
 ```
 
-- [ ] **Passo 4: rodar e ver passar**
+- [x] **Passo 4: rodar e ver passar**
 
 Mesmo comando do Passo 2. Esperado: todos os `pagamento de prêmio:` em `[PASS]`; o resto da
 suíte de integração sem regressão (`Failed: 0`). Se `pp_ids` falhar com "deve gravar dois itens",
 o `registrar` agrupou os jogos: trocar o segundo jogo para outra modalidade de `cad_modalidade` em
 vez de outro palpite.
 
-- [ ] **Passo 5: commit**
+- [x] **Passo 5: commit**
 
 ```bash
 git add app/service/jb/PagamentoPremio.php tests/integration/pagamento-premio.test.php
@@ -724,7 +724,7 @@ git commit -m "feat(premio): situação e pagamento idempotente do bilhete premi
 - `PremioRestService::pagar({ bilhete_id, chave_idempotencia })` → comprovante.
 - `BilheteRestService::detalhe` → cada item de `sorteios` ganha `sorteado_pago` (`'S'|'N'`).
 
-- [ ] **Passo 1: testes que falham**
+- [x] **Passo 1: testes que falham**
 
 Em `tests/rest-services-validation.test.php`, junto dos `require_once`:
 
@@ -776,7 +776,7 @@ test('pagamento de prêmio: REST situacao, pagar e detalhe com sorteado_pago', f
 });
 ```
 
-- [ ] **Passo 2: rodar e ver falhar**
+- [x] **Passo 2: rodar e ver falhar**
 
 ```bash
 docker exec -i applications_www sh -lc "cd /var/www/html && composer test" 2>&1 | grep -E "premio|Total"
@@ -785,7 +785,7 @@ docker exec -i applications_www sh -lc "cd /var/www/html && composer test:integr
 
 Esperado: falha ao abrir `PremioRestService.php`; o teste de integração falha (classe inexistente).
 
-- [ ] **Passo 3: implementar o REST**
+- [x] **Passo 3: implementar o REST**
 
 `app/service/rest/PremioRestService.php`:
 
@@ -877,7 +877,7 @@ class PremioRestService
 }
 ```
 
-- [ ] **Passo 4: `sorteado_pago` no `detalhe`**
+- [x] **Passo 4: `sorteado_pago` no `detalhe`**
 
 Em `BilheteRestService::detalhe`, no SELECT: `js.sorteado, js.sorteado_valor, js.sorteado_pago, js.previsao_premio,`.
 No `array_map`, depois de `'sorteado_valor'`:
@@ -886,11 +886,11 @@ No `array_map`, depois de `'sorteado_valor'`:
                         'sorteado_pago'          => $s['sorteado_pago'],
 ```
 
-- [ ] **Passo 5: rodar e ver passar**
+- [x] **Passo 5: rodar e ver passar**
 
 Mesmos comandos do Passo 2. Esperado: `[PASS]` nos testes novos, `Failed: 0` nas duas suítes.
 
-- [ ] **Passo 6: commit**
+- [x] **Passo 6: commit**
 
 ```bash
 git add app/service/rest/PremioRestService.php app/service/rest/BilheteRestService.php tests/rest-services-validation.test.php tests/integration/pagamento-premio.test.php
@@ -906,7 +906,7 @@ git commit -m "feat(premio): PremioRestService e sorteado_pago no detalhe do bil
 **Consome:** `PagamentoPremio::pagar`. O painel paga em nome do vendedor do bilhete (o admin
 pode pagar qualquer bilhete, como hoje); prazo, cancelado e "já pago" valem igual ao app.
 
-- [ ] **Passo 1: trocar o `onConfirmPagar`**
+- [x] **Passo 1: trocar o `onConfirmPagar`**
 
 ```php
     public function onConfirmPagar($param)
@@ -939,7 +939,7 @@ pode pagar qualquer bilhete, como hoje); prazo, cancelado e "já pago" valem igu
 No `onPagar`, trocar a pergunta por `'Deseja pagar todos os prêmios deste bilhete?'`. Conferir que
 `use Adianti\Registry\TSession;` (ou o alias usado no arquivo) está presente; se não, adicionar.
 
-- [ ] **Passo 2: verificar no painel**
+- [x] **Passo 2: verificar no painel**
 
 ```bash
 docker exec -i applications_www sh -lc "cd /var/www/html && composer lint"
@@ -955,7 +955,7 @@ docker exec applications_db psql -U postgres -d applications -c "SELECT jb_sorte
 Esperado: linha com `pago_em`, `pago_usuario_id` do usuário logado e chave `web-...`. Sem bilhete
 premiado no banco de dev, registrar no log que a verificação manual ficou para o smoke.
 
-- [ ] **Passo 3: commit**
+- [x] **Passo 3: commit**
 
 ```bash
 git add app/control/premiacao/PremiacaoList.php
@@ -969,7 +969,7 @@ git commit -m "refactor(premiacao): painel paga prêmio pela regra do PagamentoP
 **Arquivos:** `docs/references/api-contract.md`, `docs/references/comparativo-allsystem-zooloo.md`,
 `docs/exec-plans/README.md`, `docs/exec-plans/tech-debt.md` (se algo ficar para depois), este plano.
 
-- [ ] **Passo 1: `api-contract.md`**
+- [x] **Passo 1: `api-contract.md`**
 
 Na tabela de classes, nova linha:
 
@@ -1010,7 +1010,7 @@ Testes: `tests/pagamento-premio.test.php`, `tests/integration/pagamento-premio.t
 
 Atualizar "Última verificação contra o código" para 2026-12-04.
 
-- [ ] **Passo 2: `comparativo-allsystem-zooloo.md`**
+- [x] **Passo 2: `comparativo-allsystem-zooloo.md`**
 
 Em 4.2 Premiação, trocar a linha do zooloo por:
 
@@ -1023,7 +1023,7 @@ Em 4.2 Premiação, trocar a linha do zooloo por:
 Na linha "Geral Financeiro", trocar `não usa pago_usuario_id` por
 `ainda não usa mov_jb_sorteio.pago_usuario_id (gravado desde 2026-12-04)`.
 
-- [ ] **Passo 3: `composer check`**
+- [x] **Passo 3: `composer check`**
 
 ```bash
 docker exec -i applications_www sh -lc "cd /var/www/html && composer check"
@@ -1034,7 +1034,7 @@ Esperado: os dois verdes. Antes, incluir `app/service/jb/PagamentoPremio.php` e
 `app/service/rest/PremioRestService.php` em `tests/coverage-targets.php` (gate de 90% de linhas
 no `composer coverage`, que o `check` roda).
 
-- [ ] **Passo 4: avisar o app e fechar**
+- [x] **Passo 4: avisar o app e fechar**
 
 Atualizar `../app-zooloo/docs/references/backend-zooloo.md` (feito na Tarefa A5 do plano do app,
 mesmo ciclo). Aqui: log de progresso deste plano, `README.md` dos planos (ativos → concluídos quando o
@@ -1058,3 +1058,8 @@ git commit -m "docs(premio): contrato do PremioRestService e schema do pagamento
   (`tests/coverage-targets.php`). Plano continua em `active/`: a atualização de
   `../app-zooloo/docs/references/backend-zooloo.md` é feita pelo plano do app (Tarefa A5, mesmo
   ciclo); mover para `completed/` quando o app também fechar.
+- 2026-12-04: revisão final da branch (correções em `0ac68e2`): o comprovante usa
+  `sorteado_valor_pago`; o UPDATE confere de novo `sorteado`/`sorteado_valor` e o `rowCount`
+  (`Prêmio alterado, consulte novamente`); `pagar` exige transação aberta; item sem data de sorteio
+  fica fora; prazo limitado a 3650 dias no painel. Caixa/coleta contarem prêmio pela data da venda
+  ficou em `tech-debt.md`. App fechou o ciclo; plano concluído.
