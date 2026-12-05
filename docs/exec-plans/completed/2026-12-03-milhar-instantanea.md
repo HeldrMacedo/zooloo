@@ -1450,7 +1450,12 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
 - Modify: `docs/exec-plans/tech-debt.md`
 - Modify: `docs/exec-plans/README.md`
 
-- [ ] `tech-debt.md`, itens novos:
+> **Feito em 2026-12-05.** Smoke no `applications` sem `curl`: os serviços REST foram chamados
+> direto no container com o usuário do vendedor de dev (sem senha à mão). Extração
+> instantânea criada pelo toggle do `ExtracaoForm` (decisão 4), não pela modalidade. Plano do
+> app: `../app-zooloo/docs/exec-plans/active/2026-12-05-jogos-instantaneos.md`.
+
+- [x] `tech-debt.md`, itens novos:
   - Bilhete instantâneo cancelado pelo painel mantém o prêmio já apurado (igual ao legado).
   - Lock global serializa todas as vendas instantâneas da banca. Revisar se o volume crescer.
   - `cfg_area_extracao` não se aplica aos instantâneos: vendem em toda área (igual ao legado).
@@ -1461,7 +1466,7 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
     usar `int_jogo.ativo` ou a modalidade.
   - Relatórios filtrados por tipo mostram os instantâneos no tipo 5, não no Jogo do Bicho
     (desvio do legado, decisão 16).
-- [ ] Smoke em `applications`: no painel, conferir que JB → Modalidade não oferece os jogos
+- [x] Smoke em `applications`: no painel, conferir que JB → Modalidade não oferece os jogos
   instantâneos. Em JB → Instantânea, cadastrar uma modalidade de cada jogo com multiplicador,
   quantidade de prêmios, limite de palpite, limite de descarga e os dois limites da trava, e
   conferir que nasce uma única extração instantânea, com `premiacao_maxima` 10. Ligar
@@ -1470,10 +1475,10 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   de um vendedor de teste, as quatro apostas das pules (Milhar `2545, 6545`; Centena
   `667, 498, 846`; Dezena `85, 94` do 1º ao 5º; Grupo `15`) e conferir `numeros_sorteados` e
   `premio_total` no retorno.
-- [ ] `composer check` verde no container `applications_www`.
-- [ ] Plano para `completed/`, `README.md` atualizado e plano do app criado em
+- [x] `composer check` verde no container `applications_www`.
+- [x] Plano para `completed/`, `README.md` atualizado e plano do app criado em
   `../app-zooloo/docs/exec-plans/active/` apontando para o contrato.
-- [ ] Commit `docs(instantaneos): domínio, paridade e dívidas dos jogos instantâneos`.
+- [x] Commit `docs(instantaneos): domínio, paridade e dívidas dos jogos instantâneos`.
 
 ## Log de progresso
 
@@ -1516,3 +1521,10 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   migration `2026-12-05_instantanea_programas.sql`, toggle de extração instantânea no
   `ExtracaoForm`, resultado instantâneo só leitura, `ModalidadeForm` recusa jogo instantâneo e
   `GeralFinanceiroList` com o tipo 5. `composer check` verde (256 de integração).
+- 2026-12-05: **Task 6 concluída.** `dominio.md` (seção Jogos instantâneos), comparativo
+  (MINST paridade; CINST, DINST e GINST além do legado), dívidas novas em `tech-debt.md`, plano
+  do app criado. Smoke em `applications`: JB → Modalidade sem instantâneos; quatro modalidades
+  cadastradas em JB → Instantânea; extração instantânea única (segunda recusada) com
+  `premiacao_maxima` 10; `jogos` traz "Mod. Instantânea"; `listar(1)` sem instantâneos; venda
+  das quatro apostas das pules com 5 milhares sorteadas cada e `premio_total` 0 (nenhum
+  acerto, conferido à mão). `composer check` verde (256 de integração). Plano concluído.

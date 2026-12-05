@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Validação do item dos jogos instantâneos (Milhar, Centena, Dezena e Grupo): formato do palpite,
  * repetição, quantidade máxima de palpites e colocação até a qtd_premios da modalidade.
- * Ver docs/exec-plans/active/2026-12-03-milhar-instantanea.md.
+ * Ver docs/exec-plans/completed/2026-12-03-milhar-instantanea.md.
  */
 
 require_once __DIR__ . '/../app/lib/util/BusinessException.php';

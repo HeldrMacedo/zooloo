@@ -32,6 +32,33 @@ Semeados na tabela `int_jogo` (exemplos):
 
 Formato de `palpites` por modalidade (visão do app): `../app-zooloo/docs/product-specs/regras-jogo.md`.
 
+## Jogos instantâneos
+
+Quatro jogos com o resultado sorteado no ato da venda: `MINST` Milhar (22), `CINST` Centena
+(38), `DINST` Dezena (39) e `GINST` Grupo (40) instantâneos. MINST vem do legado; os outros três
+vieram das pules da banca.
+
+- **Tipo de jogo próprio:** "Mod. Instantânea" (`int_jogo.filtro_banca` 5). Ficam fora do Jogo
+  do Bicho no app e nos relatórios por tipo (desvio do legado). Ligados e desligados juntos por
+  `cfg_parametros.ativo_instantaneo`; para tirar um jogo só, desative a modalidade.
+- **Cadastro:** painel em JB → Instantânea (`InstantaneaModalidadeForm`), uma modalidade por
+  jogo: multiplicador, quantidade de prêmios (`qtd_premios`, 1 a 10), máximo de palpites por
+  bilhete (`qtd_max_palpites`, vazio = sem limite), limite de palpite, limite de descarga e os
+  dois limites da trava. A modalidade comum (JB → Modalidade) recusa jogo instantâneo.
+- **Extração:** uma só para os quatro, marcada como instantânea no `ExtracaoForm` (hora 23:59,
+  todos os dias, `premiacao_maxima` 10). Fica no `filtro_banca` 1 e não segue a regra dos 7
+  sorteios abertos. Vende em toda área (`cfg_area_extracao` não se aplica, igual ao legado).
+- **Venda:** bilhete separado (não mistura com outros jogos), sem escolher sorteio. Cada item
+  ganha um sorteio próprio, com `qtd_premios` milhares. Colocação do 1º até `qtd_premios`.
+  Palpites com 4, 3, 2 e 2 dígitos (grupo de 01 a 25).
+- **Apuração:** como Milhar, Centena, Dezena e Grupo comuns, sobre as milhares sorteadas. O app
+  recebe `numeros_sorteados` e `premio_total` na resposta da venda.
+- **Trava da banca:** por jogo. Se o prêmio passar do máximo de prêmios diários
+  (`limite_min_sorteio_diario`, soma do dia) ou do máximo por poule
+  (`limite_min_sorteio_colocacao_diario`), o sorteio é refeito até sair sem prêmio. Um lock
+  transacional serializa as vendas instantâneas para a soma do dia não correr.
+- **Cancelamento:** proibido pelo app. Resultado do sorteio instantâneo é só leitura no painel.
+
 ## Cartela de dezenas (Quininha, Seninha, Lotinha)
 
 O vendedor marca exatamente **"Qtd Números"** dezenas (`cad_modalidade.multiplicador`; ex.:

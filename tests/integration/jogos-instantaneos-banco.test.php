@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Triggers dos jogos instantâneos (MINST, CINST, DINST, GINST) contra o banco `teste`: sorteio
  * fechado criado no ato da venda (um por item), data local, apuração por tipo, trava da banca e
  * extração instantânea única. Migration app/migrations/2026-12-05_jogos_instantaneos.sql.
- * Ver docs/exec-plans/active/2026-12-03-milhar-instantanea.md.
+ * Ver docs/exec-plans/completed/2026-12-03-milhar-instantanea.md.
  */
 
 /** Multiplicador padrão do teste por jogo: o prêmio esperado de um palpite certo (valor 1,00). */

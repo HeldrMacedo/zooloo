@@ -4,7 +4,7 @@
  * Jogos instantâneos (Milhar, Centena, Dezena e Grupo): o banco sorteia milhares no ato da venda
  * (func_sorteio_milhar_instanaea) e apura como M, C, D e G. Aqui fica só a validação do item que
  * a trigger não faz (ela recorta os palpites pelo tamanho_max do jogo e aceita qualquer texto).
- * Ver docs/exec-plans/active/2026-12-03-milhar-instantanea.md.
+ * Ver docs/exec-plans/completed/2026-12-03-milhar-instantanea.md.
  */
 final class JogoInstantaneo
 {

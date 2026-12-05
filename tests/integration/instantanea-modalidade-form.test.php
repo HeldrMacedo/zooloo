@@ -6,7 +6,7 @@ declare(strict_types=1);
 /**
  * Painel JB > Instantânea (InstantaneaModalidadeList/Form): cadastro das modalidades dos jogos
  * instantâneos (MINST 22, CINST 38, DINST 39, GINST 40). Ver
- * docs/exec-plans/active/2026-12-03-milhar-instantanea.md (Task 5).
+ * docs/exec-plans/completed/2026-12-03-milhar-instantanea.md (Task 5).
  */
 
 /** POST completo e válido para o jogo; $campos sobrescreve. */

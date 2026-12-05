@@ -44,6 +44,7 @@
 | **Vendedor Comissão Modalidade** | — | **Não implementado** | Tabela `cfg_vendedor_mod_comissao` sem tela (diferente de Área Comissão) |
 | **Setorista Área** | `GerenteForm` (campo Áreas) | **OK** (2026-12-05) | Gerente com várias áreas em `cfg_coletor_area`; no máximo um gerente por área. `outras_areas` saiu de uso |
 | **Modalidade Bilhetinho** | só model | **Não implementado** | Sem tela de multiplicadores por colocação |
+| **Milhar instantânea (MINST)** | `InstantaneaModalidadeList` / `InstantaneaModalidadeForm` (JB → Instantânea) | **OK** (2026-12-05) | Paridade com o legado: sorteio no ato da venda e trava da banca. Centena, Dezena e Grupo instantâneos (CINST, DINST, GINST) vão **além do allsystem**, vindos das pules da banca |
 
 ### Detalhamento — Cadastros
 
@@ -127,6 +128,20 @@ Não confundir com **Área Comissão Modalidade** (já existe).
 
 Model `CadModalidadeBilhetinho.php` existe; sem Form/List. PK composta modalidade + colocação.
 
+#### 1.11 Jogos instantâneos — Implementado (2026-12-05)
+
+- **MINST (paridade):** um sorteio próprio por item vendido, feito na trigger do insert
+  (`func_sorteio_milhar_instanaea`); trava da banca refaz o sorteio até sair sem prêmio quando
+  passa do máximo diário ou do máximo por poule; venda liga/desliga por
+  `cfg_parametros.ativo_instantaneo`.
+- **CINST, DINST, GINST (além do legado):** mesmas regras, palpites de 3, 2 e 2 dígitos,
+  resultado sempre em milhares. Vieram das pules em PDF da banca.
+- **Desvios do legado:** quantidade de prêmios por modalidade (`qtd_premios`, 1 a 10; legado
+  sorteava sempre 10); tipo de jogo próprio "Mod. Instantânea" (`int_jogo.filtro_banca` 5) nos
+  relatórios por tipo; cadastro em tela própria (JB → Instantânea) em vez da Modalidade comum;
+  `qtd_max_palpites` por bilhete.
+- Plano: `docs/exec-plans/completed/2026-12-03-milhar-instantanea.md`.
+
 ---
 
 ## 2. Configurações
@@ -173,6 +188,7 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 | **Lotinha** (extr./mod./resultado) | `lotinha/*` | **Implementado** | 15 dezenas; trigger lotinha no DB |
 | **Quininha** | `quininha/*` | **Implementado** | 5 dezenas; prêmios quina/quadra/terno |
 | **Seninha** | `seninha/*` | **Implementado** | 6 dezenas; prêmios sena/quina/quadra |
+| **Resultado instantâneo** | `ResultadoList` (extração instantânea) | **Implementado** | Sorteado na venda; no painel é só leitura (salvar, limpar e encerrar recusados) |
 
 ### Mapa: onde está a lógica
 

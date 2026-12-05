@@ -61,6 +61,18 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       (`cad_extracao.calculo_id` NOT NULL, padrão 1). Tornar o campo obrigatório ou usar o padrão.
 - [ ] **Janela de venda dos jogos instantâneos** (`strHoraCobrancaInicialJI/FinalJI` do app-base)
       não existe no allsystem nem aqui. Plano próprio se a banca pedir.
+- [ ] **Lock global das vendas instantâneas** (`pg_advisory_xact_lock` em
+      `func_sorteio_milhar_instanaea`) serializa todas as vendas instantâneas da banca para a
+      soma diária da trava não correr. Revisar se o volume crescer (lock por jogo, por exemplo).
+- [ ] **Jogos instantâneos ignoram `cfg_area_extracao`:** vendem em toda área, igual ao legado.
+- [ ] **Pule reduzida dos instantâneos** (`bitPuleReduzidaJI` no app-base): decisão do app, sem
+      campo no backend.
+- [ ] **Liga/desliga dos instantâneos é um só** (`cfg_parametros.ativo_instantaneo`) para os
+      quatro jogos. Para desligar um jogo só, desativar a modalidade em JB → Instantânea.
+- [ ] **Relatórios por tipo mostram os instantâneos no tipo 5** ("Mod. Instantânea"), não no
+      Jogo do Bicho como no legado (decisão 16 do plano `2026-12-03-milhar-instantanea.md`).
+- [ ] **`GeralFinanceiroList`:** o tipo 4 (`filtro_banca` 4) tem o rótulo "BILHETINHO", mas é a
+      Lotinha. Conferir com o legado e trocar o rótulo.
 
 - [ ] **Validações de negócio viram `Erro interno` em produção.** Só `BusinessException` tem a
       mensagem exposta pelo `rest.php` (hoje: período do caixa e fechamento do dia). As demais

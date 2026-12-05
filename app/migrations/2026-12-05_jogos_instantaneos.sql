@@ -18,7 +18,7 @@
 --     (toggle) e só pode existir uma (índice único parcial);
 --   * os quatro jogos viram o tipo de jogo 5 ("Mod. Instantânea"); a extração fica em 1.
 --
--- Plano: docs/exec-plans/active/2026-12-03-milhar-instantanea.md
+-- Plano: docs/exec-plans/completed/2026-12-03-milhar-instantanea.md
 -- Idempotente. Rodar nos bancos "applications" e "teste":
 -- docker exec -i applications_db psql -U postgres -d teste -v ON_ERROR_STOP=1 < app/migrations/2026-12-05_jogos_instantaneos.sql
 

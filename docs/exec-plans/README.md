@@ -31,12 +31,15 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
-- [2026-12-03-milhar-instantanea](active/2026-12-03-milhar-instantanea.md) — Jogos instantâneos (Milhar, Centena, Dezena e Grupo)
-  igual ao legado (sorteio no ato da venda, trava da banca, venda pelo app)
+Nenhum no momento.
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
+
+- [2026-12-03-milhar-instantanea](completed/2026-12-03-milhar-instantanea.md) — jogos
+  instantâneos (Milhar, Centena, Dezena e Grupo): sorteio no ato da venda, trava da banca, venda
+  pelo app e cadastro em JB → Instantânea
 
 - [2026-11-29-perfis-master-admin-gerente](completed/2026-11-29-perfis-master-admin-gerente.md) — perfis
   Master, Administrador e Gerente no painel, com escopo por área (`EscopoAcesso`) e REST com allowlist
