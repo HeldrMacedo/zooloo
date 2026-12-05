@@ -86,21 +86,41 @@ class BilheteRestService
 
             self::validarTerminal($terminal_id, $vendedor->vendedor_id);
 
-            // Valida e agrupa jogos por sorteio
-            $sorteiosMap = [];
-            $totalBilhete = Dinheiro::zero();
+            // Valida e agrupa jogos por sorteio. Item instantâneo fica numa lista própria: cada um
+            // ganha o seu sorteio na gravação, então não agrupa pela chave 0.
+            $sorteiosMap   = [];
+            $instantaneos  = [];
+            $totalBilhete  = Dinheiro::zero();
 
             foreach ($jogos as $jogo)
             {
-                $preparado = self::prepararJogo($jogo, $vendedor);
+                $preparado = self::prepararJogo(is_array($jogo) ? $jogo : [], $vendedor);
                 $totalBilhete = $totalBilhete->somar(Dinheiro::de($preparado['total_jogo']));
-                $sorteiosMap[$preparado['sorteio_id']][] = $preparado;
+                if ($preparado['instantaneo'])
+                {
+                    $instantaneos[] = $preparado;
+                }
+                else
+                {
+                    $sorteiosMap[$preparado['sorteio_id']][] = $preparado;
+                }
             }
 
+            self::exigirCarrinhoSeparado(!empty($instantaneos), !empty($sorteiosMap));
             self::validarLimiteVenda($vendedor, $totalBilhete);
 
-            $sorteios_ids      = implode(',', array_keys($sorteiosMap));
-            $sorteios_qtde     = count($sorteiosMap);
+            if ($instantaneos)
+            {
+                // Provisório: regravado com os sorteios criados pela trigger depois dos itens.
+                $sorteios_ids  = '0';
+                $sorteios_qtde = count($instantaneos);
+                $sorteiosMap   = [0 => $instantaneos];
+            }
+            else
+            {
+                $sorteios_ids  = implode(',', array_keys($sorteiosMap));
+                $sorteios_qtde = count($sorteiosMap);
+            }
             $bilhete_numero    = self::proximoBilheteNumero($vendedor->vendedor_id);
             $string_autorizacao = self::gerarAutorizacao();
             $agora             = date('Y-m-d H:i:s');
@@ -161,6 +181,17 @@ class BilheteRestService
                 }
             }
 
+            if ($instantaneos)
+            {
+                // A trigger do instantâneo grava em mov_jb.sorteios_ids só o sorteio da última linha.
+                TTransaction::get()->prepare(
+                    "UPDATE mov_jb SET sorteios_ids = s.ids, sorteios_quantidade = s.qtd
+                       FROM (SELECT string_agg(sorteio_id::text, ',' ORDER BY sorteio_id) AS ids, COUNT(*) AS qtd
+                               FROM mov_jb_sorteio WHERE jb_id = :jb) s
+                      WHERE mov_jb.jb_id = :jb2"
+                )->execute([':jb' => $jb_id, ':jb2' => $jb_id]);
+            }
+
             TTransaction::close();
 
             return self::respostaRegistro($param, $jb_id, false);
@@ -168,6 +199,15 @@ class BilheteRestService
         catch (Exception $e)
         {
             TTransaction::rollback();
+
+            // Teto de tentativas de func_sorteio_milhar_instanaea: a aposta sempre premiaria
+            // acima da trava da banca.
+            if ($e instanceof PDOException && strpos($e->getMessage(), 'dentro do limite da banca') !== false)
+            {
+                throw new BusinessException(
+                    'Não foi possível fazer o sorteio desta aposta dentro do limite da banca. Diminua o valor ou a quantidade de palpites.'
+                );
+            }
 
             // Duas tentativas com a mesma chave ao mesmo tempo: a que perdeu no índice único
             // devolve o bilhete da que gravou.
@@ -238,11 +278,14 @@ class BilheteRestService
 
             $erros = [];
             $total = Dinheiro::zero();
+            $tipos = ['instantaneo' => false, 'outro' => false];
             foreach (array_values($jogos) as $indice => $jogo)
             {
                 try
                 {
-                    $total = $total->somar(Dinheiro::de(self::prepararJogo(is_array($jogo) ? $jogo : [], $vendedor)['total_jogo']));
+                    $preparado = self::prepararJogo(is_array($jogo) ? $jogo : [], $vendedor);
+                    $total = $total->somar(Dinheiro::de($preparado['total_jogo']));
+                    $tipos[$preparado['instantaneo'] ? 'instantaneo' : 'outro'] = true;
                 }
                 catch (Exception $e)
                 {
@@ -259,6 +302,7 @@ class BilheteRestService
             {
                 try
                 {
+                    self::exigirCarrinhoSeparado($tipos['instantaneo'], $tipos['outro']);
                     self::validarLimiteVenda($vendedor, $total);
                 }
                 catch (Exception $e)
@@ -395,6 +439,11 @@ class BilheteRestService
             {
                 throw new Exception('Bilhete já está cancelado');
             }
+            if (self::bilheteInstantaneo($jb_id))
+            {
+                // O resultado sai na venda: cancelar depois seria escolher só os perdedores.
+                throw new BusinessException('Bilhete instantâneo não pode ser cancelado: o sorteio já foi feito.');
+            }
 
             // Valida tempo limite de cancelamento
             if (!empty($vendedor->pode_cancelar_tempo) && $vendedor->pode_cancelar_tempo !== '00:00:00')
@@ -493,7 +542,9 @@ class BilheteRestService
                         js.sorteado, js.sorteado_valor, js.sorteado_pago, js.previsao_premio,
                         m.apresentacao AS modalidade_apresentacao,
                         TRIM(j.abreviacao) AS modalidade_sigla,
-                        ms.data_sorteio, ms.sorteio_numero,
+                        js.sorteado_colocacao,
+                        ms.data_sorteio, ms.sorteio_numero, ms.numeros_sorteados,
+                        e.extracao_instantanea, e.filtro_banca,
                         COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao
                  FROM mov_jb_sorteio js
                  JOIN cad_modalidade m ON m.modalidade_id = js.modalidade_id
@@ -541,8 +592,17 @@ class BilheteRestService
                         'sorteado_valor'         => Dinheiro::de($s['sorteado_valor'])->paraFloat(),
                         'sorteado_pago'          => $s['sorteado_pago'],
                         'previsao_premio'        => Dinheiro::de($s['previsao_premio'])->paraFloat(),
+                        'instantanea'            => trim((string) $s['extracao_instantanea']) === 'S',
+                        // Mesmo formato dos resultados; vazio enquanto o sorteio não sai.
+                        'numeros_sorteados'      => ResultadoSorteio::numeros($s['numeros_sorteados'], (int) $s['filtro_banca']),
+                        'sorteado_colocacao'     => trim((string) ($s['sorteado_colocacao'] ?? '')),
                     ];
                 }, $sorteios),
+                'premio_total'       => array_reduce(
+                    $sorteios,
+                    fn (Dinheiro $soma, $s) => $soma->somar(Dinheiro::de($s['sorteado_valor'])),
+                    Dinheiro::zero()
+                )->paraFloat(),
             ];
         }
         catch (Exception $e)
@@ -737,15 +797,34 @@ class BilheteRestService
         $valor_palpite = $jogo['valor_palpite'] ?? 0;
         $rateado       = filter_var($jogo['rateado'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
-        if (!$sorteio_id)    throw new Exception('sorteio_id inválido');
         if (!$modalidade_id) throw new Exception('modalidade_id inválido');
-        if (empty($palpites)) throw new Exception('Palpites não informados');
+        if (!is_array($palpites) || empty($palpites)) throw new Exception('Palpites não informados');
         if (!is_numeric($valor_palpite) || $valor_palpite <= 0) throw new Exception('Valor do palpite deve ser maior que zero');
 
-        self::validarSorteioAberto($sorteio_id, $vendedor->area_id);
+        // A modalidade vem antes do sorteio: o jogo instantâneo não tem sorteio escolhido.
+        $jogo_info   = self::getJogoDaModalidade($modalidade_id);
+        $instantaneo = JogoInstantaneo::eh($jogo_info['abreviacao']);
+
+        if ($instantaneo)
+        {
+            // O sorteio nasce na gravação do item (func_trg_mov_jb_sorteio_instantaneo), na
+            // extração instantânea; o sorteio_id enviado é ignorado.
+            $sorteio_id = 0;
+            $conn = TTransaction::get();
+            if (trim((string) $jogo_info['jogo_ativo']) !== 'S'
+                || ModalidadeRestService::jogoDesligado($conn, JogoInstantaneo::FILTRO_BANCA))
+            {
+                throw new BusinessException('Jogo instantâneo não está liberado para venda.');
+            }
+            JogoInstantaneo::extracaoId($conn);
+        }
+        else
+        {
+            if (!$sorteio_id) throw new Exception('sorteio_id inválido');
+            self::validarSorteioAberto($sorteio_id, $vendedor->area_id);
+        }
         self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
 
-        $jogo_info = self::getJogoDaModalidade($modalidade_id);
         if (trim((string) $jogo_info['modalidade_ativa']) !== 'S')
         {
             throw new BusinessException('Modalidade inativa.');
@@ -754,8 +833,19 @@ class BilheteRestService
         {
             throw new Exception("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
         }
-        // A apuração de cada jogo só olha as extrações dele (cad_extracao.filtro_banca).
-        self::validarJogoDaExtracao($sorteio_id, (int) $jogo_info['filtro_banca']);
+
+        if ($instantaneo)
+        {
+            // Colocação até a qtd_premios da modalidade (no jogo normal, a premiacao_maxima da extração).
+            $palpites = JogoInstantaneo::validarPalpites($jogo_info['abreviacao'], $palpites);
+            JogoInstantaneo::validarQuantidade(count($palpites), $jogo_info['qtd_max_palpites'] !== null ? (int) $jogo_info['qtd_max_palpites'] : null);
+            JogoInstantaneo::validarColocacao($col_ini, $col_fim, (int) $jogo_info['qtd_premios']);
+        }
+        else
+        {
+            // A apuração de cada jogo só olha as extrações dele (cad_extracao.filtro_banca).
+            self::validarJogoDaExtracao($sorteio_id, (int) $jogo_info['filtro_banca']);
+        }
 
         $cartela = CartelaDezenas::eh($jogo_info['abreviacao']);
         if ($cartela)
@@ -783,6 +873,7 @@ class BilheteRestService
 
         return [
             'sorteio_id'       => $sorteio_id,
+            'instantaneo'      => $instantaneo,
             'modalidade_id'    => $modalidade_id,
             'palpites'         => $palpites,
             // A cartela inteira é um palpite (um registro em mov_jb_sort_palpite).
@@ -792,6 +883,19 @@ class BilheteRestService
             'valor_palpites'   => $valores['valor_palpites'],
             'total_jogo'       => $total_jogo,
         ];
+    }
+
+    /** O bilhete tem item na extração instantânea? */
+    private static function bilheteInstantaneo(int $jb_id): bool
+    {
+        $stmt = TTransaction::get()->prepare(
+            "SELECT 1 FROM mov_jb_sorteio js
+               JOIN mov_sorteio ms ON ms.sorteio_id = js.sorteio_id
+               JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
+              WHERE js.jb_id = :jb AND e.extracao_instantanea = 'S' LIMIT 1"
+        );
+        $stmt->execute([':jb' => $jb_id]);
+        return (bool) $stmt->fetchColumn();
     }
 
     private static function bilhetePorChave(int $vendedor_id, string $chave): ?int
@@ -850,7 +954,7 @@ class BilheteRestService
         $stmt = $conn->prepare(
             "SELECT trim(j.abreviacao) AS abreviacao, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio,
                     j.filtro_banca, COALESCE(m.multiplicador, 0)::int AS qtd_dezenas, m.qtd_dezenas_grade,
-                    j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa
+                    j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa, m.qtd_premios, m.qtd_max_palpites
              FROM cad_modalidade m
              JOIN int_jogo j ON j.jogo_id = m.jogo_id
              WHERE m.modalidade_id = :mid"
@@ -914,6 +1018,15 @@ class BilheteRestService
         if ($row && $limite->ehPositivo() && $valor->maiorQue($limite))
         {
             throw new Exception("Valor {$valor->formatar()} excede o limite de {$limite->formatar()} para esta modalidade");
+        }
+    }
+
+    /** Bilhete instantâneo tem carrinho próprio: os quatro jogos instantâneos misturam só entre si. */
+    private static function exigirCarrinhoSeparado(bool $temInstantaneo, bool $temOutroJogo): void
+    {
+        if ($temInstantaneo && $temOutroJogo)
+        {
+            throw new BusinessException('Jogo instantâneo é vendido em bilhete separado.');
         }
     }
 

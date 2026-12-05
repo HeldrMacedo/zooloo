@@ -29,6 +29,8 @@ class ModalidadeRestService {
         2 => ['sigla' => 'QUI', 'nome' => 'Quininha',      'parametro' => 'ativo_quininha'],
         3 => ['sigla' => 'SEN', 'nome' => 'Seninha',       'parametro' => 'ativo_seninha'],
         4 => ['sigla' => 'LOT', 'nome' => 'Lotinha',       'parametro' => 'ativo_lotinha'],
+        // Milhar, Centena, Dezena e Grupo instantâneos (JogoInstantaneo::FILTRO_BANCA).
+        5 => ['sigla' => 'INST', 'nome' => 'Mod. Instantânea', 'parametro' => 'ativo_instantaneo'],
     ];
 
     /**

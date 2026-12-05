@@ -230,6 +230,43 @@ O backend grava as dezenas em ordem crescente, num único palpite (`palpites_qua
 ignora `colocacao_*` e `rateado` e fixa as colocações que a trigger apura (Quininha/Seninha 1º ao
 3º, Lotinha 1º). `total_sorteio = valor_palpites = valor_palpite` (a cartela é cobrada uma vez).
 
+**Jogos instantâneos (Milhar, Centena, Dezena e Grupo; siglas `MINST`, `CINST`, `DINST`,
+`GINST`; tipo de jogo `filtro_banca` 5).** O resultado sai na venda: cada item ganha um sorteio
+próprio na extração instantânea, já fechado e apurado, e a resposta do `registrar` já traz os
+números e o prêmio. Regras (422 com a mensagem entre aspas):
+
+- sem `sorteio_id` (ausente ou 0; um valor enviado é ignorado);
+- bilhete só de instantâneos (os quatro misturam entre si): "Jogo instantâneo é vendido em
+  bilhete separado." (no `validar`, vem em `erro_geral`);
+- jogo ligado (`int_jogo.ativo` e `cfg_parametros.ativo_instantaneo`): "Jogo instantâneo não está
+  liberado para venda.";
+- extração instantânea cadastrada no painel: "Jogos instantâneos não estão configurados.";
+- palpite com os dígitos do jogo: Milhar 4, Centena 3, Dezena 2, Grupo `01` a `25` com dois
+  dígitos. Erros: "Milhar inválida: X", "Centena inválida: X", "Dezena inválida: X", "Grupo
+  inválido: X"; repetido no item: "Milhar repetida: X" (e "Centena repetida", "Dezena repetida",
+  "Grupo repetido"); a milhar `0000` nunca é sorteada: "A milhar 0000 não é sorteada nos jogos
+  instantâneos.";
+- quantidade de palpites até `cad_modalidade.qtd_max_palpites` (nula = sem limite): "Esta
+  modalidade aceita no máximo N palpite(s) por aposta.";
+- colocação de 1 até `cad_modalidade.qtd_premios`: "Colocação inválida: escolha do 1º ao Nº
+  prêmio." (ou "escolha só o 1º prêmio.");
+- a trava da banca não encontrou sorteio dentro do limite (a aposta sempre premiaria acima dele):
+  "Não foi possível fazer o sorteio desta aposta dentro do limite da banca. Diminua o valor ou a
+  quantidade de palpites." Nada é gravado.
+
+Valor como no JB (`rateado` e colocações valem). O reenvio com a mesma `chave_idempotencia`
+devolve o mesmo bilhete e os mesmos números, sem sortear de novo: em erro de rede, reenvie com a
+mesma chave. `mov_jb.sorteios_ids` lista os sorteios de todos os itens.
+
+**Campos do `detalhe`** (valem para todo bilhete; também na resposta de `registrar`, `porChave` e
+`porAutorizacao`):
+
+- por item em `sorteios[]`: `instantanea` (bool, item da extração instantânea),
+  `numeros_sorteados` (`[{ posicao, numero, grupo, grupo_descricao }]`, mesmo formato de
+  `ResultadoRestService::recentes`; `[]` enquanto o sorteio não sai) e `sorteado_colocacao`
+  (texto gravado pela apuração; `'0'` = nenhuma);
+- no bilhete: `premio_total` (soma de `sorteado_valor` dos itens).
+
 **Idempotência.** `chave_idempotencia` (string opcional, `[A-Za-z0-9-]{8,64}`; o app manda um
 UUID por tentativa de venda) vai no body ao lado de `terminal_id`. Se o vendedor já tem bilhete
 com essa chave, `registrar` não grava nada e devolve esse bilhete, sem revalidar dia fechado, hora
@@ -245,6 +282,13 @@ chave já gravada devolve o bilhete existente (`reenvio: true`) mesmo vindo de u
 ou sem o header `X-App-Version` — não é venda nova. Só a venda nova é recusada com 422 quando
 falta o header ou a versão é menor que `cfg_parametros.app_versao_minima` (mensagem em
 `AppVersao::MENSAGEM_DESATUALIZADA`, ver seção de segurança do `rest.php` acima).
+
+### `BilheteRestService::cancelar`
+
+Body: `{ bilhete_id, data?: { motivo } }`, de um bilhete do vendedor autenticado, respeitando
+`cad_vendedor.pode_cancelar`, `pode_cancelar_tempo` e `pode_cancelar_qtde`. Bilhete com item
+instantâneo nunca é cancelado pelo app (o resultado já saiu na venda): 422 `Bilhete instantâneo
+não pode ser cancelado: o sorteio já foi feito.`
 
 ### `BilheteRestService::validar`
 
@@ -329,11 +373,12 @@ não é devolvida. O app compara pelo fim do palpite (MC/MCD/CD) ou por arranjo 
 
 ### `ModalidadeRestService::jogos`
 
-Sem body. Jogos que o app mostra na Home, na ordem JB, Quininha, Seninha, Lotinha:
-`[{ filtro_banca, sigla, nome }]` (`sigla`: `JB`, `QUI`, `SEN`, `LOT`). Um jogo entra se
-`int_jogo.ativo = 'S'`, tem ao menos uma modalidade ativa e, nos jogos de dezenas,
-`cfg_parametros.ativo_quininha|ativo_seninha|ativo_lotinha` não é `'N'` (sem linha em
-`cfg_parametros` = ligado). Vale para a banca toda, não por vendedor.
+Sem body. Jogos que o app mostra na Home, na ordem JB, Quininha, Seninha, Lotinha e Mod.
+Instantânea: `[{ filtro_banca, sigla, nome }]` (`sigla`: `JB`, `QUI`, `SEN`, `LOT`, `INST`;
+`INST` é o `filtro_banca` 5, nome `Mod. Instantânea`). Um jogo entra se `int_jogo.ativo = 'S'`,
+tem ao menos uma modalidade ativa e, fora o JB,
+`cfg_parametros.ativo_quininha|ativo_seninha|ativo_lotinha|ativo_instantaneo` não é `'N'` (sem
+linha em `cfg_parametros` = ligado). Vale para a banca toda, não por vendedor.
 
 ### `SorteioRestService::abertos` e `::datas`
 

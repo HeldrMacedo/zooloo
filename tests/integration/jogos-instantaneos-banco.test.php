@@ -37,16 +37,17 @@ function ji_com_modalidade(int $jogoId, callable $fn, array $campos = []): void
         $c = array_merge([
             'multiplicador' => JI_MULTIPLICADOR[$jogoId], 'limite_min_sorteio_diario' => 1000000,
             'limite_min_sorteio_colocacao_diario' => 1000000, 'qtd_premios' => 5,
+            'qtd_max_palpites' => null,
         ], $campos);
         $stmt = $pdo->prepare(
             "INSERT INTO cad_modalidade (jogo_id, ordem, apresentacao, multiplicador, ativo,
-                    limite_min_sorteio_diario, limite_min_sorteio_colocacao_diario, qtd_premios)
-             VALUES (:jogo, 99, 'TESTE INSTANTANEO', :mult, 'S', :dia, :col, :qtd) RETURNING modalidade_id"
+                    limite_min_sorteio_diario, limite_min_sorteio_colocacao_diario, qtd_premios, qtd_max_palpites)
+             VALUES (:jogo, 99, 'TESTE INSTANTANEO', :mult, 'S', :dia, :col, :qtd, :max) RETURNING modalidade_id"
         );
         $stmt->execute([':jogo' => $jogoId, ':mult' => $c['multiplicador'],
                         ':dia' => $c['limite_min_sorteio_diario'],
                         ':col' => $c['limite_min_sorteio_colocacao_diario'],
-                        ':qtd' => $c['qtd_premios']]);
+                        ':qtd' => $c['qtd_premios'], ':max' => $c['qtd_max_palpites']]);
         $modalidadeId = (int) $stmt->fetchColumn();
         $fn($pdo, $modalidadeId, $extracaoId);
     } finally {

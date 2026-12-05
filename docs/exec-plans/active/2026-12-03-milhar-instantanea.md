@@ -963,6 +963,16 @@ final class JogoInstantaneo
 
 ### Task 3: Venda pelo `registrar`, `detalhe` com números e contrato
 
+> **Feito em 2026-12-05** (ajustado às respostas do usuário). Diferenças do texto abaixo:
+> `prepararJogo` (usado também pelo `validar`) carrega a modalidade antes do sorteio e devolve
+> `instantaneo`; a mistura com outros jogos é recusada no `registrar` e vira `erro_geral` no
+> `validar`; `qtd_max_palpites` é conferida (`JogoInstantaneo::validarQuantidade`); o teto de
+> tentativas da trava vira a mensagem "Não foi possível fazer o sorteio desta aposta dentro do
+> limite da banca. Diminua o valor ou a quantidade de palpites."; `premio_total` soma com
+> `Dinheiro`; `bd_com_parametros` substitui o `bji_com_instantaneo`. 13 testes em
+> `tests/integration/bilhete-instantaneo.test.php`. `ModalidadeRestService::JOGOS` já tem o tipo 5,
+> então `jogos()` mostra "Mod. Instantânea" quando há modalidade ativa (Task 4 cuida do `listar`).
+
 **Files:**
 - Modify: `app/service/rest/BilheteRestService.php` (`registrar`, `detalhe`, `cancelar`)
 - Test: `tests/integration/bilhete-instantaneo.test.php`
@@ -984,7 +994,7 @@ final class JogoInstantaneo
     `Colocação inválida: ...`, `Jogos instantâneos não estão configurados.`,
     `Bilhete instantâneo não pode ser cancelado: o sorteio já foi feito.`
 
-- [ ] **Step 1: Testes (falham primeiro)** em `tests/integration/bilhete-instantaneo.test.php`.
+- [x] **Step 1: Testes (falham primeiro)** em `tests/integration/bilhete-instantaneo.test.php`.
   Usar `bm_terminal` e `fx_vendedor` como em `bilhete-dezenas.test.php`:
 
 ```php
@@ -1123,8 +1133,8 @@ test('bilhete instantâneo: vendedor não cancela pelo app', function () {
 
   Se `fx_vendedor` não devolver `vendedor_id`, ajustar pela assinatura real em `fixtures.php`.
 
-- [ ] **Step 2: Rodar e ver falhar.**
-- [ ] **Step 3: `registrar`.** No laço dos jogos, carregar a modalidade **antes** de validar o
+- [x] **Step 2: Rodar e ver falhar.**
+- [x] **Step 3: `registrar`.** No laço dos jogos, carregar a modalidade **antes** de validar o
   sorteio e separar o ramo instantâneo:
 
 ```php
@@ -1183,7 +1193,7 @@ test('bilhete instantâneo: vendedor não cancela pelo app', function () {
 ```
 
   `$jb->sorteios_ids` inicial para bilhete instantâneo: `'0'` (é sobrescrito).
-- [ ] **Step 4: `detalhe`.** No SELECT, somar `ms.numeros_sorteados`, `js.sorteado_colocacao`,
+- [x] **Step 4: `detalhe`.** No SELECT, somar `ms.numeros_sorteados`, `js.sorteado_colocacao`,
   `e.extracao_instantanea` e `e.filtro_banca`. No `array_map`:
 
 ```php
@@ -1197,7 +1207,7 @@ test('bilhete instantâneo: vendedor não cancela pelo app', function () {
   `'premio_total' => round(array_sum(array_map(fn ($s) => (float) $s['sorteado_valor'], $sorteios)), 2)`.
   Os campos novos valem para todo bilhete. Num sorteio de JB ainda aberto, `numeros_sorteados` vem `[]`.
 
-- [ ] **Step 5: `cancelar`.** Depois de conferir dono e "já cancelado":
+- [x] **Step 5: `cancelar`.** Depois de conferir dono e "já cancelado":
 
 ```php
             $instantaneo = TTransaction::get()->prepare(
@@ -1214,8 +1224,8 @@ test('bilhete instantâneo: vendedor não cancela pelo app', function () {
             }
 ```
 
-- [ ] **Step 6: Rodar** `bilhete-instantaneo` e a suíte de bilhete inteira (`bilhete-*.test.php`): PASS.
-- [ ] **Step 7: Contrato.** Em `api-contract.md`, na seção do `BilheteRestService`: os quatro
+- [x] **Step 6: Rodar** `bilhete-instantaneo` e a suíte de bilhete inteira (`bilhete-*.test.php`): PASS.
+- [x] **Step 7: Contrato.** Em `api-contract.md`, na seção do `BilheteRestService`: os quatro
   jogos instantâneos sem `sorteio_id`, bilhete só de instantâneos, formato de palpite por jogo,
   colocação de 1 até a `qtd_premios` da modalidade, campos novos do `detalhe` (valem para todo bilhete), erros
   novos e cancelamento proibido. Avisar em `../app-zooloo/docs/references/backend-zooloo.md`.
@@ -1230,7 +1240,7 @@ test('bilhete instantâneo: vendedor não cancela pelo app', function () {
   - pule com "Pule - Sorteio" / "{bilhete} Instantâneo", o bloco "Resultado JI"
     (`posicao - numero grupo`), a frase "parabéns !" ou "Não foi desta vez! Tente a sorte
     novamente!" e "Prêmio: R$ {premio_total}".
-- [ ] **Step 8: Commit** `feat(instantaneos): venda dos jogos instantâneos pelo app com resultado no ato`.
+- [x] **Step 8: Commit** `feat(instantaneos): venda dos jogos instantâneos pelo app com resultado no ato`.
 
 ### Task 4: Listagens para o app (tipo "Mod. Instantânea", modalidades e resultados)
 
@@ -1461,3 +1471,6 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   `composer check` verde (225 testes de integração).
 - 2026-12-05: **Task 2 concluída.** `JogoInstantaneo` (formato, repetição, quantidade máxima,
   colocação, extração) e `tests/jogo-instantaneo.test.php` (7 testes). `composer check` verde.
+- 2026-12-05: **Task 3 concluída.** Venda pelo `registrar` sem `sorteio_id`, carrinho próprio,
+  `detalhe` com `numeros_sorteados` e `premio_total`, `cancelar` bloqueado, contrato e aviso ao
+  app. 13 testes em `bilhete-instantaneo.test.php`. `composer check` verde (238 de integração).
