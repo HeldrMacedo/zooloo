@@ -46,6 +46,17 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       fechamento, mas o caixa ao vivo passa a divergir dele) e não há como reabrir o dia sem SQL. Decidir com o negócio: bloquear cancelamento? tela no painel
       Adianti para reabrir? (o legado reabria por nova autenticação / primeiro login do dia seguinte).
 
+- [ ] **Trava da banca dos jogos instantâneos compara a previsão, não o prêmio real** (igual ao
+      legado, confirmado pelo usuário em 2026-12-05). O "máximo de prêmio por poule"
+      (`limite_min_sorteio_colocacao_diario`) é comparado com `previsao_premio` (multiplicador ×
+      valor de uma colocação). Com colocação do 1º ao 5º, o item pode acertar várias colocações e
+      pagar até 5× a previsão sem a trava pegar; a soma do dia segura o total. Se a banca quiser,
+      comparar `sorteado_valor` do item com o limite em `func_sorteio_milhar_instanaea`.
+- [ ] **Bilhete instantâneo cancelado pelo painel** mantém o prêmio já apurado no insert
+      (`cancelado = 'S'` não desfaz `sorteado_valor`), igual ao legado.
+- [ ] **Janela de venda dos jogos instantâneos** (`strHoraCobrancaInicialJI/FinalJI` do app-base)
+      não existe no allsystem nem aqui. Plano próprio se a banca pedir.
+
 - [ ] **Validações de negócio viram `Erro interno` em produção.** Só `BusinessException` tem a
       mensagem exposta pelo `rest.php` (hoje: período do caixa e fechamento do dia). As demais
       mensagens de `BilheteRestService` (sorteio encerrado, limite de venda/palpite, tempo de
