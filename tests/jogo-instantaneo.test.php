@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Validação do item dos jogos instantâneos (Milhar, Centena, Dezena e Grupo): formato do palpite,
+ * repetição, quantidade máxima de palpites e colocação até a qtd_premios da modalidade.
+ * Ver docs/exec-plans/active/2026-12-03-milhar-instantanea.md.
+ */
+
+require_once __DIR__ . '/../app/lib/util/BusinessException.php';
+require_once __DIR__ . '/../app/service/jb/JogoInstantaneo.php';
+
+test('JogoInstantaneo: reconhece as quatro siglas', function () {
+    foreach (['MINST', 'CINST', 'DINST', 'GINST', ' MINST '] as $s) {
+        assertTrue(JogoInstantaneo::eh($s), $s);
+    }
+    assertTrue(!JogoInstantaneo::eh('M'));
+    assertTrue(!JogoInstantaneo::eh('G'));
+    assertTrue(!JogoInstantaneo::eh(''));
+});
+
+test('JogoInstantaneo: aceita o formato de cada jogo', function () {
+    assertSameValue(['0001', '1234'], JogoInstantaneo::validarPalpites('MINST', ['0001', '1234']));
+    assertSameValue(['667', '498', '000'], JogoInstantaneo::validarPalpites('CINST', ['667', '498', '000']));
+    assertSameValue(['00', '85'], JogoInstantaneo::validarPalpites('DINST', ['00', '85']));
+    assertSameValue(['01', '15', '25'], JogoInstantaneo::validarPalpites('GINST', ['01', '15', '25']));
+    assertSameValue(['1234'], JogoInstantaneo::validarPalpites(' MINST ', [1234]), 'número vira texto');
+});
+
+test('JogoInstantaneo: recusa palpite fora do formato do jogo', function () {
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('MINST', ['123']), 'Milhar inválida: 123');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('MINST', ['12a4']), 'Milhar inválida: 12a4');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('MINST', [' 1234']), 'Milhar inválida');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('CINST', ['1234']), 'Centena inválida: 1234');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('DINST', ['5']), 'Dezena inválida: 5');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', ['26']), 'Grupo inválido: 26');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', ['00']), 'Grupo inválido: 00');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', ['5']), 'Grupo inválido: 5');
+});
+
+test('JogoInstantaneo: milhar 0000 não é sorteada (igual ao legado), então não é vendida', function () {
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('MINST', ['0000']), 'A milhar 0000 não é sorteada');
+});
+
+test('JogoInstantaneo: recusa item sem palpite e palpite repetido', function () {
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('MINST', []), 'Informe ao menos um palpite');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('MINST', ['1234', '1234']), 'Milhar repetida: 1234');
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', ['15', '15']), 'Grupo repetido: 15');
+});
+
+test('JogoInstantaneo: quantidade máxima de palpites da modalidade (nula = sem limite)', function () {
+    JogoInstantaneo::validarQuantidade(400, null);
+    JogoInstantaneo::validarQuantidade(1, 1);
+    assertThrows(fn () => JogoInstantaneo::validarQuantidade(2, 1), 'no máximo 1 palpite por aposta');
+    assertThrows(fn () => JogoInstantaneo::validarQuantidade(4, 3), 'no máximo 3 palpites por aposta');
+});
+
+test('JogoInstantaneo: colocação de 1 até a quantidade de prêmios da modalidade', function () {
+    JogoInstantaneo::validarColocacao(1, 5, 5);
+    JogoInstantaneo::validarColocacao(1, 1, 1);
+    assertThrows(fn () => JogoInstantaneo::validarColocacao(0, 1, 5), 'Colocação inválida');
+    assertThrows(fn () => JogoInstantaneo::validarColocacao(1, 6, 5), 'do 1º ao 5º prêmio');
+    assertThrows(fn () => JogoInstantaneo::validarColocacao(5, 2, 5), 'Colocação inválida');
+    assertThrows(fn () => JogoInstantaneo::validarColocacao(1, 2, 1), 'só o 1º prêmio');
+});

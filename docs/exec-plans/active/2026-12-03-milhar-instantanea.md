@@ -826,6 +826,11 @@ $function$;
 
 ### Task 2: `JogoInstantaneo` (validação pura)
 
+> **Feito em 2026-12-05.** Além do texto abaixo: `validarQuantidade(int $qtd, ?int $max)`
+> (`qtd_max_palpites`, item 5 das respostas), item sem palpite recusado e milhar `0000` recusada
+> na MINST (o sorteio vai de 0001 a 9999, como no legado: ela nunca premiaria). A colocação vai
+> até a `qtd_premios` da modalidade.
+
 **Files:**
 - Create: `app/service/jb/JogoInstantaneo.php`
 - Test: `tests/jogo-instantaneo.test.php`
@@ -842,7 +847,7 @@ $function$;
     `BusinessException('Jogos instantâneos não estão configurados.')`.
   - Liga/desliga não fica aqui: é `ModalidadeRestService::jogoDesligado($conn, 5)` (Task 4).
 
-- [ ] **Step 1: Testes (falham primeiro):**
+- [x] **Step 1: Testes (falham primeiro):**
 
 ```php
 <?php
@@ -884,9 +889,9 @@ test('JogoInstantaneo: colocação de 1 até o máximo da extração', function 
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar:**
+- [x] **Step 2: Rodar e ver falhar:**
   `docker exec -i applications_www sh -lc "cd /var/www/html && php -r \"require 'tests/bootstrap.php'; require 'tests/jogo-instantaneo.test.php'; exit(runTests());\""`
-- [ ] **Step 3: Implementar:**
+- [x] **Step 3: Implementar:**
 
 ```php
 <?php
@@ -952,9 +957,9 @@ final class JogoInstantaneo
 }
 ```
 
-- [ ] **Step 4: Rodar:** PASS. Conferir que o autoload do Adianti acha `app/service/jb/` (as outras
+- [x] **Step 4: Rodar:** PASS. Conferir que o autoload do Adianti acha `app/service/jb/` (as outras
   classes da pasta já são carregadas assim).
-- [ ] **Step 5: Commit** `feat(instantaneos): validação do item dos jogos instantâneos`.
+- [x] **Step 5: Commit** `feat(instantaneos): validação do item dos jogos instantâneos`.
 
 ### Task 3: Venda pelo `registrar`, `detalhe` com números e contrato
 
@@ -1454,3 +1459,5 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   `applications` e `teste` (duas vezes no `teste`); `tests/integration/jogos-instantaneos-banco.test.php`
   com 16 testes; `Modalidade` com as constantes e os atributos novos; `schema-banco.md`.
   `composer check` verde (225 testes de integração).
+- 2026-12-05: **Task 2 concluída.** `JogoInstantaneo` (formato, repetição, quantidade máxima,
+  colocação, extração) e `tests/jogo-instantaneo.test.php` (7 testes). `composer check` verde.
