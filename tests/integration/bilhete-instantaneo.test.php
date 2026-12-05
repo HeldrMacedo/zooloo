@@ -221,3 +221,55 @@ test('bilhete instantâneo: detalhe de bilhete de Jogo do Bicho ganha os campos 
         }
     });
 });
+
+test('modalidades: instantâneos não aparecem no Jogo do Bicho, só no tipo 5', function () {
+    ji_com_modalidade(22, function (PDO $pdo, int $milhar) {
+        ji_com_modalidade(40, function (PDO $pdo, int $grupo) use ($milhar) {
+            $ids = fn (int $filtro) => array_column(ModalidadeRestService::listar(['filtro_banca' => $filtro]), 'modalidade_id');
+            assertTrue(!in_array($milhar, $ids(1), true));
+            assertTrue(!in_array($grupo, $ids(1), true));
+            assertSameValue([$milhar, $grupo], array_values(array_intersect($ids(5), [$milhar, $grupo])));
+            $mod = array_values(array_filter(ModalidadeRestService::listar(['filtro_banca' => 5]),
+                fn ($m) => $m['modalidade_id'] === $grupo))[0];
+            assertSameValue(5, $mod['qtd_premios']);
+            assertSameValue(1, $mod['qtd_max_palpites']);
+            assertSameValue('GINST', $mod['sigla']);
+            $mil = array_values(array_filter(ModalidadeRestService::listar(['filtro_banca' => 5]),
+                fn ($m) => $m['modalidade_id'] === $milhar))[0];
+            assertSameValue(null, $mil['qtd_max_palpites']);
+        }, ['qtd_max_palpites' => 1]);
+    });
+});
+
+test('jogos: Mod. Instantânea aparece com modalidade ativa e some quando desligada', function () {
+    $outras = (int) fx_pdo()->query(
+        "SELECT COUNT(*) FROM cad_modalidade m JOIN int_jogo j ON j.jogo_id = m.jogo_id
+          WHERE j.filtro_banca = 5 AND m.ativo = 'S' AND j.ativo = 'S'"
+    )->fetchColumn();
+    $instantaneo = fn () => array_values(array_filter(ModalidadeRestService::jogos([]), fn ($j) => $j['filtro_banca'] === 5));
+    if ($outras === 0) {
+        assertSameValue([], $instantaneo());
+    }
+    ji_com_modalidade(39, function () use ($instantaneo) {
+        bd_com_parametros(['ativo_instantaneo' => 'S'], function () use ($instantaneo) {
+            assertSameValue([['filtro_banca' => 5, 'sigla' => 'INST', 'nome' => 'Mod. Instantânea']], $instantaneo());
+            $siglas = array_column(ModalidadeRestService::jogos([]), 'sigla');
+            assertSameValue('INST', end($siglas));
+        });
+        bd_com_parametros(['ativo_instantaneo' => 'N'], fn () => assertSameValue([], $instantaneo()));
+    });
+});
+
+test('resultados: sorteio instantâneo aparece nos recentes do Jogo do Bicho, marcado como instantâneo', function () {
+    ji_com_modalidade(22, function (PDO $pdo, int $modalidadeId, int $extracaoId) {
+        $vendedor = fx_vendedor($pdo);
+        fx_vincular_area($pdo, $extracaoId, $vendedor['area_id']);
+        $bilhete = bji_registrar([bji_item($modalidadeId)]);
+        $sorteio = $bilhete['sorteios'][0];
+        $r = ResultadoRestService::recentes(['_auth' => ['id' => $vendedor['usuario_id']], 'extracao_id' => $extracaoId]);
+        $achou = array_values(array_filter($r['resultados'], fn ($x) => $x['sorteio_id'] === (int) $sorteio['sorteio_id']));
+        assertSameValue(1, count($achou));
+        assertTrue($achou[0]['instantanea']);
+        assertSameValue($sorteio['numeros_sorteados'], $achou[0]['numeros']);
+    });
+});

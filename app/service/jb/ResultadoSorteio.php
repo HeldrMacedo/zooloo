@@ -91,7 +91,8 @@ final class ResultadoSorteio
 
     /**
      * Sorteios encerrados na data, das extrações do jogo ligadas (ativas) à área, do mais
-     * recente para o mais antigo. `$extracaoId` 0 = todas.
+     * recente para o mais antigo. `$extracaoId` 0 = todas. A extração instantânea (filtro_banca 1)
+     * entra no Jogo do Bicho como no legado, um sorteio por item vendido, com `instantanea` true.
      */
     public static function listar(PDO $conn, int $areaId, string $data, int $filtroBanca, int $extracaoId = 0): array
     {
@@ -103,6 +104,7 @@ final class ResultadoSorteio
                    ms.hora_sorteio::text AS hora_sorteio,
                    ms.numeros_sorteados,
                    e.extracao_id,
+                   e.extracao_instantanea,
                    COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao
               FROM mov_sorteio ms
               JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
@@ -129,6 +131,7 @@ final class ResultadoSorteio
                 'hora_sorteio'       => $row['hora_sorteio'],
                 'extracao_id'        => (int) $row['extracao_id'],
                 'extracao_descricao' => $row['extracao_descricao'],
+                'instantanea'        => trim((string) $row['extracao_instantanea']) === 'S',
                 'numeros'            => self::numeros($row['numeros_sorteados'], $filtroBanca),
             ];
         }

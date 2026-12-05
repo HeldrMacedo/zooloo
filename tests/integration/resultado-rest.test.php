@@ -42,6 +42,7 @@ test('rest resultado: sem data devolve os encerrados de hoje em São Paulo com m
             $linha['numeros'][1]
         );
         assertSameValue(3, count($linha['numeros']));
+        assertSameValue(false, $linha['instantanea']);
     });
 });
 

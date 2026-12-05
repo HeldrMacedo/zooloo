@@ -358,10 +358,13 @@ bilhete`, `Código do bilhete inválido` (fora de `[A-Z0-9]{6,60}`), `Bilhete n�
 
 ### `ModalidadeRestService::listar`
 
-Body: `{ filtro_banca?: int }` (padrão `1` = JB). Além dos campos de `cad_modalidade` e
+Body: `{ filtro_banca?: int }` (padrão `1` = JB; `5` = jogos instantâneos MINST, CINST, DINST e
+GINST, que por isso não saem na lista do JB). Além dos campos de `cad_modalidade` e
 `int_jogo` (`abreviacao`/`sigla`, `tamanho_max`/`digitos`, `qtd_colocacao_premio`,
 `multiplicador_colocacao_01..05`), retorna `qtd_dezenas` (quantas dezenas marcar; = `multiplicador`,
-só faz sentido em Quininha/Seninha/Lotinha), `qtd_dezenas_grade` (cartela de 01 até este número) e
+só faz sentido em Quininha/Seninha/Lotinha), `qtd_dezenas_grade` (cartela de 01 até este número),
+`qtd_premios` (colocação máxima do jogo instantâneo; nos outros jogos vem 5 e o app ignora),
+`qtd_max_palpites` (`int|null`: palpites por item no jogo instantâneo; `null` = sem limite) e
 `palpites_cotados`: lista de `{ palpite, cotacao, componente }` ativos em `cfg_palpite_cotado`
 que a trigger aplica na modalidade (aviso informativo no app; aplicação da cotação continua na
 trigger do banco). `cotacao` é o percentual do prêmio (`premio * cotacao / 100`). `componente`
@@ -449,10 +452,14 @@ Resposta `{ data, hoje, data_minima, resultados[] }`: `hoje` e `data_minima` (ho
 servidor, para o app montar o seletor de dias sem usar o relógio do aparelho. Item de
 `resultados` (da última hora limite para a primeira): `sorteio_id`, `sorteio_numero`,
 `data_sorteio`, `hora_sorteio`, `extracao_id`, `extracao_descricao` (`descricao_mobile` ou
-`descricao`), `numeros[]` = `{ posicao, numero, grupo, grupo_descricao }` na ordem sorteada (1º ao
+`descricao`), `instantanea` (bool), `numeros[]` = `{ posicao, numero, grupo, grupo_descricao }` na ordem sorteada (1º ao
 último prêmio lançado). No JB `numero` é a milhar com 4 dígitos e o grupo vem da dezena final
 (01–04 = 1 Avestruz ... 97–00 = 25 Vaca). Nos jogos de dezenas `numero` tem 2 dígitos e `grupo` e
 `grupo_descricao` são `null`.
+
+A extração instantânea (`extracao_instantanea = 'S'`, `filtro_banca` 1) entra no JB como no
+legado: um sorteio por item de jogo instantâneo vendido, com 5 milhares e `instantanea: true`.
+Aparece só se estiver ligada à área do vendedor, como qualquer extração.
 
 Erros 422: `data inválida. Use AAAA-MM-DD`, `Data não pode ser posterior a hoje`,
 `Consulta limitada aos últimos 30 dias`, `filtro_banca inválido`, `extracao_id inválido`.

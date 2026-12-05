@@ -1244,6 +1244,13 @@ test('bilhete instantâneo: vendedor não cancela pelo app', function () {
 
 ### Task 4: Listagens para o app (tipo "Mod. Instantânea", modalidades e resultados)
 
+> **Feito em 2026-12-05.** Diferenças do texto abaixo, pela resposta 12 (2026-12-05): o sorteio
+> instantâneo **continua** nos resultados do app (`ResultadoSorteio::listar` não filtra a extração
+> instantânea) e cada resultado ganha `instantanea: bool`. O teste de resultados confere que o
+> sorteio da venda aparece no `recentes` com `instantanea: true`. `listar` também devolve
+> `qtd_max_palpites` (`int|null`, resposta 5). O commit saiu como
+> `feat(instantaneos): modalidades instantâneas no app e sorteio instantâneo nos resultados`.
+
 **Files:**
 - Modify: `app/service/rest/ModalidadeRestService.php` (`JOGOS`, `jogos`, `listar`)
 - Modify: `app/service/jb/ResultadoSorteio.php` (`listar`)
@@ -1260,7 +1267,7 @@ test('bilhete instantâneo: vendedor não cancela pelo app', function () {
     `qtd_premios: int` (vale em todo `listar`; nos outros jogos vem 5 e o app ignora).
   - `ResultadoSorteio::listar` ignora `e.extracao_instantanea = 'S'`.
 
-- [ ] **Step 1: Testes (falham primeiro):**
+- [x] **Step 1: Testes (falham primeiro):**
 
 ```php
 test('modalidades: instantâneos não aparecem no Jogo do Bicho, só no tipo 5', function () {
@@ -1302,19 +1309,19 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   O teste de `jogos` só confere a ausência quando desligado se não houver outra modalidade
   instantânea ativa no banco `teste`; conferir antes.
 
-- [ ] **Step 2: Rodar e ver falhar.**
-- [ ] **Step 3:** em `ModalidadeRestService`: `jogos()` já percorre `JOGOS`, então basta a linha 5
+- [x] **Step 2: Rodar e ver falhar.**
+- [x] **Step 3:** em `ModalidadeRestService`: `jogos()` já percorre `JOGOS`, então basta a linha 5
   (Task 3) e ajustar o docblock ("JB, Quininha, Seninha, Lotinha, Mod. Instantânea"). Em
   `listar`, somar `m.qtd_premios` no SELECT e `'qtd_premios' => (int) $row['qtd_premios']` no
   retorno; o `WHERE j.filtro_banca = :filtro` já separa os instantâneos. Em
   `ResultadoSorteio::listar`, `AND e.extracao_instantanea = 'N'` no WHERE.
-- [ ] **Step 4: Rodar:** PASS. Rodar também `bilhete-modalidades.test.php` e
+- [x] **Step 4: Rodar:** PASS. Rodar também `bilhete-modalidades.test.php` e
   `sorteio-rest.test.php`: o JB perdeu a MINST da lista.
-- [ ] **Step 5:** `api-contract.md`: `jogos` (tipo 5), `listar` (`filtro_banca` 5, `qtd_premios`,
+- [x] **Step 5:** `api-contract.md`: `jogos` (tipo 5), `listar` (`filtro_banca` 5, `qtd_premios`,
   instantâneos fora do 1) e `recentes` (sem a instantânea). Avisar em
   `../app-zooloo/docs/references/backend-zooloo.md`: o app deixa de marcar MINST como
   `nao_suportada` no JB (ela não vem mais ali) e ganha o card "Mod. Instantânea" na Home.
-- [ ] **Step 6: Commit** `feat(instantaneos): tipo de jogo Mod. Instantânea para o app e resultados sem a extração instantânea`.
+- [x] **Step 6: Commit** `feat(instantaneos): tipo de jogo Mod. Instantânea para o app e resultados sem a extração instantânea`.
 
 ### Task 5: Painel — menu JB → Instantânea, modalidades do JB, resultado, extração e relatórios
 
@@ -1474,3 +1481,7 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
 - 2026-12-05: **Task 3 concluída.** Venda pelo `registrar` sem `sorteio_id`, carrinho próprio,
   `detalhe` com `numeros_sorteados` e `premio_total`, `cancelar` bloqueado, contrato e aviso ao
   app. 13 testes em `bilhete-instantaneo.test.php`. `composer check` verde (238 de integração).
+- 2026-12-05: **Task 4 concluída.** `listar` com `filtro_banca` 5 (com `qtd_premios` e
+  `qtd_max_palpites`), instantâneos fora do JB, `jogos` com "Mod. Instantânea" por último e
+  `recentes` com o sorteio instantâneo marcado (`instantanea`). Contrato e aviso ao app.
+  `composer check` verde (241 de integração).

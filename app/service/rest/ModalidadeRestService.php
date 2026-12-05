@@ -58,7 +58,7 @@ class ModalidadeRestService {
      * Jogos que o app oferece na Home: int_jogo ativo com ao menos uma modalidade ativa e, nos
      * jogos de dezenas, cfg_parametros.ativo_<jogo> diferente de 'N' (sem parâmetros cadastrados
      * = ligado). Vale para a banca toda. Devolve [{filtro_banca, sigla, nome}] na ordem JB,
-     * Quininha, Seninha, Lotinha.
+     * Quininha, Seninha, Lotinha, Mod. Instantânea.
      */
     public static function jogos($param)
     {
@@ -94,7 +94,9 @@ class ModalidadeRestService {
     }
 
     /**
-     * Lista as modalidades cadastradas filtradas por filtro_banca (1=JB, 2=Quininha, 3=Seninha, 4=Lotinha).
+     * Lista as modalidades cadastradas filtradas por filtro_banca (1=JB, 2=Quininha, 3=Seninha,
+     * 4=Lotinha, 5=jogos instantâneos). Os instantâneos têm `filtro_banca` 5 no int_jogo, por isso
+     * não saem na lista do Jogo do Bicho.
      */
     public static function listar($param)
     {
@@ -120,6 +122,8 @@ class ModalidadeRestService {
                     m.multiplicador_colocacao_04,
                     m.multiplicador_colocacao_05,
                     m.qtd_dezenas_grade,
+                    m.qtd_premios,
+                    m.qtd_max_palpites,
                     m.ativo,
                     j.jogo_id,
                     j.filtro_banca,
@@ -181,6 +185,9 @@ class ModalidadeRestService {
                     // Quininha/Seninha/Lotinha: marcar qtd_dezenas dezenas de 01 a qtd_dezenas_grade.
                     'qtd_dezenas'                 => (int) $row['multiplicador'],
                     'qtd_dezenas_grade'           => (int) $row['qtd_dezenas_grade'],
+                    // Jogos instantâneos: colocação até qtd_premios; qtd_max_palpites null = sem limite.
+                    'qtd_premios'                 => (int) $row['qtd_premios'],
+                    'qtd_max_palpites'            => $row['qtd_max_palpites'] === null ? null : (int) $row['qtd_max_palpites'],
                 ];
             }
 
