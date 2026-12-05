@@ -165,7 +165,7 @@ apuração e a versão do app. Divisão:
 | **Administração › Parâmetros do Sistema** (`ParametrosSistemaForm`, nova) | só Master | todo o resto da tela atual: `ativo_modalidade`, `ativo_bilhetinho`, `ativo_instantaneo`, `ativo_quininha`, `ativo_seninha`, `ativo_lotinha`, `ativo_jb`, `limite_extracao`, `sena_inc_quina`, `sena_inc_quadra`, `quina_inc_quadra`, `quina_inc_terno`, `ativo_milharpremiada`, `valor_milharpremiada`, `coleta_data_inicio`, `app_versao_minima`, `app_versao_atual`, `app_url_apk` |
 
 `valor_bilhetinho` existe em `Parametros` mas não aparece em nenhuma tela hoje: entra na tela do
-Master. Coluna nova em `cfg_parametros` entra na tela do Master, a não ser que seja dado da banca.
+Master. `dias_prazo_premio` (pagamento de prêmio, 2026-12-04) também ficou na tela do Master. Coluna nova em `cfg_parametros` entra na tela do Master, a não ser que seja dado da banca.
 
 ### Escopo de dados do gerente
 
@@ -230,28 +230,57 @@ Regra de precedência: Master/Admin → sem restrição, mesmo que também estej
   Recomendação: a cada requisição para `vendedorIds()` (uma query curta), evita dado velho.
 - **D6.** Gerente pode cadastrar vendedor novo? Se sim, `area_id`/`coletor_id` forçados ao dele.
 
+### Respostas (2026-12-05)
+
+- **D1/D2:** o Administrador **tem** a tela de Usuários e cria administradores, gerentes e
+  vendedores. Não vê nem altera usuários Master. O Master vê todas as telas e pode tudo.
+  (Recomendações originais descartadas.) Feito com tela própria (`UsuarioList`/`UsuarioForm` +
+  `GestaoUsuarios`), não com a `SystemUserForm` do template, que atribui programas soltos e
+  qualquer grupo.
+- **D3:** o Gerente acessa:
+  - Cadastros › Gerente: só o próprio registro; não muda a área, mas muda login e senha.
+  - Cadastros › Vendedor: só os vendedores dele.
+  - Terminal (list e form): só os terminais dos vendedores dele.
+  - JB › Extração, JB › Modalidade, JB › Resultado, e as telas de Lotinha, Quininha e Seninha:
+    **somente leitura** (proposta aceita: são cadastros da banca inteira).
+  - Operacional e Relatórios: só dados da área dele.
+  - Configurações: não (só Administrador).
+- **D4:** telas do template (mensagens, drive, wiki, posts, notificações) desativadas para os
+  outros perfis; ficam só para o Master. `Template - Users` fica com tela inicial e perfil.
+- **D5:** recalcular a cada requisição.
+- **D6:** sim, mas só na área dele.
+- **Várias áreas por gerente:** sim, com área exclusiva (no máximo um gerente por área), em
+  `cfg_coletor_area`. No conflito do banco de dev (dois gerentes na área 1) ficou o
+  `Helder Gerente`; a migration usa a regra geral "fica o de menor `coletor_id`".
+- **Observação do usuário:** faltava a lista de Parâmetros do Sistema (`ParametrosSistemaList`).
+
+A seção "Escopo de dados do gerente" acima é a proposta original; o que valeu está em
+[permissoes.md](../../design-docs/permissoes.md) (escopo por área via `cfg_coletor_area`, sem
+`outras_areas`).
+
 ---
 
 ## Critérios de aceite
 
-- [ ] Fase 0: REST não executa classes fora de uma allowlist; teste prova que JWT de vendedor não
+- [x] Fase 0: REST não executa classes fora de uma allowlist; teste prova que JWT de vendedor não
       chama métodos estáticos de classes de tela (ex.: `AreaExtracaoList::onToggleStatus`).
-- [ ] Login `admin` (Master) vê todos os menus, inclusive Administração e Logs.
-- [ ] Usuário do grupo Administrador vê todos os menus de negócio e **não** vê Administração nem
+- [x] Login `admin` (Master) vê todos os menus, inclusive Administração e Logs.
+- [x] Usuário do grupo Administrador vê todos os menus de negócio e **não** vê Administração nem
       Logs; abrir `engine.php?class=SystemProgramList` (e cada `System*` restrito) dá "Permission denied".
-- [ ] Configurações › Parâmetros (Master e Administrador) mostra só dados da banca, mensagens,
+- [x] Configurações › Parâmetros (Master e Administrador) mostra só dados da banca, mensagens,
       Milhar Brinde e `qtde_num_mi/ci/mci`. Administração › Parâmetros do Sistema mostra o resto e
       só o Master abre; `engine.php?class=ParametrosSistemaForm` com Administrador dá "Permission
       denied". Salvar uma tela não altera os campos da outra, nem com POST forjado.
-- [ ] Gerente vê só os menus de D3; telas fora de D3 dão "Permission denied" por URL.
-- [ ] Gerente: combos, listas e relatórios trazem só áreas/vendedores do escopo; parâmetro forjado
+- [x] Gerente vê só os menus de D3; telas fora de D3 dão "Permission denied" por URL.
+- [x] Gerente: combos, listas e relatórios trazem só áreas/vendedores do escopo; parâmetro forjado
       (`area_id`/`vendedor_id`/`key` de outro gerente) não vaza nem altera dado — teste por tela.
-- [ ] Usuário no grupo Gerente sem `cad_coletor` ativo vê lista vazia.
-- [ ] Migration idempotente aplicada em `applications` e `teste`; registrada em `schema-banco.md`.
-- [ ] Toda classe nova de tela nasce cadastrada (checklist em `ARCHITECTURE.md`).
-- [ ] `docs/design-docs/` ganha `permissoes.md` (resumo da Parte 1 + perfis); `tech-debt.md` e
+- [x] Usuário no grupo Gerente sem `cad_coletor` ativo vê lista vazia.
+- [x] Migration idempotente aplicada em `applications` e `teste`; registrada em `schema-banco.md`.
+- [x] Toda classe nova de tela nasce cadastrada (checklist em `ARCHITECTURE.md`).
+- [x] `docs/design-docs/` ganha `permissoes.md` (resumo da Parte 1 + perfis); `tech-debt.md` e
       `comparativo-allsystem-zooloo.md` (linha "Restrição por perfil") atualizados.
-- [ ] `composer check` verde.
+- [x] `composer check` verde.
+- [ ] Teste manual no navegador com os 3 logins (Fase 4, passo 4). Feito só por HTTP (curl).
 
 ## Passos
 
@@ -374,3 +403,46 @@ Uma tela por vez, cada uma com teste de vazamento:
   (identificação, mensagens, Milhar Brinde e quantidades de MI/CI/MCI). Os outros campos (jogos
   ligados, regras de Quininha/Seninha, Milhar Premiada, coleta e versão do app) vão para
   Administração › Parâmetros do Sistema, só do Master.
+- 2026-12-05: **Fase 0 concluída.** `RestEndpoints::MAPA` (`app/service/rest/RestEndpoints.php`)
+  é a allowlist classe/método do `rest.php`; o resto responde 404. Ficaram de fora
+  `SystemUser*RestService`, `VendasJbRestService` (vazamento já listado no tech-debt),
+  `ApplicationAuthenticationRestService::getToken` e helpers públicos
+  (`ModalidadeRestService::jogoDesligado`). Os `SystemUser*RestService` não foram apagados (tech-debt).
+- 2026-12-05: **Fase 1 (sem o passo 5) concluída.** `2026-11-29_perfis_acesso.sql` aplicada em
+  `applications` e `teste`; constantes `MASTER_GROUP_ID`/`ADMIN_GROUP_ID`; teste
+  `tests/integration/perfis-acesso.test.php` (inclui toda ação do `menu.xml` nos grupos certos).
+  Extra: `AreaList`/`AreaForm` saíram do `Template - Users` (davam tela de negócio a qualquer
+  logado do grupo 2). Passo 5 (programas do Gerente) aguarda D3. Passo 7: nenhuma classe
+  secundária faltando de fato; `VendedorAdvancedForm` não existe e `GradeComissao*` são órfãs (tech-debt).
+- 2026-12-05: **Fase 1b concluída.** `ParametrosSistemaForm` nova (menu Administração, só Master);
+  `ParametrosForm` só com dados da banca. Gravação parcial por `Parametros::gravarCampos` (só as
+  colunas de `CAMPOS`, sempre na linha existente; id do POST ignorado). Teste
+  `tests/integration/parametros-form.test.php`. Para rodar os testes, foram aplicadas nos bancos
+  locais as migrations `2026-12-02_cfg_parametros_app_versao` e `2026-12-04_pagamento_premio`, que
+  estavam pendentes, e reaplicada `2026-12-01_modalidade_qtd_dezenas_grade` no `teste` (Lotinha
+  tinha voltado a 80).
+- 2026-12-05: **Decisões D1–D6 respondidas** (ver "Respostas") e **Fases 1 (passo 5), 2, 3 e 4
+  (menos o teste manual no navegador) concluídas.**
+  - Grupo Gerente com a lista de D3; `Template - Users` só com tela inicial e perfil; Administrador
+    ganha tela inicial, perfil e Configurações › Usuários (`UsuarioList`/`UsuarioForm`,
+    `GestaoUsuarios`): não vê nem altera usuário Master, atribui só Administrador/Gerente/Vendedor.
+  - `ParametrosSistemaList` (pedido do usuário); o menu abre a lista.
+  - Várias áreas por gerente com área exclusiva: migration `2026-12-05_gerente_areas.sql`,
+    `Gerente::gravarAreas`, campo Áreas no `GerenteForm`. A carteira da coleta
+    (`Coleta::pontos`) passa a ser "vendedores das áreas do gerente"; `outras_areas` saiu de uso.
+  - `EscopoAcesso` (por requisição) aplicado em Gerente, Vendedor, Terminal, nas 7 telas do
+    Operacional e nos 7 relatórios (consulta, combos e métodos por id). JB/Lotinha/Quininha/
+    Seninha, Sorteios Abertos e Descarrego ficam somente leitura para o gerente.
+  - Achado de segurança: `TStandardList` herda `onInlineEdit` e `Delete` públicos (gravar qualquer
+    campo/excluir qualquer registro pela URL). Agora `onInlineEdit` só para o Master e as exclusões
+    herdadas são negadas ao gerente (`EscopoAcesso::metodoLiberado`, chamado por
+    `SystemPermission`); `UsuarioList`, `ParametrosList` e `ParametrosSistemaList` sobrescrevem
+    `Delete`.
+  - `NavbarPorPermissao` esconde os atalhos do template que o perfil não abre.
+  - Menu: "Common pages" removido; Configurações › Usuários.
+  - Testes: `tests/integration/escopo-gerente.test.php`, `usuarios-admin.test.php`,
+    `perfis-acesso.test.php` (listas exatas por grupo) e `coleta.test.php` (carteira por área).
+    Smoke HTTP com três usuários temporários (Master, Administrador, Gerente) no banco de dev:
+    menus certos, telas fora do perfil e métodos de escrita negados com "Permissão negada".
+  - Doc: `docs/design-docs/permissoes.md` (com tutorial para criar um perfil novo).
+
