@@ -27,6 +27,7 @@ Detalhes: [docs/design-docs/golden-principles.md](docs/design-docs/golden-princi
 | Tabelas, prefixos, triggers | [docs/references/schema-banco.md](docs/references/schema-banco.md) |
 | Onde achar cada coisa no legado Java | [docs/references/legacy-allsystem.md](docs/references/legacy-allsystem.md) |
 | Binding de terminal/serial no login mobile | [docs/design-docs/terminal-binding.md](docs/design-docs/terminal-binding.md) |
+| Perfis do painel (Master, Administrador, Gerente), escopo por área, perfil novo | [docs/design-docs/permissoes.md](docs/design-docs/permissoes.md) |
 | Decisões de arquitetura (ADRs) | [docs/design-docs/adr/](docs/design-docs/adr/) |
 | Fluxo de trabalho com IA nos dois repos (planos, contrato, docs) | [docs/guia-trabalho-com-ia.md](docs/guia-trabalho-com-ia.md) |
 | O que está em andamento / feito | [docs/exec-plans/README.md](docs/exec-plans/README.md) |

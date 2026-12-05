@@ -48,8 +48,9 @@ final class Coleta
     }
 
     /**
-     * Pontos da carteira do coletor: vendedores ativos dele (`cad_vendedor.coletor_id`) e, se
-     * `outras_areas = 'S'`, os das áreas ativas em `cfg_coletor_area`.
+     * Pontos da carteira do coletor: vendedores ativos das áreas dele (`cfg_coletor_area` ativa).
+     * Mesma regra do escopo do gerente no painel (EscopoAcesso); cada área tem no máximo um
+     * gerente. `outras_areas` não é mais usado.
      *
      * @return array<int,string> vendedor_id => nome
      */
@@ -58,12 +59,11 @@ final class Coleta
         $stmt = $conn->prepare(
             "SELECT v.vendedor_id, v.nome FROM cad_vendedor v
              WHERE v.ativo = 'S'
-               AND (v.coletor_id = :cid
-                    OR (:outras = 'S' AND v.area_id IN (
-                        SELECT ca.area_id FROM cfg_coletor_area ca WHERE ca.coletor_id = :cid2 AND ca.ativo)))
+               AND v.area_id IN (
+                   SELECT ca.area_id FROM cfg_coletor_area ca WHERE ca.coletor_id = :cid AND ca.ativo)
              ORDER BY v.nome, v.vendedor_id"
         );
-        $stmt->execute([':cid' => $coletor['coletor_id'], ':outras' => $coletor['outras_areas'], ':cid2' => $coletor['coletor_id']]);
+        $stmt->execute([':cid' => $coletor['coletor_id']]);
 
         $pontos = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {

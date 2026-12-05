@@ -35,7 +35,7 @@ class GeralFinanceiroList extends TPage
         $data_ini = new TDate('data_ini');
         $data_fim = new TDate('data_fim');
         $tipo     = new TCombo('tipo');
-        $area_id  = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id  = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
 
         $data_ini->setMask('dd/mm/yyyy');
         $data_ini->setDatabaseMask('yyyy-mm-dd');
@@ -179,6 +179,10 @@ class GeralFinanceiroList extends TPage
                 $params[':filtro'] = (int) $filter['tipo'];
             }
 
+            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado.
+            if ($escopo = EscopoAcesso::condicaoArea('mov_jb.area_id', $params)) {
+                $where[] = $escopo;
+            }
             if (!empty($filter['area_id'])) {
                 $where[] = 'mov_jb.area_id = :area_id';
                 $params[':area_id'] = (int) $filter['area_id'];

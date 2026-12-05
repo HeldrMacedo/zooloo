@@ -32,7 +32,7 @@ class BilheteList extends TPage
         $this->form->setFormTitle('Listagem de Bilhetes Gerados');
 
         $data_ini    = new TDate('data_ini');
-        $area_id     = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id     = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $extracao_id = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
 
         $data_ini->setMask('dd/mm/yyyy');
@@ -157,6 +157,10 @@ class BilheteList extends TPage
                 ':data_fim'    => $data_fim,
             ];
 
+            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado.
+            if ($escopo = EscopoAcesso::condicaoArea('vmjb.area_id', $params)) {
+                $where[] = $escopo;
+            }
             if (!empty($filter['area_id'])) {
                 $where[] = 'vmjb.area_id = :area_id';
                 $params[':area_id'] = (int) $filter['area_id'];

@@ -4,6 +4,8 @@ use Adianti\Base\TStandardList;
 use Adianti\Control\TAction;
 use Adianti\Control\TPage;
 use Adianti\Core\AdiantiCoreApplication;
+use Adianti\Database\TCriteria;
+use Adianti\Database\TFilter;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
 use Adianti\Widget\Base\TElement;
@@ -50,6 +52,13 @@ class TerminalList extends TStandardList
         parent::addFilterField('multi_usuario', '=', 'multi_usuario');
         parent::setLimit(TSession::getValue(__CLASS__.'_limit') ?? 10);
 
+        // Gerente só vê terminais dos vendedores das áreas dele.
+        if (EscopoAcesso::restrito()) {
+            $criteria = new TCriteria;
+            $criteria->add(new TFilter('vendedor_id', 'IN', EscopoAcesso::vendedorIds() ?: [0]));
+            parent::setCriteria($criteria);
+        }
+
         parent::setAfterSearchCallback([$this, 'onAfterSearch']);
 
         $this->form = new BootstrapFormBuilder('form_search_terminal');
@@ -57,7 +66,7 @@ class TerminalList extends TStandardList
 
         $id = new TEntry('terminal_id');
         $serial = new TEntry('serial');
-        $vendedor = new TDBCombo('vendedor_id', 'permission', 'Vendedor', 'vendedor_id', 'nome', 'nome');
+        $vendedor = new TDBCombo('vendedor_id', 'permission', 'Vendedor', 'vendedor_id', 'nome', 'nome', EscopoAcesso::criteriaVendedor());
         $tipo = new TCombo('tipo');
         $tipo->addItems(['APP' => 'APP', 'POS' => 'POS', 'COLETOR' => 'Coletor']);
         $ativo = new TCombo('ativo');
@@ -234,6 +243,7 @@ class TerminalList extends TStandardList
             TTransaction::open('permission');
             $terminal = Terminal::find($param['terminal_id']);
             if ($terminal instanceof Terminal) {
+                EscopoAcesso::exigirVendedor($terminal->vendedor_id);
                 $terminal->ativo = $terminal->ativo == 'S' ? 'N' : 'S';
                 $terminal->store();
             }

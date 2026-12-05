@@ -11,12 +11,35 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       `app/config/application.php`; `REST_KEY = '123'` em `SystemUserRestService`. Mover para
       env e rotacionar (já estão no histórico do git).
 - [ ] CORS `['*']` e `debug` — garantir valores de produção por env.
+- [ ] **Cadastro público aberto:** `permission.user_register = '1'` em `app/config/application.php`
+      deixa qualquer pessoa criar usuário pela tela de login (`SystemRegistrationForm`, grupo
+      `default_groups = 2`). Hoje o grupo 2 só dá tela inicial e perfil, mas um painel de banca não
+      deveria aceitar cadastro anônimo. Decidir com o dono do produto e desligar.
 
 - [ ] **`VendasJbRestService::relVendasJb`/`getNsu`/`pegarDetalhesVendas` não escopam pelo vendedor
   autenticado:** aceitam `vendedor`, `area`, `combo` do cliente e leem `vw_vendajb` da banca inteira.
   Qualquer token válido (inclusive de vendedor) vê vendas de outros. O app **não** usa esses
   endpoints; relatórios do vendedor usam `CaixaRestService::resumo`. Escopar por `_auth` ou
-  restringir a perfil administrativo antes de qualquer uso pelo app.
+  restringir a perfil administrativo antes de qualquer uso pelo app. Hoje fora da allowlist do
+  `rest.php` (`RestEndpoints`): responde 404 até ser escopado.
+
+- [ ] **`VendedorList::onAdvanced` abre `VendedorAdvancedForm`, que não existe.** O botão dá erro.
+- [ ] **`VendedorForm::onSave` chama `clearParts()` no usuário** e recoloca só o grupo Vendedor:
+      um vendedor que também tinha outro perfil perde os outros grupos ao ser salvo. O
+      `GerenteForm` já foi corrigido (só acrescenta o grupo).
+- [ ] **Filtro "Área" do `GerenteList`** compara com `cad_coletor.area_id` (área principal), não
+      com todas as áreas de `cfg_coletor_area`. A coluna da lista já mostra todas.
+- [ ] **`cad_coletor.outras_areas`** não tem mais efeito (desde 2026-12-05 as áreas do gerente vêm
+      de `cfg_coletor_area`), mas ainda vai no login do app. Remover do payload e da tabela quando o
+      app deixar de ler.
+- [ ] **`system_user_area`** (legado, vazia) segue sem uso; não confundir com `cfg_coletor_area`.
+      Apagar.
+  Criar a tela ou remover a ação.
+- [ ] **`GradeComissaoList`/`GradeComissaoForm`/`GradeComissaoItensForm` órfãs:** existem em
+  `app/control/grade-comissao/`, mas não estão no `menu.xml` nem em `system_program` (ninguém
+  abre). Decidir: cadastrar (grupos 1 e 6) e pôr no menu, ou apagar.
+- [ ] **`SystemUserRestService`/`SystemUserGroupRestService`** e os scripts `rest/*.php` do
+  template: fora da allowlist do REST, sem uso. Apagar.
 
 - [ ] **Fechamento do dia (`mov_fechamento_dia`):** só bloqueia **venda**. Cancelamento de bilhete
       do dia já fechado continua permitido (o comprovante reimpresso é o retrato gravado no

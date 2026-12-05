@@ -7,18 +7,25 @@ use Adianti\Validator\TRequiredValidator;
 use Adianti\Widget\Base\TScript;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Dialog\TMessage;
+use Adianti\Widget\Form\TCheckGroup;
 use Adianti\Widget\Form\TCombo;
 use Adianti\Widget\Form\TEntry;
 use Adianti\Widget\Form\TForm;
 use Adianti\Widget\Form\TLabel;
 use Adianti\Widget\Form\TPassword;
-use Adianti\Widget\Wrapper\TDBCombo;
-use Adianti\Widget\Wrapper\TDBEntry;
 use Adianti\Wrapper\BootstrapFormBuilder;
 
+/**
+ * Cadastro de gerente (cad_coletor + system_users).
+ *
+ * Master/Administrador: cadastram qualquer gerente e escolhem as áreas dele (várias; só aparecem
+ * as áreas sem outro gerente, regra garantida em Gerente::gravarAreas e no banco).
+ * Gerente: só abre o próprio cadastro e só muda login e senha.
+ */
 class GerenteForm extends TPage
 {
     protected $form;
+    protected TCheckGroup $areas;
 
     public function __construct()
     {
@@ -29,151 +36,88 @@ class GerenteForm extends TPage
         $this->form->setFormTitle('Gerente');
         $this->form->enableClientValidation();
 
-        $id            = new TEntry('coletor_id');
-        $nome          = new TEntry('nome');
-        $login         = new TEntry('login');
-        $senha         = new TPassword('password');
+        $id              = new TEntry('coletor_id');
+        $nome            = new TEntry('nome');
+        $login           = new TEntry('login');
+        $senha           = new TPassword('password');
         $confirmar_senha = new TPassword('repassword');
-        $area_id = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $this->areas     = new TCheckGroup('areas');
+        $this->areas->setLayout('horizontal');
+        $this->areas->setUseButton();
         $ativo = new TCombo('ativo');
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);
         $ativo->setValue('S');
 
-        $btn = $this->form->addAction(_t('Save'), new TAction(array($this, 'onSave')), 'far:save');
+        $btn = $this->form->addAction(_t('Save'), new TAction([$this, 'onSave']), 'far:save');
         $btn->class = 'btn btn-sm btn-primary';
-
-        $this->form->addActionLink(_t('Clear'), new TAction(array($this, 'onEdit')), 'fa:eraser red');
 
         $id->setSize('50%');
         $id->setEditable(false);
         $nome->setSize('100%');
         $nome->forceUppercase();
-        $nome->addValidation('nome', new TRequiredValidator);
         $login->setSize('100%');
         $login->addValidation('login', new TRequiredValidator);
         $senha->setSize('100%');
         $confirmar_senha->setSize('100%');
-        $area_id->setSize('100%');
-        $area_id->addValidation('area_id', new TRequiredValidator);
         $ativo->setSize('100%');
+
+        $restrito = EscopoAcesso::restrito();
+        if ($restrito) {
+            // Gerente editando o próprio cadastro: só login e senha.
+            $nome->setEditable(false);
+            $ativo->setEditable(false);
+            $this->areas->setEditable(false);
+        } else {
+            $nome->addValidation('nome', new TRequiredValidator);
+            $this->form->addActionLink(_t('Clear'), new TAction([$this, 'onEdit']), 'fa:eraser red');
+        }
+
+        $this->carregarAreas(null);
 
         $this->form->addFields([new TLabel('Id')], [$id]);
         $this->form->addFields([new TLabel('Nome <span style="color:red;">*</span>')], [$nome], [new TLabel('Login <span style="color:red;">*</span>')], [$login]);
-        $this->form->addFields([new TLabel('Senha <span style="color:red;">*</span>')], [$senha], [new TLabel('Confirmar Senha <span style="color:red;">*</span>')], [$confirmar_senha]);
-        $this->form->addFields([new TLabel('Area <span style="color:red;">*</span>')], [$area_id], [new TLabel('Ativo')], [$ativo]);
+        $this->form->addFields([new TLabel('Senha')], [$senha], [new TLabel('Confirmar Senha')], [$confirmar_senha]);
+        $this->form->addFields([new TLabel('Ativo')], [$ativo]);
+        $this->form->addFields([new TLabel('Áreas <span style="color:red;">*</span>')], [$this->areas]);
+        if (!$restrito) {
+            $this->form->addContent(['<small class="text-muted">Só aparecem as áreas sem outro gerente.</small>']);
+        }
 
         $this->form->addHeaderActionLink(_t('Close'), new TAction([$this, 'onClose']), 'fa:times red');
 
         $container = new TVBox;
         $container->style = 'width: 100%';
-        //$container->add(new TXMLBreadCrumb('menu.xml', 'SystemUserList'));
         $container->add($this->form);
-
-        // add the container to the page
         parent::add($container);
     }
 
-    public function onSave($param) 
+    /** Opções de área: as livres e as do próprio gerente. */
+    private function carregarAreas(?int $coletor_id): void
+    {
+        TTransaction::open('permission');
+        $this->areas->addItems(Gerente::areasDisponiveis($coletor_id));
+        TTransaction::close();
+    }
+
+    public function onSave($param)
     {
         try
         {
             TTransaction::open('permission');
             $data = $this->form->getData();
+
+            if (EscopoAcesso::restrito()) {
+                $gerente = $this->salvarProprioAcesso($data, $param);
+            } else {
+                $gerente = $this->salvarCompleto($data, $param);
+            }
+
+            $this->carregarAreas((int) $gerente->coletor_id);
+            $data->coletor_id = $gerente->coletor_id;
+            $data->areas      = Gerente::areaIds((int) $gerente->coletor_id);
+            $data->password   = '';
+            $data->repassword = '';
             $this->form->setData($data);
-
-            $object = new SystemUser;
-            $object->fromArray((array) $data);
-            $object->name = $data->nome;
-            $object->email = $data->login . '@zooloo.com';
-            $object->frontpage_id = SystemUser::FRONTPAGE_ID;
-            $object->active = $data->ativo == 'S' ? 'Y' : 'N';
-
-            
-            if (!empty($data->coletor_id)) {
-                $gerente = Gerente::find($data->coletor_id);
-                $object->id = $gerente->usuario_id;
-            }
-
-            $senha = $object->password;
-
-            if( empty($object->login) )
-            {
-                throw new Exception(TAdiantiCoreTranslator::translate('The field ^1 is required', _t('Login')));
-            }
-
-            if (empty($param['area_id'])) {
-                throw new Exception("O campo região é obrigatório.");
-            }
-            
-             if( empty($object->id) )
-            {
-                if (SystemUser::newFromLogin($object->login) instanceof SystemUser)
-                {
-                    throw new Exception(_t('An user with this login is already registered'));
-                }
-                
-                // if (SystemUser::newFromEmail($object->email) instanceof SystemUser)
-                // {
-                //     throw new Exception(_t('An user with this e-mail is already registered'));
-                // }
-                
-                if ( empty($object->password) )
-                {
-                    throw new Exception(TAdiantiCoreTranslator::translate('The field ^1 is required', _t('Password')));
-                }
-                
-                $object->active = 'Y';
-            }
-
-             if( $object->password )
-            {
-                if( $object->password !== $param['repassword'] )
-                    throw new Exception(_t('The passwords do not match'));
-
-                $plainPassword = $object->password;
-
-                if ($object->id)
-                {
-                    SystemUserOldPassword::validate($object->id, $plainPassword);
-                }
-
-                $object->password = password_hash($plainPassword, PASSWORD_BCRYPT);
-            }
-            else
-            {
-                unset($object->password);
-                $plainPassword = null;
-            }
-
-            $object->store();
-
-            $userGerente = $object->getUserGerenteForUser();
-
-            
-            if( $userGerente )
-            {
-                $userGerente->fromArray((array) $data);
-                $userGerente->store();
-            }
-            else
-            {
-                $userGerente = new Gerente;
-                $userGerente->fromArray((array) $data);
-                $userGerente->usuario_id = $object->id;
-                $userGerente->store();
-            }
-
-            if (!empty($plainPassword))
-            {
-                SystemUserOldPassword::register($object->id, $plainPassword);
-            }
-            $object->clearParts();
-
-            $object->addSystemUserGroup( new SystemGroup(SystemGroup::GERENTE_GROUP_ID));
-
-            $data = new stdClass;
-            $data->id = $object->id;
-            TForm::sendData('form_gerente', $data);
 
             TTransaction::close();
             $pos_action = new TAction(['GerenteList', 'onReload']);
@@ -183,7 +127,120 @@ class GerenteForm extends TPage
         {
             new TMessage('error', $e->getMessage());
             TTransaction::rollback();
+            if (!empty($data)) {
+                $this->carregarAreas(!empty($data->coletor_id) ? (int) $data->coletor_id : null);
+                $this->form->setData($data);
+            }
         }
+    }
+
+    /** Master/Administrador: dados, áreas, ativo, login e senha. */
+    private function salvarCompleto(stdClass $data, array $param): Gerente
+    {
+        $this->form->validate();
+
+        $user = new SystemUser;
+        $gerente = null;
+        if (!empty($data->coletor_id)) {
+            $gerente = Gerente::find($data->coletor_id);
+            if (!$gerente) {
+                throw new BusinessException('Gerente não encontrado.');
+            }
+            if ($gerente->usuario_id) {
+                $user = new SystemUser($gerente->usuario_id);
+            }
+        }
+
+        $this->aplicarLoginSenha($user, $data, $param);
+        $user->name         = $data->nome;
+        $user->email        = $data->login . '@zooloo.com';
+        $user->frontpage_id = SystemUser::FRONTPAGE_ID;
+        $user->active       = ($data->ativo ?? 'S') === 'S' ? 'Y' : 'N';
+        $plain = $this->hashSenha($user);
+        $user->store();
+        if ($plain) {
+            SystemUserOldPassword::register($user->id, $plain);
+        }
+
+        if (!$gerente) {
+            $gerente = new Gerente;
+        }
+        $gerente->nome       = $data->nome;
+        $gerente->ativo      = $data->ativo ?? 'S';
+        $gerente->usuario_id = $user->id;
+        $gerente->store();
+
+        Gerente::gravarAreas((int) $gerente->coletor_id, (array) ($data->areas ?? []));
+
+        // Garante o grupo Gerente sem tirar os outros grupos do usuário.
+        if (!in_array(SystemGroup::GERENTE_GROUP_ID, $user->getSystemUserGroupIds(), false)) {
+            $user->addSystemUserGroup(new SystemGroup(SystemGroup::GERENTE_GROUP_ID));
+        }
+
+        return $gerente;
+    }
+
+    /** Gerente: só o próprio cadastro, e só login e senha. */
+    private function salvarProprioAcesso(stdClass $data, array $param): Gerente
+    {
+        $coletor_id = EscopoAcesso::coletorId();
+        $gerente = $coletor_id ? Gerente::find($coletor_id) : null;
+        if (!$gerente || !$gerente->usuario_id) {
+            throw new BusinessException(EscopoAcesso::MSG_FORA);
+        }
+        if (!empty($data->coletor_id) && (int) $data->coletor_id !== $coletor_id) {
+            throw new BusinessException(EscopoAcesso::MSG_FORA);
+        }
+
+        $user = new SystemUser($gerente->usuario_id);
+        $this->aplicarLoginSenha($user, $data, $param);
+        $plain = $this->hashSenha($user);
+        $user->store();
+        if ($plain) {
+            SystemUserOldPassword::register($user->id, $plain);
+        }
+
+        $data->nome  = $gerente->nome;
+        $data->ativo = $gerente->ativo;
+        return $gerente;
+    }
+
+    /** Copia login e senha (texto puro em $user->password; hashSenha cifra). */
+    private function aplicarLoginSenha(SystemUser $user, stdClass $data, array $param): void
+    {
+        $login = trim((string) ($data->login ?? ''));
+        if ($login === '') {
+            throw new Exception(TAdiantiCoreTranslator::translate('The field ^1 is required', _t('Login')));
+        }
+        $outro = SystemUser::where('login', '=', $login)->first();
+        if ($outro && (int) $outro->id !== (int) $user->id) {
+            throw new Exception(_t('An user with this login is already registered'));
+        }
+        $user->login = $login;
+
+        $senha = (string) ($data->password ?? '');
+        if ($senha === '' && empty($user->id)) {
+            throw new Exception(TAdiantiCoreTranslator::translate('The field ^1 is required', _t('Password')));
+        }
+        if ($senha !== '' && $senha !== (string) ($param['repassword'] ?? '')) {
+            throw new Exception(_t('The passwords do not match'));
+        }
+        $user->password = $senha !== '' ? $senha : null;
+    }
+
+    /** @return string|null senha em texto (para o histórico) ou null se não mudou */
+    private function hashSenha(SystemUser $user): ?string
+    {
+        $plain = $user->password;
+        if (!$plain) {
+            unset($user->password);
+            return null;
+        }
+        if ($user->id) {
+            SystemUserOldPassword::validate($user->id, $plain);
+        }
+        $user->password = password_hash($plain, PASSWORD_BCRYPT);
+        return $plain;
     }
 
     public function onReload($param) {}
@@ -192,12 +249,22 @@ class GerenteForm extends TPage
     {
         try
         {
-            if (isset($param['key']))
+            $key = $param['key'] ?? null;
+            if (EscopoAcesso::restrito()) {
+                // Gerente só abre o próprio cadastro, qualquer que seja a key.
+                $key = EscopoAcesso::coletorId();
+                if (!$key) {
+                    throw new BusinessException(EscopoAcesso::MSG_FORA);
+                }
+            }
+
+            if ($key)
             {
-                $key = $param['key'];
                 TTransaction::open('permission');
                 $object = new Gerente($key);
-                $object->login = $object->get_usuario()->login;
+                $object->login = $object->get_usuario()->login ?? '';
+                $object->areas = Gerente::areaIds((int) $key);
+                $this->carregarAreas((int) $key);
                 $this->form->setData($object);
                 TTransaction::close();
             }

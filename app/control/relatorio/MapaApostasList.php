@@ -36,7 +36,7 @@ class MapaApostasList extends TPage
 
         $data_ini    = new TDate('data_ini');
         $data_fim    = new TDate('data_fim');
-        $area_id     = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id     = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $extracao_id = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
         $ordem       = new TCombo('ordem');
 
@@ -177,6 +177,11 @@ class MapaApostasList extends TPage
                 ':extracao_id'   => (int) $filter['extracao_id'],
                 ':modalidade_id' => (int) $filter['modalidade_id']
             ];
+
+            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado.
+            if ($escopo = EscopoAcesso::condicaoArea('j.area_id', $params)) {
+                $where_sub[] = $escopo;
+            }
 
             if (!empty($filter['area_id'])) {
                 $where_sub[] = "j.area_id = :area_id";

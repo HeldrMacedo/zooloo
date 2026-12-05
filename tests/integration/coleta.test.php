@@ -485,28 +485,47 @@ test('rest coleta: reenvio depois que o ponto saiu da carteira devolve o recibo 
     });
 });
 
-test('rest coleta: outras_areas = S inclui os pontos das áreas ativas de cfg_coletor_area', function () {
+test('rest coleta: a carteira são os vendedores das áreas ativas do coletor (cfg_coletor_area)', function () {
     $pdo = fx_pdo();
     $v = fx_vendedor($pdo);
     $outro = (int) $pdo->query("SELECT coletor_id FROM cad_coletor WHERE ativo = 'S' AND usuario_id IS NOT NULL AND coletor_id <> {$v['coletor_id']} ORDER BY coletor_id LIMIT 1")->fetchColumn();
-    $original = $pdo->query("SELECT outras_areas FROM cad_coletor WHERE coletor_id = {$outro}")->fetchColumn();
-    $enxerga = fn(): bool => in_array($v['vendedor_id'], array_column(ColetaRestService::saldos(['_auth' => ct_auth(ct_usuario_coletor(false))])['pontos'], 'vendedor_id'), true);
+    $enxerga = fn(?int $usuario): bool => in_array($v['vendedor_id'], array_column(ColetaRestService::saldos(['_auth' => ct_auth($usuario)])['pontos'], 'vendedor_id'), true);
 
-    $stmt = $pdo->prepare("INSERT INTO cfg_coletor_area (coletor_id, area_id, ativo, nome) VALUES (?, ?, ?, 'TC-area') RETURNING coletor_area_id");
-    $stmt->execute([$outro, $v['area_id'], 'true']);
-    $caId = (int) $stmt->fetchColumn();
+    $dono = $pdo->prepare('SELECT coletor_area_id FROM cfg_coletor_area WHERE coletor_id = ? AND area_id = ? AND ativo');
+    $dono->execute([$v['coletor_id'], $v['area_id']]);
+    $donoCaId = (int) $dono->fetchColumn();
+    assertTrue($donoCaId > 0, 'o coletor do vendedor das fixtures tem a área dele em cfg_coletor_area');
+
+    assertSameValue(true, $enxerga(null), 'dono da área enxerga o ponto');
+    assertSameValue(false, $enxerga(ct_usuario_coletor(false)), 'outro coletor não enxerga');
+
+    // A área passa para o outro coletor (uma área tem no máximo um gerente ativo).
+    $antes = $pdo->prepare('SELECT ativo FROM cfg_coletor_area WHERE coletor_id = ? AND area_id = ?');
+    $antes->execute([$outro, $v['area_id']]);
+    $antes = $antes->fetchColumn();
+    $stmt = $pdo->prepare(
+        "INSERT INTO cfg_coletor_area (coletor_id, area_id, ativo, nome) VALUES (?, ?, true, 'TC-area')
+         ON CONFLICT (coletor_id, area_id) DO UPDATE SET ativo = true RETURNING coletor_area_id"
+    );
+    $pdo->prepare('UPDATE cfg_coletor_area SET ativo = false WHERE coletor_area_id = ?')->execute([$donoCaId]);
+    $caId = null;
     try {
-        $pdo->prepare("UPDATE cad_coletor SET outras_areas = 'N' WHERE coletor_id = ?")->execute([$outro]);
-        assertSameValue(false, $enxerga(), 'outras_areas = N ignora cfg_coletor_area');
-
-        $pdo->prepare("UPDATE cad_coletor SET outras_areas = 'S' WHERE coletor_id = ?")->execute([$outro]);
-        assertSameValue(true, $enxerga(), 'outras_areas = S + área ativa');
+        $stmt->execute([$outro, $v['area_id']]);
+        $caId = (int) $stmt->fetchColumn();
+        assertSameValue(true, $enxerga(ct_usuario_coletor(false)), 'novo dono da área enxerga o ponto');
+        assertSameValue(false, $enxerga(null), 'antigo dono deixa de enxergar');
 
         $pdo->prepare('UPDATE cfg_coletor_area SET ativo = false WHERE coletor_area_id = ?')->execute([$caId]);
-        assertSameValue(false, $enxerga(), 'área inativa não entra');
+        assertSameValue(false, $enxerga(ct_usuario_coletor(false)), 'área inativa não entra');
     } finally {
-        $pdo->prepare('DELETE FROM cfg_coletor_area WHERE coletor_area_id = ?')->execute([$caId]);
-        $pdo->prepare('UPDATE cad_coletor SET outras_areas = ? WHERE coletor_id = ?')->execute([$original === false ? null : $original, $outro]);
+        if ($caId === null) {
+            // INSERT falhou: nada a desfazer no vínculo do outro coletor.
+        } elseif ($antes === false) {
+            $pdo->prepare('DELETE FROM cfg_coletor_area WHERE coletor_area_id = ?')->execute([$caId]);
+        } else {
+            $pdo->prepare('UPDATE cfg_coletor_area SET ativo = ? WHERE coletor_area_id = ?')->execute([$antes ? 'true' : 'false', $caId]);
+        }
+        $pdo->prepare('UPDATE cfg_coletor_area SET ativo = true WHERE coletor_area_id = ?')->execute([$donoCaId]);
     }
 });
 

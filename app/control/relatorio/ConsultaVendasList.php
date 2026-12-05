@@ -38,9 +38,9 @@ class ConsultaVendasList extends TPage
 
         $data_ini   = new TDate('data_ini');
         $data_fim   = new TDate('data_fim');
-        $area_id    = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id    = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $extracao_id = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
-        $vendedor_id = new TDBCombo('vendedor_id', 'permission', 'Vendedor', 'vendedor_id', 'nome');
+        $vendedor_id = new TDBCombo('vendedor_id', 'permission', 'Vendedor', 'vendedor_id', 'nome', 'nome', EscopoAcesso::criteriaVendedor());
         $situacao   = new TCombo('situacao');
         $nsu        = new TEntry('nsu');
 
@@ -184,6 +184,11 @@ class ConsultaVendasList extends TPage
             $where  = ['1=1'];
             $params = [];
 
+            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado (inclusive NSU).
+            if ($escopo = EscopoAcesso::condicaoArea('area_id', $params)) {
+                $where[] = $escopo;
+            }
+
             // Modo NSU exclusivo
             if (!empty($filter['nsu'])) {
                 $where[] = 'nsu = :nsu';
@@ -251,7 +256,7 @@ class ConsultaVendasList extends TPage
             $venda = $stmt->fetch(\PDO::FETCH_OBJ);
             TTransaction::close();
 
-            if (!$venda) {
+            if (!$venda || !EscopoAcesso::podeArea($venda->area_id)) {
                 throw new Exception('Venda não encontrada.');
             }
 

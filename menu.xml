@@ -154,6 +154,10 @@
                 <icon>fas:user-cog fa-fw</icon>
                 <action>ParametrosList</action>
             </menuitem>
+            <menuitem label="Usuários">
+                <icon>fas:users fa-fw</icon>
+                <action>UsuarioList</action>
+            </menuitem>
         </menu>
     </menuitem>
     <menuitem label="Relatórios">
@@ -232,6 +236,10 @@
                   <icon>fas:cog fa-fw</icon>
                   <action>SystemPreferenceForm#method=onEdit</action>
               </menuitem>
+              <menuitem label='Parâmetros do Sistema'>
+                  <icon>fas:cogs fa-fw</icon>
+                  <action>ParametrosSistemaList</action>
+              </menuitem>
         </menu>
     </menuitem>
     
@@ -270,23 +278,6 @@
                   <icon>fas:code fa-fw</icon>
                   <action>SystemSessionVarsView</action>
               </menuitem>
-        </menu>
-    </menuitem>
-        
-    <menuitem label='Common pages'>
-        <menu>
-            <menuitem label='Common page 1'>
-                <icon></icon>
-                <action>CommonPage</action>
-            </menuitem>
-            <menuitem label='Common page 2'>
-                <icon></icon>
-                <action>CommonPage</action>
-            </menuitem>
-            <menuitem label='Common page 3'>
-                <icon></icon>
-                <action>CommonPage</action>
-            </menuitem>
         </menu>
     </menuitem>
     

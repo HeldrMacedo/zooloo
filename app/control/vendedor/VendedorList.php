@@ -52,6 +52,11 @@ class VendedorList extends TStandardList
         parent::addFilterField('exibe_comissao', '=', 'exibe_comissao');
         parent::addFilterField('exibe_premiacao', '=', 'exibe_premiacao');
 
+        // Gerente só vê os vendedores das áreas dele.
+        if (EscopoAcesso::restrito()) {
+            parent::setCriteria(EscopoAcesso::aplicarArea(new TCriteria));
+        }
+
         parent::setAfterSearchCallback([$this, 'onAfterSearch']);
 
         parent::setLimit(TSession::getValue(__CLASS__.'_limit') ?? 10);
@@ -63,6 +68,10 @@ class VendedorList extends TStandardList
         $criteriaArea->add(new TFilter('ativo', '=', 'S'));
         $criteriaColetor = new TCriteria;
         $criteriaColetor->add(new TFilter('ativo', '=', 'S'));
+        EscopoAcesso::aplicarArea($criteriaArea);
+        if (EscopoAcesso::restrito()) {
+            $criteriaColetor->add(new TFilter('coletor_id', '=', EscopoAcesso::coletorId() ?? 0));
+        }
 
         $id = new TEntry('vendedor_id');
         $nome = new TEntry('nome');
@@ -347,6 +356,7 @@ class VendedorList extends TStandardList
         {
             TTransaction::open('permission');
             $vendedor = Vendedor::find($param['vendedor_id']);
+            EscopoAcesso::exigirVendedor($param['vendedor_id'] ?? 0);
             if ($vendedor instanceof Vendedor) {
                 $vendedor->ativo = $vendedor->ativo == 'S' ? 'N' : 'S';
                 $vendedor->store();
@@ -378,6 +388,7 @@ class VendedorList extends TStandardList
         {
             TTransaction::open('permission');
             $vendedor = Vendedor::find($param['vendedor_id']);
+            EscopoAcesso::exigirVendedor($param['vendedor_id'] ?? 0);
             TTransaction::close();
 
             if ($vendedor) {
@@ -397,6 +408,7 @@ class VendedorList extends TStandardList
         {
             TTransaction::open('permission');
             $vendedor = Vendedor::find($param['vendedor_id']);
+            EscopoAcesso::exigirVendedor($param['vendedor_id'] ?? 0);
             
             if ($vendedor) {
                 // Verificar se pode deletar (baseado na lógica Java)

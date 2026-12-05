@@ -34,6 +34,7 @@ class TerminalForm extends TPage
         $serial = new TEntry('serial');
         $criteriaVendedor = new TCriteria;
         $criteriaVendedor->add(new TFilter('ativo', '=', 'S'));
+        EscopoAcesso::aplicarArea($criteriaVendedor); // gerente: só vendedores das áreas dele
         $vendedor_id = new TDBCombo(
             'vendedor_id',
             'permission',
@@ -101,6 +102,16 @@ class TerminalForm extends TPage
                 throw new Exception('Serial deve ter no máximo 60 caracteres.');
             }
 
+            // Escopo: gerente só mexe em terminal de vendedor dele, e só para vendedor dele.
+            if (!empty($data->terminal_id)) {
+                $atual = Terminal::find($data->terminal_id);
+                if (!$atual) {
+                    throw new Exception('Terminal não encontrado.');
+                }
+                EscopoAcesso::exigirVendedor($atual->vendedor_id);
+            }
+            EscopoAcesso::exigirVendedor($data->vendedor_id ?? 0);
+
             // Unicidade de serial
             $repo = new TRepository('Terminal');
             $criteria = new TCriteria;
@@ -141,6 +152,7 @@ class TerminalForm extends TPage
             TTransaction::open('permission');
             if (!empty($param['key'])) {
                 $object = new Terminal($param['key']);
+                EscopoAcesso::exigirVendedor($object->vendedor_id);
                 $this->form->setData($object);
             } else {
                 $this->form->clear();

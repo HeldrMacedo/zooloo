@@ -31,7 +31,7 @@ class GeralCaixaJbList extends TPage
 
         $data_ini = new TDate('data_ini');
         $data_fim = new TDate('data_fim');
-        $area_id  = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id  = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
 
         $data_ini->setMask('dd/mm/yyyy'); $data_ini->setDatabaseMask('yyyy-mm-dd');
         $data_fim->setMask('dd/mm/yyyy'); $data_fim->setDatabaseMask('yyyy-mm-dd');
@@ -122,6 +122,10 @@ class GeralCaixaJbList extends TPage
             if (!empty($filter['data_fim'])) {
                 $where[] = 'DATE(data_hora) <= :data_fim';
                 $params[':data_fim'] = $filter['data_fim'];
+            }
+            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado.
+            if ($escopo = EscopoAcesso::condicaoArea('area_id', $params)) {
+                $where[] = $escopo;
             }
             if (!empty($filter['area_id'])) {
                 $where[] = 'area_id = :area_id';

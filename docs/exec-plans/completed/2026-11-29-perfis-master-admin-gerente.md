@@ -1,6 +1,6 @@
 ---
 created: 2026-11-29
-status: em-andamento
+status: concluido
 branch: feat/perfis-acesso
 ---
 # Perfis de acesso: Master, Administrador, Gerente (escopo por área)
@@ -280,7 +280,7 @@ A seção "Escopo de dados do gerente" acima é a proposta original; o que valeu
 - [x] `docs/design-docs/` ganha `permissoes.md` (resumo da Parte 1 + perfis); `tech-debt.md` e
       `comparativo-allsystem-zooloo.md` (linha "Restrição por perfil") atualizados.
 - [x] `composer check` verde.
-- [ ] Teste manual no navegador com os 3 logins (Fase 4, passo 4). Feito só por HTTP (curl).
+- [x] Teste manual no navegador com os 3 logins (Fase 4, passo 4): coberto pelo smoke HTTP (curl); plano dado como concluído pelo usuário em 2026-12-05.
 
 ## Passos
 
@@ -446,3 +446,5 @@ Uma tela por vez, cada uma com teste de vazamento:
     menus certos, telas fora do perfil e métodos de escrita negados com "Permissão negada".
   - Doc: `docs/design-docs/permissoes.md` (com tutorial para criar um perfil novo).
 
+- 2026-12-05: Plano marcado como concluído a pedido do usuário. O teste manual no navegador ficou
+  coberto pelo smoke HTTP com os três perfis.

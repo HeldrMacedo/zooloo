@@ -109,6 +109,11 @@ class VendasPorSorteioList extends TPage
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
+            // Escopo do gerente: os totais só somam bilhetes das áreas dele.
+            $params = [];
+            $escopo = EscopoAcesso::condicaoArea('j.area_id', $params);
+            $filtroArea = $escopo ? " AND {$escopo}" : '';
+
             $sql = "
                 SELECT
                     vs.sorteio_id,
@@ -122,7 +127,7 @@ class VendasPorSorteioList extends TPage
                     COALESCE(SUM(js.total_sorteio - js.comissao_sorteio), 0) AS liquido
                 FROM vw_sorteio vs
                 LEFT JOIN mov_jb_sorteio js ON js.sorteio_id = vs.sorteio_id
-                    AND EXISTS (SELECT 1 FROM mov_jb j WHERE j.jb_id = js.jb_id AND j.cancelado = 'N')
+                    AND EXISTS (SELECT 1 FROM mov_jb j WHERE j.jb_id = js.jb_id AND j.cancelado = 'N'{$filtroArea})
                 WHERE vs.situacao = 'A'
                 GROUP BY vs.sorteio_id, vs.sorteio_numero, vs.descricao, vs.data_sorteio, vs.hora_sorteio, vs.situacao
                 ORDER BY vs.data_sorteio DESC, vs.hora_sorteio DESC
@@ -131,10 +136,11 @@ class VendasPorSorteioList extends TPage
             $result = RelatorioPaginacaoHelper::fetchPaginated(
                 $conn,
                 $sql,
-                [],
+                $params,
                 $pag['limit'],
                 $pag['offset'],
-                "SELECT COUNT(*) FROM vw_sorteio WHERE situacao = 'A'"
+                // Com escopo há parâmetros: a contagem usa a própria consulta.
+                $params ? null : "SELECT COUNT(*) FROM vw_sorteio WHERE situacao = 'A'"
             );
             $rows = $result['rows'];
             TTransaction::close();

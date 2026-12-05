@@ -4,6 +4,8 @@ use Adianti\Base\TStandardList;
 use Adianti\Control\TAction;
 use Adianti\Control\TPage;
 use Adianti\Core\AdiantiCoreApplication;
+use Adianti\Database\TCriteria;
+use Adianti\Database\TFilter;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
 use Adianti\Widget\Base\TElement;
@@ -45,6 +47,13 @@ class GerenteList extends TStandardList
         parent::addFilterField('nome', 'like', 'nome');
         parent::addFilterField('area_id', '=', 'area_id');
         parent::addFilterField('ativo', '=', 'ativo');
+
+        // Gerente só vê o próprio cadastro.
+        if (EscopoAcesso::restrito()) {
+            $criteria = new TCriteria;
+            $criteria->add(new TFilter('coletor_id', '=', EscopoAcesso::coletorId() ?? 0));
+            parent::setCriteria($criteria);
+        }
 
         parent::setAfterSearchCallback([$this, 'onAfterSearch']);
 
@@ -94,7 +103,7 @@ class GerenteList extends TStandardList
             $div->add($label);
             return $div;
         });
-        $column_area = new TDataGridColumn('area->descricao', 'Area', 'left', '30%');
+        $column_area = new TDataGridColumn('areas_descricao', 'Áreas', 'left', '30%');
         $column_ativo = new TDataGridColumn('ativo', 'Ativo', 'center', '10%');
         $column_ativo->setTransformer(function($value, $object, $row) {
             $class = ($value=='N') ? 'danger' : 'success';

@@ -46,7 +46,7 @@ class ParametrosList extends TStandardList
         parent::setLimit(TSession::getValue(__CLASS__.'_limit') ?? 10);
 
         $this->form = new BootstrapFormBuilder('form_search_parametros_list');
-        $this->form->setFormTitle('Parâmetros do Sistema');
+        $this->form->setFormTitle('Parâmetros');
 
         $nome_banca = new TEntry('nome_banca');
 
@@ -222,5 +222,9 @@ class ParametrosList extends TStandardList
         }
     }
 
-    
+    /** Exclusão herdada de TStandardList (chamável pela URL): bloqueada nesta tela. */
+    public function Delete($param)
+    {
+        new TMessage('error', 'Não é possível excluir o registro de parâmetros do sistema.');
+    }
 }

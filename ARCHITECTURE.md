@@ -93,10 +93,27 @@ class Xxx extends TRecord {            // model
 }
 ```
 
+### Tela nova (checklist)
+
+- Cadastrar a classe em `system_program` (inclusive forms/janelas abertos por botão) e ligar aos
+  grupos `Master` (1) e `Administrador` (6) — `SystemGroup::MASTER_GROUP_ID`/`ADMIN_GROUP_ID`.
+  Tela do framework ou de configuração crítica: só no Master. Classe fora de `system_program` =
+  "Permission denied" para todo mundo. O teste `tests/integration/perfis-acesso.test.php` cobra
+  que toda ação do `menu.xml` esteja nos grupos certos.
+- Tela que o Gerente (4) também abre: incluir na lista do grupo 4 da migration de perfis e em
+  `PA_GERENTE` do teste. Se mostra dados por área ou vendedor, aplicar `EscopoAcesso` na consulta,
+  nos combos e em todo método que recebe id (detalhes em `docs/design-docs/permissoes.md`). Se é só
+  consulta para o gerente, incluir em `EscopoAcesso::SOMENTE_LEITURA_GERENTE`.
+- Coluna nova em `cfg_parametros`: decidir a tela (`ParametrosForm::CAMPOS`, dado da banca, ou
+  `ParametrosSistemaForm::CAMPOS`, o resto).
+- Perfis, escopo do gerente e como criar um perfil novo: `docs/design-docs/permissoes.md`.
+
 ## REST
 
 `rest.php` chama `Classe::metodo`. `login`, `refreshToken` e `AppVersaoRestService::info` são
-públicos; o resto exige `Authorization: Bearer <jwt>` (ou Basic com `rest_key`, legado). Resposta:
+públicos; o resto exige `Authorization: Bearer <jwt>` (ou Basic com `rest_key`, legado). Só roda
+o par classe/método listado em `RestEndpoints::MAPA` (`app/service/rest/RestEndpoints.php`);
+o resto é 404. Resposta:
 `{ "status": "success"|"error", "data": ... }`. Detalhes em `docs/references/api-contract.md`.
 
 ## Onde mora a regra de negócio

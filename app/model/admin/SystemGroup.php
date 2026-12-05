@@ -14,8 +14,10 @@ class SystemGroup extends TRecord
     const TABLENAME  = 'system_group';
     const PRIMARYKEY = 'id';
     const IDPOLICY   = 'max'; // {max, serial}
+    const MASTER_GROUP_ID = 1;
     const GERENTE_GROUP_ID = 4;
     const VENDEDOR_GROUP_ID = 5;
+    const ADMIN_GROUP_ID = 6;
     
     /**
      * Constructor method

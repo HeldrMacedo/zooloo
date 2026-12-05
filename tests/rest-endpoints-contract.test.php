@@ -29,3 +29,71 @@ test('test-login-api.php cobre fluxo completo de autenticação', function () {
     assertContainsText("'method' => 'refreshToken'", $content);
     assertContainsText("'method' => 'logout'", $content);
 });
+
+require_once __DIR__ . '/../app/service/rest/RestEndpoints.php';
+
+test('REST allowlist: endpoints usados pelo app passam', function () {
+    $permitidos = [
+        ['ApplicationAuthenticationRestService', 'login'],
+        ['ApplicationAuthenticationRestService', 'refreshToken'],
+        ['ApplicationAuthenticationRestService', 'logout'],
+        ['ApplicationAuthenticationRestService', 'trocarSenha'],
+        ['AppVersaoRestService', 'info'],
+        ['BilheteRestService', 'registrar'],
+        ['BilheteRestService', 'lista'],
+        ['PremioRestService', 'pagar'],
+        ['SorteioRestService', 'abertos'],
+        ['ModalidadeRestService', 'jogos'],
+        ['ResultadoRestService', 'recentes'],
+        ['CaixaRestService', 'resumo'],
+        ['FechamentoDiaRestService', 'fechar'],
+        ['ColetaRestService', 'lancar'],
+        ['VendedorRestService', 'me'],
+        ['TerminalRestService', 'registrar'],
+    ];
+    foreach ($permitidos as [$classe, $metodo]) {
+        assertTrue(RestEndpoints::permitido($classe, $metodo), "{$classe}::{$metodo} deveria ser permitido");
+    }
+});
+
+test('REST allowlist: classes de tela, do template e helpers são recusados', function () {
+    $recusados = [
+        ['AreaExtracaoList', 'onToggleStatus'],
+        ['ParametrosForm', 'onSave'],
+        ['SystemUserRestService', 'store'],
+        ['SystemUserRestService', 'loadAll'],
+        ['SystemUserGroupRestService', 'store'],
+        ['VendasJbRestService', 'relVendasJb'],
+        ['ApplicationAuthenticationRestService', 'getToken'],
+        ['ModalidadeRestService', 'jogoDesligado'],
+        ['BilheteRestService', 'naoExiste'],
+        ['TTransaction', 'open'],
+        ['', ''],
+        ['bilheterestservice', 'registrar'],
+    ];
+    foreach ($recusados as [$classe, $metodo]) {
+        assertTrue(!RestEndpoints::permitido($classe, $metodo), "{$classe}::{$metodo} deveria ser recusado");
+    }
+});
+
+test('REST allowlist: todo endpoint permitido existe de fato como método público estático', function () {
+    foreach (RestEndpoints::MAPA as $classe => $metodos) {
+        $arquivo = $classe === 'ApplicationAuthenticationRestService'
+            ? __DIR__ . '/../app/service/auth/ApplicationAuthenticationRestService.php'
+            : __DIR__ . "/../app/service/rest/{$classe}.php";
+        $fonte = file_get_contents($arquivo);
+        assertTrue($fonte !== false, "arquivo de {$classe}");
+        foreach ($metodos as $metodo) {
+            assertTrue(
+                (bool) preg_match('/public\s+static\s+function\s+' . preg_quote($metodo, '/') . '\s*\(/', $fonte),
+                "{$classe}::{$metodo} não é public static"
+            );
+        }
+    }
+});
+
+test('rest.php consulta a allowlist antes de executar', function () {
+    $content = file_get_contents(__DIR__ . '/../rest.php');
+    assertContainsText('RestEndpoints::permitido($class, $method)', $content);
+    assertTrue(strpos($content, 'class_exists($class) && method_exists($class, $method)') === false, 'rest.php não pode executar qualquer classe existente');
+});

@@ -35,14 +35,14 @@
 | Tela allsystem | Zooloo | Status | Lógica / gaps principais |
 |---|---|---|---|
 | **Área** | `AreaList` / `AreaForm` | **Implementado** | CRUD completo; paridade de campos (`descricao`, `ativo`) |
-| **Setorista/Coletor** | `GerenteList` / `GerenteForm` | **Parcial** | Cria `SystemUser` + grupo GERENTE. **Faltam no form:** `acesso_web`, `outras_areas`. Bug: campo senha `'password '` (espaço). Multi-área do setorista não existe |
+| **Setorista/Coletor** | `GerenteList` / `GerenteForm` | **Parcial** | Cria `SystemUser` + grupo GERENTE. **Faltam no form:** `acesso_web`, `outras_areas`. Bug: campo senha `'password '` (espaço). Multi-área: feito (campo Áreas) |
 | **Vendedor** | `VendedorList` / `VendedorForm` | **Parcial** | Cria usuário + grupo VENDEDOR; cascade área→coletor. `observacao` existe mas **não vai pro layout**. Flags de reimpressão avançadas sem UI |
 | **Extração** | `ExtracaoList` / `ExtracaoForm` | **Parcial** | Dias da semana, hora, calc_sorteio. **Faltam:** `ultimo_sorteio_numero`, `gerar_restante`, `limite_palpite` condicional, validação “ativo ⇒ ≥1 dia”, auto `premiacao_maxima` pelo calc |
 | **Modalidade** | `ModalidadeList` / `ModalidadeForm` | **Parcial** | Multiplicador e limites ok. **Faltam:** max prêmio diário/poule; possível bug de bind `multiplicadorColocacao01` vs `multiplicador_colocacao_01` |
 | **Terminal** | só model `Terminal.php` | **Não implementado** | Sem Form/List/menu. Model sem `area_id` |
 | **Grade Comissão + Itens** | `grade-comissao/*` | **Implementado (fora do menu)** | CRUD + validações; **não está no `menu.xml`** |
 | **Vendedor Comissão Modalidade** | — | **Não implementado** | Tabela `cfg_vendedor_mod_comissao` sem tela (diferente de Área Comissão) |
-| **Setorista Área** | — | **Não implementado** | `cfg_coletor_area` / multi-área do setorista ausente; quebra hierarquia operacional |
+| **Setorista Área** | `GerenteForm` (campo Áreas) | **OK** (2026-12-05) | Gerente com várias áreas em `cfg_coletor_area`; no máximo um gerente por área. `outras_areas` saiu de uso |
 | **Modalidade Bilhetinho** | só model | **Não implementado** | Sem tela de multiplicadores por colocação |
 
 ### Detalhamento — Cadastros
@@ -117,11 +117,11 @@ Zooloo: apenas model (sem `area_id`).
 Tabela `CFG_VENDEDOR_MOD_COMISSAO` (modalidade, área, vendedor opcional = TODOS, comissão).  
 Não confundir com **Área Comissão Modalidade** (já existe).
 
-#### 1.9 Setorista Área — Não implementado
+#### 1.9 Setorista Área — Implementado (2026-12-05)
 
-- Tabela `cfg_coletor_area`.
-- Usado no legado para filtrar áreas do coletor e coletores por área no vendedor.
-- Sem isso, `outras_areas` no gerente não tem efeito prático.
+- Tabela `cfg_coletor_area`, editada no `GerenteForm` (várias áreas; área exclusiva de um gerente).
+- Filtra as áreas e vendedores que o gerente vê no painel (`EscopoAcesso`) e a carteira da coleta.
+- Diferença do legado: `outras_areas` não é mais usado; o gerente vê sempre as áreas dele.
 
 #### 1.10 Modalidade Bilhetinho — Não implementado
 
@@ -289,8 +289,8 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 | Tema | allsystem | zooloo |
 |---|---|---|
 | Filtro tipo de jogo (`filtro_banca`) | Combo JOGOS/QUI/SEN/BIL em várias telas | Quase sempre ausente |
-| Restrição por perfil (coletor/setorista) | Áreas filtradas | Combos globais na maioria |
-| Multi-área do setorista | `cfg_coletor_area` | Inexistente |
+| Restrição por perfil (coletor/setorista) | Áreas filtradas | Gerente: combos, listas e relatórios filtrados pelas áreas dele (`EscopoAcesso`) |
+| Multi-área do setorista | `cfg_coletor_area` | `GerenteForm` (área exclusiva por gerente) |
 | Export PDF | Descarrego | Não |
 | Ações mutáveis | Cancelar, pagar palpite, descarregar, alterar data | Só pagar (sorteio) em Premiação |
 | Service layer | `*Service` + native SQL no backend | SQL no próprio controller `TPage` |
@@ -337,7 +337,7 @@ Local: `app/service/rest/`
 ### Alto
 
 5. **Terminal** — cadastro completo (Form/List + menu; incluir `area_id`)
-6. **Setorista Área** + campos `acesso_web` / `outras_areas` no Gerente
+6. ~~**Setorista Área**~~ (feito em 2026-12-05); falta `acesso_web` no Gerente
 7. **Vendedor Comissão Modalidade**
 8. **Geral Financeiro** — prêmio de terceiros / pagador real
 
@@ -370,7 +370,7 @@ Local: `app/service/rest/`
 | Cadastros básicos (Área, configs CRUD)? | **Quase** — área e configs boas; gerente/vendedor/extração/modalidade parciais |
 | Operacional “de banca”? | **Incompleto** — consulta, descarrego e premiação são os maiores furos |
 | Apuração de prêmio (ganhadores)? | **No banco (OK)** — compartilhada via triggers |
-| Bilhetinho / Terminal / Setorista multi-área? | **Não implementados** no admin |
+| Bilhetinho / Terminal / Setorista multi-área? | Bilhetinho **não implementado**; setorista multi-área feito (2026-12-05) |
 
 ---
 
@@ -436,7 +436,7 @@ Relatórios
 | Terminal | CRUD | — |
 | Grade comissão | CRUD | CRUD (+ validações) |
 | Vend. com. mod. | CRUD | — |
-| Setorista área | INSERT/DELETE `cfg_coletor_area` | — |
+| Setorista área | INSERT/DELETE `cfg_coletor_area` | `Gerente::gravarAreas` (via `GerenteForm`) |
 | Mod. bilhetinho | update multiplicador | — |
 
 ---

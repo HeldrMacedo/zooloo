@@ -100,7 +100,8 @@ class AdiantiRestServer
                 }
             }
 
-            if (class_exists($class) && method_exists($class, $method))
+            // Só classes/métodos da allowlist; o resto (telas, template, helpers) é 404.
+            if (RestEndpoints::permitido($class, $method) && is_callable([$class, $method]))
             {
                 $response = call_user_func([$class, $method], $request);
             }

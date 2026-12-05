@@ -14,6 +14,8 @@ ApplicationTranslator::setLanguage( TSession::getValue('user_language'), true );
 
 if ( TSession::getValue('logged') )
 {
+    NavbarPorPermissao::aplicar();
+
     if (isset($_REQUEST['template']) AND $_REQUEST['template'] == 'iframe')
     {
         $content = file_get_contents("app/templates/{$theme}/iframe.html");

@@ -27,6 +27,11 @@ class SystemPermission
         
         if (!empty($method))
         {
+            // Zooloo: telas somente leitura do gerente (EscopoAcesso::SOMENTE_LEITURA_GERENTE).
+            if ($has_program_permission && !$is_public && !EscopoAcesso::metodoLiberado($class, $method))
+            {
+                return false;
+            }
             return ( ($has_program_permission || $is_public) && !$has_method_restriction );
         }
         else // just class

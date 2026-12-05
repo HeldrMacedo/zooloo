@@ -41,9 +41,9 @@ class PremiacaoList extends TPage
 
         $data_ini    = new TDate('data_ini');
         $data_fim    = new TDate('data_fim');
-        $area_id     = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id     = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $extracao_id = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
-        $vendedor_id = new TDBCombo('vendedor_id', 'permission', 'Vendedor', 'vendedor_id', 'nome');
+        $vendedor_id = new TDBCombo('vendedor_id', 'permission', 'Vendedor', 'vendedor_id', 'nome', 'nome', EscopoAcesso::criteriaVendedor());
         $pago        = new TCombo('pago');
         $nsu         = new TEntry('nsu');
 
@@ -170,6 +170,11 @@ class PremiacaoList extends TPage
             $where  = ["v.sorteado = 'S'", "v.cancelado = 'N'"];
             $params = [];
 
+            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado (inclusive NSU).
+            if ($escopo = EscopoAcesso::condicaoArea('v.area_id', $params)) {
+                $where[] = $escopo;
+            }
+
             if (!empty($filter['nsu'])) {
                 $where[] = 'v.nsu = :nsu';
                 $params[':nsu'] = (int) $filter['nsu'];
@@ -252,9 +257,10 @@ class PremiacaoList extends TPage
 
             TTransaction::open('permission');
             $item = new MovJbSorteio($jb_sorteio_id);
+            $jb   = !empty($item->jb_id) ? new MovJb($item->jb_id) : null;
             TTransaction::close();
 
-            if (!$item || empty($item->jb_sorteio_id)) {
+            if (!$item || empty($item->jb_sorteio_id) || !$jb || !EscopoAcesso::podeArea($jb->area_id)) {
                 throw new Exception('Premiação não encontrada.');
             }
 
@@ -284,6 +290,7 @@ class PremiacaoList extends TPage
             TTransaction::open('permission');
             $item = new MovJbSorteio($param['jb_sorteio_id']);
             $jb   = new MovJb($item->jb_id);
+            EscopoAcesso::exigirArea($jb->area_id);
 
             // Mesma regra do app (prazo, cancelado, já pago); paga todos os premiados do bilhete.
             $comprovante = PagamentoPremio::pagar(

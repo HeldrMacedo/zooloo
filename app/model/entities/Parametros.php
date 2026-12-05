@@ -48,4 +48,38 @@ class Parametros extends TRecord
         parent::addAttribute('app_url_apk');
         parent::addAttribute('dias_prazo_premio');
     }
+
+    /** A única linha de cfg_parametros (ou null se a banca ainda não cadastrou). Exige transação aberta. */
+    public static function unica(): ?Parametros
+    {
+        $linha = self::where('parametros_id', '>', 0)->orderBy('parametros_id')->first();
+        return $linha ?: null;
+    }
+
+    /**
+     * Grava só as colunas $campos, lidas de $dados, na única linha de cfg_parametros.
+     *
+     * Duas telas editam a mesma linha (ParametrosForm e ParametrosSistemaForm), cada uma com as
+     * suas colunas. O UPDATE leva apenas $campos: o resto do POST (forjado ou não) e as colunas da
+     * outra tela ficam intocados. O id do POST é ignorado; vale sempre a linha existente.
+     *
+     * @param bool $criar se não existe linha: true cria (tela da banca), false lança exceção
+     */
+    public static function gravarCampos(array $campos, object $dados, bool $criar): Parametros
+    {
+        $existente = self::unica();
+        if (!$existente && !$criar) {
+            throw new Exception('Cadastre os Parâmetros primeiro (Configurações › Parâmetros).');
+        }
+
+        $registro = new Parametros;
+        if ($existente) {
+            $registro->parametros_id = $existente->parametros_id;
+        }
+        foreach ($campos as $campo) {
+            $registro->$campo = $dados->$campo ?? null;
+        }
+        $registro->store();
+        return $registro;
+    }
 }

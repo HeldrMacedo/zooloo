@@ -51,7 +51,8 @@ class VendedorForm extends TPage
         $uf = new TCombo('uf');
 
          // Relacionamentos
-        $area_id = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao');
+        // Gerente só escolhe áreas dele; o gerente do vendedor é sempre o gerente da área.
+        $area_id = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $coletor_id = new TDBCombo('coletor_id', 'permission', 'Gerente', 'coletor_id', 'nome', 'nome');
     
         // Configurações financeiras
@@ -119,7 +120,6 @@ class VendedorForm extends TPage
         $nome->addValidation('Nome', new TRequiredValidator);
         $login->addValidation('Login', new TRequiredValidator);
         $area_id->addValidation('Área', new TRequiredValidator);
-        $coletor_id->addValidation('Gerente', new TRequiredValidator);
         $comissao->addValidation('Comissão', new TRequiredValidator);
         $limite_venda->addValidation('Limite de Venda', new TRequiredValidator);
         $exibe_premiacao->addValidation('Exibe Premiação', new TRequiredValidator);
@@ -204,25 +204,16 @@ class VendedorForm extends TPage
             {
                 TTransaction::open('permission');
                 
-                // Filtrar setoristas pela área selecionada
-                $criteria = new TCriteria;
-                $criteria->add(new TFilter('area_id', '=', $param['area_id']));
-                $criteria->add(new TFilter('ativo', '=', 'S'));
-                
-                $setoristas = new TRepository('Gerente');
-                $objects = $setoristas->load($criteria, FALSE);
-                
-                $options = array();
-                if ($objects)
-                {
-                    foreach ($objects as $object)
-                    {
-                        $options[$object->coletor_id] = $object->nome;
-                    }
+                // Uma área tem no máximo um gerente (cfg_coletor_area): ele é o setorista.
+                $options = [];
+                if ($coletor = Gerente::daArea((int) $param['area_id'])) {
+                    $options[$coletor] = Gerente::find($coletor)->nome;
                 }
-                
+
                 TCombo::reload('form_vendedor', 'coletor_id', $options);
-                TQuickForm::enableField('form_vendedor', 'coletor_id');
+                if ($options) {
+                    TForm::sendData('form_vendedor', (object) ['coletor_id' => array_key_first($options)]);
+                }
                 TTransaction::close();
             }
         }
@@ -257,9 +248,18 @@ class VendedorForm extends TPage
                 throw new Exception('O campo Área é obrigatório.');
             }
 
+            // Escopo: gerente só grava vendedor das áreas dele, e só para áreas dele.
+            if (!empty($data->vendedor_id))
+            {
+                EscopoAcesso::exigirVendedor($data->vendedor_id);
+            }
+            EscopoAcesso::exigirArea($data->area_id);
+
+            // O setorista é o gerente da área; o valor do POST é ignorado.
+            $data->coletor_id = Gerente::daArea((int) $data->area_id);
             if (empty($data->coletor_id))
             {
-                throw new Exception('O campo Setorista é obrigatório.');
+                throw new Exception('A área escolhida não tem gerente. Vincule um gerente à área primeiro.');
             }
 
             // Validação de senha
@@ -363,6 +363,7 @@ class VendedorForm extends TPage
             {
                 $key = $param['key'];
                 TTransaction::open('permission');
+                EscopoAcesso::exigirVendedor($key);
                 $object = new Vendedor($key);
                 
                 // Carregar dados do usuário

@@ -32,7 +32,7 @@ class ApuracaoList extends TPage
         $this->form->setFormTitle('Apuração');
 
         $data        = new TDate('data');
-        $area_id     = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id     = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $extracao_id = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
 
         $data->setMask('dd/mm/yyyy');
@@ -143,6 +143,10 @@ class ApuracaoList extends TPage
                 ':data_fim'    => $data_fim,
             ];
 
+            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado.
+            if ($escopo = EscopoAcesso::condicaoArea('a.area_id', $params)) {
+                $where[] = $escopo;
+            }
             if (!empty($filter['area_id'])) {
                 $where[] = 'a.area_id = :area_id';
                 $params[':area_id'] = (int) $filter['area_id'];

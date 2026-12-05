@@ -33,7 +33,7 @@ class MovimentoVendasVendedorList extends TPage
 
         $data_ini      = new TDate('data_ini');
         $data_fim      = new TDate('data_fim');
-        $area_id       = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id       = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', 'apresentacao');
 
         $data_ini->setMask('dd/mm/yyyy');
@@ -162,6 +162,10 @@ class MovimentoVendasVendedorList extends TPage
                 ':data_fim'    => $data_fim,
             ];
 
+            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado.
+            if ($escopo = EscopoAcesso::condicaoArea('mb.area_id', $params)) {
+                $where[] = $escopo;
+            }
             if (!empty($filter['area_id'])) {
                 $where[] = 'mb.area_id = :area_id';
                 $params[':area_id'] = (int) $filter['area_id'];

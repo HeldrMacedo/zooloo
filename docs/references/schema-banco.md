@@ -21,20 +21,29 @@
 
 **Cadastro:**
 - `cad_area` — áreas (area_id, descricao, complemento, ativo)
-- `cad_vendedor` — vendedores (área + coletor, limites e permissões operacionais do app)
-- `cad_coletor` — coletores/gerentes (área, pode ter acesso_web)
+- `cad_vendedor` — vendedores (área + coletor, limites e permissões operacionais do app);
+  `coletor_id` segue o gerente da área (`Gerente::gravarAreas`)
+- `cad_coletor` — coletores/gerentes. As áreas do gerente ficam em `cfg_coletor_area`; `area_id`
+  é só a área principal (a menor), mantida por compatibilidade. `outras_areas` não é mais usado.
 - `cad_extracao` — extrações com dias da semana, hora_limite, premiacao_maxima
 - `cad_modalidade` — modalidades (vinculadas a `int_jogo`, com multiplicadores)
 - `cad_terminal` — terminais de venda (ver `docs/design-docs/terminal-binding.md`)
 
 **Configuração:**
 - `cfg_area_extracao` — extrações ativas por área
+- `cfg_coletor_area` — áreas de cada gerente (várias por gerente; no máximo um gerente ativo por
+  área: índice único parcial `uq_coletor_area_area_ativa`). Fonte do escopo do gerente no painel
+  (`EscopoAcesso`) e da carteira da coleta (`Coleta::pontos`). Ver `docs/design-docs/permissoes.md`.
 - `cfg_area_cotacao` — multiplicador de premiação por área/extração/modalidade
 - `cfg_area_limite` — limite de aposta por área/modalidade
 - `cfg_area_comissao_modalidade` — comissão por área/modalidade
 - `cfg_palpite_cotado` — cotação especial para palpites específicos
 - `cfg_extracao_descarga` — limite de descarga por extração/modalidade
-- `cfg_parametros` — parâmetros gerais da banca
+- `cfg_parametros` — parâmetros gerais da banca (uma linha só). Duas telas editam colunas
+  disjuntas: `ParametrosForm::CAMPOS` (Configurações › Parâmetros: dados da banca, mensagens,
+  Milhar Brinde, `qtde_num_*`) e `ParametrosSistemaForm::CAMPOS` (Administração › Parâmetros do
+  Sistema, só Master: o resto). Coluna nova: incluir em uma das duas listas (teste
+  `parametros-form` falha se ficar fora).
 - `cfg_grade_comissao` / `cfg_grade_comissao_itens` — grade de comissão
 
 **Movimento:**
@@ -105,7 +114,7 @@
   em `applications` e `teste`). Cria também `mov_coleta_chave_excluida` (PK `(coletor_id,
   chave_idempotencia)`: chave de lançamento excluído continua consumida) e
   `cfg_parametros.coleta_data_inicio` (início do saldo da coleta; `NULL` = todo o histórico; editável
-  em Parâmetros do Sistema). **Aplicar antes de publicar o código** que a usa e **preencher
+  em Administração › Parâmetros do Sistema). **Aplicar antes de publicar o código** que a usa e **preencher
   `coleta_data_inicio`** antes de liberar o módulo (sem ela, o saldo soma todo o histórico de vendas).
 
 - `app/migrations/2026-12-01_mov_jb_chave_idempotencia.sql` — venda idempotente:
@@ -144,6 +153,25 @@
   com as três `NULL`. `cfg_parametros.dias_prazo_premio integer NOT NULL DEFAULT 6` (prazo contado
   da data do sorteio; editável em Parâmetros do Sistema). Idempotente; aplicada em `applications` e
   `teste`. **Aplicar antes de publicar o código**: sem as colunas, `situacao`/`pagar` falham com 500.
+
+- `app/migrations/2026-11-29_perfis_acesso.sql` — perfis do painel web (sem schema novo, só dados
+  de `system_*`): grupo 1 vira `Master` (todos os programas); cria o grupo 6 `Administrador` (todo
+  programa que não começa com `System`, mais tela inicial e perfil, menos `CommonPage` e
+  `ParametrosSistemaForm`/`ParametrosSistemaList`); grupo 4 `Gerente` recebe a lista exata da
+  decisão D3; `Template - Users` fica só com tela inicial e perfil; cadastra
+  `ParametrosSistemaForm`, `ParametrosSistemaList`, `UsuarioList` e `UsuarioForm`; apaga o grupo 3
+  (`Application - Programs`). Ids novos por `MAX(id)+n` (tabelas sem sequence). Idempotente;
+  aplicada em `applications` e `teste`. Usuários logados precisam entrar de novo.
+
+- `app/migrations/2026-12-05_gerente_areas.sql` — gerente com várias áreas, área exclusiva:
+  copia `cad_coletor.area_id` para `cfg_coletor_area`; vínculo de gerente inativo fica inativo;
+  área com mais de um gerente ativo fica com o de menor `coletor_id` (os outros vínculos são
+  apagados); cria os índices únicos `uq_coletor_area_par (coletor_id, area_id)` e
+  `uq_coletor_area_area_ativa (area_id) WHERE ativo`; acerta `cad_coletor.area_id` (menor área ou
+  `NULL`) e `cad_vendedor.coletor_id` (gerente da área). Idempotente; aplicada em `applications` e
+  `teste`. **Rodar antes do código**: a carteira da coleta passa a vir só de `cfg_coletor_area` e,
+  sem a cópia, todo coletor fica sem pontos. **Conferir antes em produção** quais áreas têm mais de
+  um gerente (`SELECT area_id, count(*) FROM cad_coletor WHERE ativo = 'S' GROUP BY 1 HAVING count(*) > 1`).
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

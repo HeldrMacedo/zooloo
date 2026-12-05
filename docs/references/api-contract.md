@@ -73,6 +73,12 @@ Doc completa do fluxo (diagrama, checklist de produção):
 
 ## Serviços de negócio (`app/service/rest/`)
 
+**Allowlist:** `rest.php` só executa os pares classe/método de `RestEndpoints::MAPA`
+(`app/service/rest/RestEndpoints.php`). Qualquer outro (classe de tela, CRUD do template,
+helper público, `ApplicationAuthenticationRestService::getToken`) responde **404**
+`Endpoint not found`, mesmo com token válido ou `rest_key`. Endpoint novo precisa entrar no mapa
+e nesta tabela.
+
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
 | `BilheteRestService` | `registrar`, `validar`, `porChave`, `porAutorizacao`, `cancelar`, `detalhe`, `repetir`, `lista` | todos |
@@ -85,8 +91,8 @@ Doc completa do fluxo (diagrama, checklist de produção):
 | `ColetaRestService` | `saldos`, `lancamentos`, `lancar`, `excluir` | em desenvolvimento (app: menu → Coleta, só coletor) |
 | `VendedorRestService` | `me` | sim (menu → Conta → Meu perfil); sem vendedor ativo = 422 |
 | `TerminalRestService` | `registrar` | não |
-| `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não |
-| `SystemUserRestService`, `SystemUserGroupRestService` | CRUD do template Adianti | não |
+| `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não; **fora da allowlist** (404) |
+| `SystemUserRestService`, `SystemUserGroupRestService` | CRUD do template Adianti | não; **fora da allowlist** (404) |
 | `AppVersaoRestService` | `info` | sim (público, sem Bearer) |
 
 ### `CaixaRestService::resumo`
@@ -117,8 +123,10 @@ Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma 
 
 ### `ColetaRestService`
 
-Coleta do **coletor/gerente** (`cad_coletor`) sobre os pontos (vendedores) da carteira dele
-(`cad_vendedor.coletor_id`; com `outras_areas = 'S'`, também as áreas ativas em `cfg_coletor_area`).
+Coleta do **coletor/gerente** (`cad_coletor`) sobre os pontos (vendedores) da carteira dele: os
+vendedores ativos das áreas do gerente (`cfg_coletor_area` ativa; cada área tem no máximo um
+gerente). Desde 2026-12-05 `outras_areas` não tem mais efeito e `cad_vendedor.coletor_id` segue o
+gerente da área (migration `2026-12-05_gerente_areas.sql`).
 Usuário que não é coletor ativo recebe 422 `Acesso restrito ao coletor.`. Regras e fórmulas em
 `app/service/jb/Coleta.php`; o app só exibe o que volta. Params planos (não usa o envelope `data`);
 `data` é sempre `YYYY-MM-DD` (padrão hoje no servidor).

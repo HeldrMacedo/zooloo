@@ -41,7 +41,7 @@ class DescarregoList extends TPage
         $this->form->setFormTitle('Descarrego');
 
         $data          = new TDate('data');
-        $area_id       = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
+        $area_id       = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $extracao_id   = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
         $tipo_consulta = new TCombo('tipo_consulta');
 
@@ -214,6 +214,17 @@ class DescarregoList extends TPage
             $data_sorteio = !empty($filter['data']) ? $filter['data'] : date('Y-m-d');
             $extracao_id  = (int) $filter['extracao_id'];
             $area_id      = !empty($filter['area_id']) ? (int) $filter['area_id'] : null;
+
+            // Escopo do gerente: a consulta filtra uma área só; tem de ser uma das dele.
+            if (EscopoAcesso::restrito()) {
+                $areas = EscopoAcesso::areaIds();
+                if (!$area_id && count($areas) === 1) {
+                    $area_id = $areas[0];
+                }
+                if (!$area_id || !EscopoAcesso::podeArea($area_id)) {
+                    throw new Exception('Escolha uma das suas áreas.');
+                }
+            }
 
             $sql = self::getDescarregoQuery($consultar_processados, $consulta_agrupados, !empty($area_id));
 
