@@ -39,8 +39,18 @@ test('JogoInstantaneo: recusa palpite fora do formato do jogo', function () {
     assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', ['5']), 'Grupo inválido: 5');
 });
 
-test('JogoInstantaneo: milhar 0000 não é sorteada (igual ao legado), então não é vendida', function () {
-    assertThrows(fn () => JogoInstantaneo::validarPalpites('MINST', ['0000']), 'A milhar 0000 não é sorteada');
+test('JogoInstantaneo: milhar 0000 é vendida (o sorteio vai de 0000 a 9999)', function () {
+    assertSameValue(['0000'], JogoInstantaneo::validarPalpites('MINST', ['0000']));
+});
+
+test('JogoInstantaneo: aposta com todos os resultados do jogo é recusada', function () {
+    $dezenas = array_map(fn ($i) => str_pad((string) $i, 2, '0', STR_PAD_LEFT), range(0, 99));
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('DINST', $dezenas), 'todos os palpites possíveis');
+    assertSameValue(99, count(JogoInstantaneo::validarPalpites('DINST', array_slice($dezenas, 1))));
+    $grupos = array_map(fn ($g) => str_pad((string) $g, 2, '0', STR_PAD_LEFT), range(1, 25));
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', $grupos), 'todos os palpites possíveis');
+    $centenas = array_map(fn ($i) => str_pad((string) $i, 3, '0', STR_PAD_LEFT), range(0, 999));
+    assertThrows(fn () => JogoInstantaneo::validarPalpites('CINST', $centenas), 'todos os palpites possíveis');
 });
 
 test('JogoInstantaneo: recusa item sem palpite e palpite repetido', function () {

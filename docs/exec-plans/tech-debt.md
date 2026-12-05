@@ -64,7 +64,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] **Lock global das vendas instantâneas** (`pg_advisory_xact_lock` em
       `func_sorteio_milhar_instanaea`) serializa todas as vendas instantâneas da banca para a
       soma diária da trava não correr. Revisar se o volume crescer (lock por jogo, por exemplo).
-- [ ] **Jogos instantâneos ignoram `cfg_area_extracao`:** vendem em toda área, igual ao legado.
+      Uma aposta que quase sempre ganha acima da trava (ex.: 99 dezenas do 1º ao 5º) esgota as 100
+      tentativas e segura o lock por ~10 s; a cobertura total já é recusada no PHP.
+- [ ] **Jogos instantâneos ignoram `cfg_area_extracao`:** vendem e mostram o resultado em toda
+      área, igual ao legado.
 - [ ] **Pule reduzida dos instantâneos** (`bitPuleReduzidaJI` no app-base): decisão do app, sem
       campo no backend.
 - [ ] **Liga/desliga dos instantâneos é um só** (`cfg_parametros.ativo_instantaneo`) para os

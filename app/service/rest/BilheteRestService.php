@@ -107,6 +107,11 @@ class BilheteRestService
             }
 
             self::exigirCarrinhoSeparado(!empty($instantaneos), !empty($sorteiosMap));
+            if ($instantaneos && $chave === null)
+            {
+                // Sem a chave, o reenvio de uma venda cuja resposta se perdeu sortearia de novo.
+                throw new BusinessException('Bilhete instantâneo precisa da chave_idempotencia.');
+            }
             self::validarLimiteVenda($vendedor, $totalBilhete);
 
             if ($instantaneos)

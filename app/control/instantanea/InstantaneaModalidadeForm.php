@@ -16,7 +16,7 @@ use Adianti\Wrapper\BootstrapFormBuilder;
 /**
  * Cadastro de uma modalidade instantânea (JB > Instantânea). Uma por jogo instantâneo; o jogo não
  * muda depois de gravado. Os dois limites diários são a trava da banca: acima deles o sorteio
- * instantâneo é refeito até sair sem prêmio (ver func_trg_mov_bilhete_palpites_mist).
+ * instantâneo é refeito até sair sem prêmio (ver func_sorteio_milhar_instanaea).
  */
 class InstantaneaModalidadeForm extends TPage
 {
@@ -66,7 +66,7 @@ class InstantaneaModalidadeForm extends TPage
         $this->form->addFields([new TLabel('Apresentação' . $obrigatorio)], [$apresentacao]);
         $this->form->addFields([new TLabel('Multiplicador' . $obrigatorio)], [$multiplicador]);
         $this->form->addFields([new TLabel('Qtd prêmios (1 a 10)' . $obrigatorio)], [$qtd_premios]);
-        $this->form->addFields([new TLabel('Máx. palpites por bilhete')], [$qtd_max_palpites]);
+        $this->form->addFields([new TLabel('Máx. palpites por aposta')], [$qtd_max_palpites]);
         $this->form->addFields([new TLabel('Limite palpite')], [$limite_palpite]);
         $this->form->addFields([new TLabel('Limite descarga')], [$limite_descarga]);
         $this->form->addFields([new TLabel('Máx. prêmios diários' . $obrigatorio . $trava)], [$max_diario]);

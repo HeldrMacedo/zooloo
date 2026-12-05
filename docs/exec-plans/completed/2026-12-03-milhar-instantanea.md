@@ -1,6 +1,6 @@
 ---
 created: 2026-12-03
-status: em-andamento
+status: concluido
 branch: feat/jogos-instantaneos
 app: (a criar em ../app-zooloo/docs/exec-plans/active/ depois do contrato da Task 3)
 ---
@@ -280,7 +280,9 @@ Prevalecem sobre as decisões acima e sobre o texto das Tasks; ajustar cada Task
 10. App não cancela bilhete instantâneo. No painel, só Master e Administrador cancelam (o Gerente
     não).
 11. Igual ao legado, mantendo só as correções que evitam erro: fuso SP, teto de tentativas e
-    lock (confirmado em 2026-12-05). A milhar `0000` continua fora do sorteio, como no legado; a
+    lock (confirmado em 2026-12-05). A milhar `0000` continua fora do sorteio, como no legado
+    (**mudou depois do code review, 2026-12-05:** o sorteio vai de `0000` a `9999`; ver
+    `2026-12-05-instantaneos-correcoes-review.md`); a
     extração duplicada é barrada pelo toggle (item 4).
 12. **Muda a decisão 12.** O sorteio instantâneo aparece na lista de resultados e nos relatórios,
     como no legado, inclusive no app (`ResultadoRestService::recentes`). No painel, o resultado
@@ -1528,3 +1530,6 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   `premiacao_maxima` 10; `jogos` traz "Mod. Instantânea"; `listar(1)` sem instantâneos; venda
   das quatro apostas das pules com 5 milhares sorteadas cada e `premio_total` 0 (nenhum
   acerto, conferido à mão). `composer check` verde (256 de integração). Plano concluído.
+- 2026-12-05 (antes do PR): code review em `1da82e4..3407108`. Correções
+  no plano `2026-12-05-instantaneos-correcoes-review.md` (`int_grupo` sem o final 00, `0000` no
+  sorteio, `sorteios_ids` text, cobertura total, chave obrigatória, resultado em toda área).

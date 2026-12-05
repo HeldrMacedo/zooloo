@@ -155,7 +155,7 @@ test('instantâneo banco: venda cria sorteio fechado com qtd_premios milhares, d
         $numeros = explode(',', $s['numeros_sorteados']);
         assertSameValue(5, count($numeros));
         foreach ($numeros as $n) {
-            assertTrue((bool) preg_match('/^\d{4}$/', $n) && $n !== '0000', "milhar inválida: {$n}");
+            assertTrue((bool) preg_match('/^\d{4}$/', $n), "milhar inválida: {$n}");
         }
     });
 });
@@ -321,4 +321,37 @@ test('instantâneo banco: sem extração instantânea a venda falha com mensagem
         $pdo->exec("DELETE FROM mov_jb WHERE jb_id = {$jbId}");
         $pdo->exec("DELETE FROM cad_modalidade WHERE modalidade_id = {$modalidadeId}");
     }
+});
+
+test('instantâneo banco: sorteio vai de 0000 a 9999 (a milhar 0000 pode sair)', function () {
+    $def = fx_pdo()->query("SELECT pg_get_functiondef('public.func_sorteio_milhar_instanaea'::regproc)")->fetchColumn();
+    assertContainsText('floor(random() * 10000)', $def);
+});
+
+test('instantâneo banco: milhar terminada em 00 é grupo 25 e não desloca as colocações seguintes', function () {
+    // Números fixos regravados no sorteio do item: a trigger de apuração roda de novo.
+    $casos = [
+        39 => [['00'], 2],   // Dezena 00 = 2ª milhar (5600)
+        40 => [['25'], 2],   // Grupo 25 = 2ª milhar (5600)
+        38 => [['890'], 3],  // Centena 890 = 3ª milhar (7890), não sobe para a 2ª
+    ];
+    foreach ($casos as $jogoId => [$palpites, $colocacao]) {
+        ji_com_modalidade($jogoId, function (PDO $pdo, int $modalidadeId) use ($jogoId, $palpites, $colocacao) {
+            $id = ji_item($pdo, ji_bilhete($pdo), $modalidadeId, $palpites, $colocacao);
+            $sorteioId = (int) ji_sorteio_da_venda($pdo, $id)['sorteio_id'];
+            $pdo->exec("UPDATE mov_sorteio SET numeros_sorteados = '' WHERE sorteio_id = {$sorteioId}");
+            $pdo->exec("UPDATE mov_sorteio SET numeros_sorteados = '1234,5600,7890' WHERE sorteio_id = {$sorteioId}");
+            $s = ji_sorteio_da_venda($pdo, $id);
+            assertSameValue('S', $s['sorteado'], "jogo {$jogoId}");
+            assertSameValue((float) JI_MULTIPLICADOR[$jogoId], (float) $s['sorteado_valor'], "jogo {$jogoId}");
+        });
+    }
+    // Só o 1º prêmio: a 2ª milhar (7890 antes da correção) não paga quem jogou no 1º.
+    ji_com_modalidade(38, function (PDO $pdo, int $modalidadeId) {
+        $id = ji_item($pdo, ji_bilhete($pdo), $modalidadeId, ['890'], 1);
+        $sorteioId = (int) ji_sorteio_da_venda($pdo, $id)['sorteio_id'];
+        $pdo->exec("UPDATE mov_sorteio SET numeros_sorteados = '' WHERE sorteio_id = {$sorteioId}");
+        $pdo->exec("UPDATE mov_sorteio SET numeros_sorteados = '1234,5600,7890' WHERE sorteio_id = {$sorteioId}");
+        assertSameValue('N', ji_sorteio_da_venda($pdo, $id)['sorteado']);
+    });
 });

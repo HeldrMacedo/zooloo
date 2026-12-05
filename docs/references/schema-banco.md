@@ -88,7 +88,7 @@
   extração instantânea (`filtro_banca` 1), com `sorteio_numero = jb_sorteio_id` e data/hora de
   America/Sao_Paulo; não entra na regra dos 7 abertos. Depois de gravar os palpites,
   `func_trg_mv_jb_sorteio_atualiza_palpites` chama `func_sorteio_milhar_instanaea`, que sorteia
-  `qtd_premios` milhares (0001 a 9999, como no legado) e grava em `numeros_sorteados`; a apuração
+  `qtd_premios` milhares (0000 a 9999; o legado ia de 0001) e grava em `numeros_sorteados`; a apuração
   normal (`func_trg_mv_sorteio_regular`) confere como M/C/D/G. **Trava da banca** (igual ao
   legado): refaz o sorteio enquanto o item ganhar e a soma de prêmios do dia do mesmo jogo passar
   de `limite_min_sorteio_diario` ou a previsão do item passar de
@@ -199,8 +199,21 @@
   `uq_cad_extracao_instantanea`; `func_jogo_instantaneo(sigla)`; reescreve
   `func_trg_mov_jb_sorteio_instantaneo` e `func_sorteio_milhar_instanaea`; em
   `func_trg_mv_jb_sorteio_atualiza_palpites` e `func_trg_mv_sorteio_regular` troca só as linhas
-  da MINST (troca de texto sobre `pg_get_functiondef`, falha se a linha não existir).
+  da MINST (troca de texto sobre `pg_get_functiondef`, falha se a linha não existir);
+  `mov_jb.sorteios_ids` vira `text` (um sorteio por item instantâneo). Falha com mensagem se já
+  houver mais de uma extração instantânea: conferir antes em produção
+  (`SELECT extracao_id, descricao FROM cad_extracao WHERE extracao_instantanea = 'S'`).
   Idempotente; aplicada em `applications` e `teste`. **Aplicar antes de publicar o código.**
+  **Ordem de publicação:** migrations → backend → app com a tela "Mod. Instantânea" → subir
+  `app_versao_minima` → só então cadastrar a modalidade instantânea. O APK antigo recebe o tipo 5
+  em `jogos` e abre uma tela vazia.
+
+- `app/migrations/2026-12-05_int_grupo_final_00.sql` — `int_grupo` igual ao legado
+  (`final_grupo_id` 0 a 99, o 0 no grupo 25). Os bancos do zooloo vieram com 1 a 100, e a
+  apuração do JB (`func_trg_mv_sorteio_regular`, join `substring(milhar, 3, 2)::int4 =
+  final_grupo_id`) perdia a milhar terminada em `00` e subia as colocações seguintes. Vale para o
+  JB comum também. Conferir antes em produção (`SELECT min(final_grupo_id), max(final_grupo_id)
+  FROM int_grupo`; 0 e 99 = já certo). Idempotente; aplicada em `applications` e `teste`.
 
 - `app/migrations/2026-12-05_instantanea_programas.sql` — JB > Instantânea: `system_program`
   `InstantaneaModalidadeList` e `InstantaneaModalidadeForm` (ids `MAX(id)+n`); Master (1) e

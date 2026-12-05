@@ -1,8 +1,7 @@
 -- Jogos instantâneos: Milhar (MINST, do allsystem), Centena (CINST), Dezena (DINST) e Grupo
 -- (GINST). As triggers da MINST (mudanca_05_milhar_instantanea) passam a valer para os quatro.
 --
--- Igual ao legado: um sorteio fechado ('F') por item vendido, na extração instantânea; milhares
--- de 0001 a 9999; apuração normal do JB (M/C/D/G); trava da banca refaz o sorteio enquanto a soma
+-- Igual ao legado: um sorteio fechado ('F') por item vendido, na extração instantânea; apuração normal do JB (M/C/D/G); trava da banca refaz o sorteio enquanto a soma
 -- de prêmios do dia passar do "máximo de prêmios diários" ou a previsão do item passar do "máximo
 -- de prêmio por poule" (limite nulo = 0 = nunca paga).
 --
@@ -14,6 +13,9 @@
 --   * sorteio_numero = jb_sorteio_id (o legado usava jb_id e quebrava a unique
 --     (extracao_id, sorteio_numero) com dois itens no mesmo bilhete);
 --   * quantidade de milhares sorteadas = cad_modalidade.qtd_premios (o legado sorteava 10);
+--   * milhares de 0000 a 9999 (o legado sorteava de 0001 a 9999; decisão do usuário em 2026-12-05);
+--   * mov_jb.sorteios_ids vira text: cada item instantâneo tem o próprio sorteio e o varchar(100)
+--     estourava com uns 15 itens;
 --   * a extração instantânea não nasce mais com a modalidade: é marcada no cadastro de extração
 --     (toggle) e só pode existir uma (índice único parcial);
 --   * os quatro jogos viram o tipo de jogo 5 ("Mod. Instantânea"); a extração fica em 1.
@@ -67,9 +69,24 @@ END $$;
 COMMENT ON COLUMN cad_modalidade.qtd_premios IS 'Jogos instantâneos: milhares sorteadas por item (1 a 10); limita a colocação.';
 COMMENT ON COLUMN cad_modalidade.qtd_max_palpites IS 'Jogos instantâneos: máximo de palpites por item; nulo = sem limite.';
 
+-- Um sorteio por item instantâneo: a lista de sorteios do bilhete não cabe em varchar(100).
+DO $$
+BEGIN
+    IF (SELECT data_type FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'mov_jb' AND column_name = 'sorteios_ids') <> 'text' THEN
+        ALTER TABLE mov_jb ALTER COLUMN sorteios_ids TYPE text;
+    END IF;
+END $$;
+
 -- 3. Extração instantânea: marcada no cadastro, só uma ------------------------------------------
 DROP TRIGGER IF EXISTS trg_cad_modalidade_mist ON cad_modalidade;
 DROP FUNCTION IF EXISTS public.func_trg_cad_modalidade_mist();
+DO $$
+BEGIN
+    IF (SELECT count(*) FROM cad_extracao WHERE extracao_instantanea = 'S') > 1 THEN
+        RAISE EXCEPTION 'Há mais de uma extração instantânea (cad_extracao.extracao_instantanea = ''S''). Deixe só uma antes de rodar esta migration.';
+    END IF;
+END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_cad_extracao_instantanea
     ON cad_extracao (extracao_instantanea) WHERE extracao_instantanea = 'S';
 
@@ -106,7 +123,7 @@ BEGIN
         VALUES (v_extracao_id, new.jb_sorteio_id, v_agora::date, v_agora::time, 'F', '')
         RETURNING sorteio_id INTO v_sorteio_id;
 
-        UPDATE public.mov_jb SET sorteios_ids = v_sorteio_id::varchar(100) WHERE jb_id = new.jb_id;
+        UPDATE public.mov_jb SET sorteios_ids = v_sorteio_id::text WHERE jb_id = new.jb_id;
         new.sorteio_id = v_sorteio_id;
     END IF;
     RETURN new;
@@ -164,8 +181,8 @@ BEGIN
             RAISE EXCEPTION 'Jogo instantâneo: não foi possível sortear dentro do limite da banca.';
         END IF;
 
-        -- Como no legado: milhares de 0001 a 9999.
-        SELECT string_agg(lpad((floor(random() * 9999) + 1)::int::text, 4, '0'), ',')
+        -- Milhares de 0000 a 9999 (o legado ia de 0001 a 9999).
+        SELECT string_agg(lpad(floor(random() * 10000)::int::text, 4, '0'), ',')
           FROM generate_series(1, v_premios) INTO v_numeros;
         -- Dispara func_trg_mv_sorteio_regular, que apura as vendas deste sorteio.
         UPDATE mov_sorteio SET numeros_sorteados = v_numeros WHERE sorteio_id = v_sorteio_id;

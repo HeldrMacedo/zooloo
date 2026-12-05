@@ -37,6 +37,10 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-05-instantaneos-correcoes-review](completed/2026-12-05-instantaneos-correcoes-review.md) —
+  correções do code review dos jogos instantâneos: `int_grupo` com o final 00, milhar `0000` no
+  sorteio, `sorteios_ids` text, chave obrigatória e resultado em toda área
+
 - [2026-12-03-milhar-instantanea](completed/2026-12-03-milhar-instantanea.md) — jogos
   instantâneos (Milhar, Centena, Dezena e Grupo): sorteio no ato da venda, trava da banca, venda
   pelo app e cadastro em JB → Instantânea

@@ -22,6 +22,9 @@ final class JogoInstantaneo
         'GINST' => ['/^(0[1-9]|1\d|2[0-5])$/', 'Grupo inválido', 'Grupo repetido'],
     ];
 
+    /** Quantos palpites diferentes o jogo tem (milhar 0000 a 9999, grupo 01 a 25). */
+    private const RESULTADOS = ['MINST' => 10000, 'CINST' => 1000, 'DINST' => 100, 'GINST' => 25];
+
     public static function eh(?string $sigla): bool
     {
         return in_array(trim((string) $sigla), self::SIGLAS, true);
@@ -48,14 +51,15 @@ final class JogoInstantaneo
             if (!preg_match($formato, $p)) {
                 throw new BusinessException("{$invalido}: {$p}");
             }
-            // O sorteio vai de 0001 a 9999, como no legado: a milhar 0000 nunca premiaria.
-            if ($sigla === 'MINST' && $p === '0000') {
-                throw new BusinessException('A milhar 0000 não é sorteada nos jogos instantâneos.');
-            }
             if (isset($vistos[$p])) {
                 throw new BusinessException("{$repetido}: {$p}");
             }
             $vistos[$p] = true;
+        }
+        // Todos os resultados possíveis: a aposta sempre ganha, a trava da banca refaria o sorteio
+        // até o teto de tentativas e seguraria o lock das vendas instantâneas nesse tempo.
+        if (count($vistos) >= self::RESULTADOS[$sigla]) {
+            throw new BusinessException('A aposta não pode ter todos os palpites possíveis do jogo.');
         }
         // array_keys devolve "1234" como int: volta para texto.
         return array_map('strval', array_keys($vistos));
@@ -79,13 +83,18 @@ final class JogoInstantaneo
         }
     }
 
-    /** Extração instantânea cadastrada (só pode haver uma). */
+    /** Extração instantânea cadastrada (só pode haver uma) e ativa. */
     public static function extracaoId(PDO $conn): int
     {
-        $id = $conn->query("SELECT MIN(extracao_id) FROM cad_extracao WHERE extracao_instantanea = 'S'")->fetchColumn();
-        if (!$id) {
+        $row = $conn->query(
+            "SELECT extracao_id, ativo FROM cad_extracao WHERE extracao_instantanea = 'S' ORDER BY extracao_id LIMIT 1"
+        )->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
             throw new BusinessException('Jogos instantâneos não estão configurados.');
         }
-        return (int) $id;
+        if (trim((string) $row['ativo']) !== 'S') {
+            throw new BusinessException('Jogo instantâneo não está liberado para venda.');
+        }
+        return (int) $row['extracao_id'];
     }
 }

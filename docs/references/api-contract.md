@@ -240,12 +240,16 @@ números e o prêmio. Regras (422 com a mensagem entre aspas):
   bilhete separado." (no `validar`, vem em `erro_geral`);
 - jogo ligado (`int_jogo.ativo` e `cfg_parametros.ativo_instantaneo`): "Jogo instantâneo não está
   liberado para venda.";
-- extração instantânea cadastrada no painel: "Jogos instantâneos não estão configurados.";
+- extração instantânea cadastrada no painel: "Jogos instantâneos não estão configurados."; e
+  ativa (`cad_extracao.ativo`): "Jogo instantâneo não está liberado para venda.";
+- `chave_idempotencia` obrigatória (sem ela o reenvio sortearia de novo): "Bilhete instantâneo
+  precisa da chave_idempotencia.";
 - palpite com os dígitos do jogo: Milhar 4, Centena 3, Dezena 2, Grupo `01` a `25` com dois
   dígitos. Erros: "Milhar inválida: X", "Centena inválida: X", "Dezena inválida: X", "Grupo
   inválido: X"; repetido no item: "Milhar repetida: X" (e "Centena repetida", "Dezena repetida",
-  "Grupo repetido"); a milhar `0000` nunca é sorteada: "A milhar 0000 não é sorteada nos jogos
-  instantâneos.";
+  "Grupo repetido"); a milhar `0000` vale (o sorteio vai de `0000` a `9999`);
+- o item não pode ter todos os palpites do jogo (10000 milhares, 1000 centenas, 100 dezenas, 25
+  grupos), porque sempre ganharia: "A aposta não pode ter todos os palpites possíveis do jogo.";
 - quantidade de palpites até `cad_modalidade.qtd_max_palpites` (nula = sem limite): "Esta
   modalidade aceita no máximo N palpite(s) por aposta.";
 - colocação de 1 até `cad_modalidade.qtd_premios`: "Colocação inválida: escolha do 1º ao Nº
@@ -458,8 +462,9 @@ servidor, para o app montar o seletor de dias sem usar o relógio do aparelho. I
 `grupo_descricao` são `null`.
 
 A extração instantânea (`extracao_instantanea = 'S'`, `filtro_banca` 1) entra no JB como no
-legado: um sorteio por item de jogo instantâneo vendido, com 5 milhares e `instantanea: true`.
-Aparece só se estiver ligada à área do vendedor, como qualquer extração.
+legado: um sorteio por item de jogo instantâneo vendido, com `qtd_premios` milhares (da
+modalidade) e `instantanea: true`. Aparece em toda área, sem exigir `cfg_area_extracao`, porque a
+venda instantânea também não exige.
 
 Erros 422: `data inválida. Use AAAA-MM-DD`, `Data não pode ser posterior a hoje`,
 `Consulta limitada aos últimos 30 dias`, `filtro_banca inválido`, `extracao_id inválido`.

@@ -8,18 +8,19 @@ declare(strict_types=1);
  * Usa ji_com_modalidade (jogos-instantaneos-banco), bd_* (bilhete-dezenas) e bm_terminal.
  */
 
-function bji_param(array $jogos, ?string $chave = null): array
+/** $chave null = gera uma (o bilhete instantâneo exige); false = manda sem chave. */
+function bji_param(array $jogos, string|false|null $chave = null): array
 {
     $pdo = fx_pdo();
     $vendedor = fx_vendedor($pdo);
     $data = ['terminal_id' => bm_terminal($pdo, $vendedor), 'jogos' => $jogos];
-    if ($chave !== null) {
-        $data['chave_idempotencia'] = $chave;
+    if ($chave !== false) {
+        $data['chave_idempotencia'] = $chave ?? 'inst-' . bin2hex(random_bytes(8));
     }
     return ['_auth' => ['id' => $vendedor['usuario_id']], 'data' => $data];
 }
 
-function bji_registrar(array $jogos, ?string $chave = null): array
+function bji_registrar(array $jogos, string|false|null $chave = null): array
 {
     return BilheteRestService::registrar(bji_param($jogos, $chave));
 }
@@ -176,9 +177,11 @@ test('bilhete instantâneo: quantidade máxima de palpites da modalidade', funct
 
 test('bilhete instantâneo: trava sem saída vira mensagem para o vendedor e nada é gravado', function () {
     ji_com_modalidade(39, function (PDO $pdo, int $modalidadeId) {
-        // As 100 dezenas sempre premiam acima do limite por poule: o sorteio esgota as tentativas.
+        // 99 dezenas do 1º ao 5º premiam quase sempre (só perde se as 5 milhares terminarem em
+        // 00) acima do limite por poule: o sorteio esgota as tentativas. As 100 dezenas o PHP já
+        // recusa antes de sortear.
         assertThrows(
-            fn () => bji_registrar([bji_item($modalidadeId, ji_numeros(2, 100))]),
+            fn () => bji_registrar([bji_item($modalidadeId, array_slice(ji_numeros(2, 100), 1), 5)]),
             'Não foi possível fazer o sorteio desta aposta dentro do limite da banca.'
         );
         $qtd = (int) $pdo->query("SELECT COUNT(*) FROM mov_jb_sorteio WHERE modalidade_id = {$modalidadeId}")->fetchColumn();
@@ -262,8 +265,9 @@ test('jogos: Mod. Instantânea aparece com modalidade ativa e some quando deslig
 
 test('resultados: sorteio instantâneo aparece nos recentes do Jogo do Bicho, marcado como instantâneo', function () {
     ji_com_modalidade(22, function (PDO $pdo, int $modalidadeId, int $extracaoId) {
+        // Sem vínculo em cfg_area_extracao: a venda instantânea vale em toda área, o resultado também.
         $vendedor = fx_vendedor($pdo);
-        fx_vincular_area($pdo, $extracaoId, $vendedor['area_id']);
+        $pdo->exec("DELETE FROM cfg_area_extracao WHERE extracao_id = {$extracaoId}");
         $bilhete = bji_registrar([bji_item($modalidadeId)]);
         $sorteio = $bilhete['sorteios'][0];
         $r = ResultadoRestService::recentes(['_auth' => ['id' => $vendedor['usuario_id']], 'extracao_id' => $extracaoId]);
@@ -271,5 +275,51 @@ test('resultados: sorteio instantâneo aparece nos recentes do Jogo do Bicho, ma
         assertSameValue(1, count($achou));
         assertTrue($achou[0]['instantanea']);
         assertSameValue($sorteio['numeros_sorteados'], $achou[0]['numeros']);
+    });
+});
+
+test('bilhete instantâneo: sem chave_idempotencia é recusado (o reenvio sortearia de novo)', function () {
+    ji_com_modalidade(22, function (PDO $pdo, int $modalidadeId) {
+        assertThrows(fn () => bji_registrar([bji_item($modalidadeId)], false), 'Bilhete instantâneo precisa da chave_idempotencia.');
+        $qtd = (int) $pdo->query("SELECT COUNT(*) FROM mov_jb_sorteio WHERE modalidade_id = {$modalidadeId}")->fetchColumn();
+        assertSameValue(0, $qtd);
+    });
+});
+
+test('bilhete instantâneo: extração instantânea inativa não vende', function () {
+    ji_com_modalidade(22, function (PDO $pdo, int $modalidadeId, int $extracaoId) {
+        $ativo = $pdo->query("SELECT ativo FROM cad_extracao WHERE extracao_id = {$extracaoId}")->fetchColumn();
+        $pdo->exec("UPDATE cad_extracao SET ativo = 'N' WHERE extracao_id = {$extracaoId}");
+        try {
+            assertThrows(fn () => bji_registrar([bji_item($modalidadeId)]), 'Jogo instantâneo não está liberado para venda.');
+        } finally {
+            $pdo->prepare('UPDATE cad_extracao SET ativo = ? WHERE extracao_id = ?')->execute([$ativo, $extracaoId]);
+        }
+    });
+});
+
+test('bilhete instantâneo: milhar 0000 é vendida', function () {
+    ji_com_modalidade(22, function (PDO $pdo, int $modalidadeId) {
+        $r = bji_registrar([bji_item($modalidadeId, ['0000'])]);
+        assertSameValue(['0000'], $r['sorteios'][0]['palpites']);
+    });
+});
+
+test('bilhete instantâneo: 25 itens no mesmo bilhete gravam todos os sorteios em sorteios_ids', function () {
+    ji_com_modalidade(22, function (PDO $pdo, int $modalidadeId) {
+        $itens = array_map(fn ($i) => bji_item($modalidadeId, [str_pad((string) (1000 + $i), 4, '0', STR_PAD_LEFT)]), range(1, 25));
+        $r = bji_registrar($itens);
+        $ids = array_map(fn ($s) => $s['sorteio_id'], $r['sorteios']);
+        sort($ids);
+        $jb = $pdo->query("SELECT sorteios_ids, sorteios_quantidade FROM mov_jb WHERE jb_id = {$r['jb_id']}")->fetch(PDO::FETCH_ASSOC);
+        assertSameValue(implode(',', $ids), $jb['sorteios_ids']);
+        assertSameValue(25, (int) $jb['sorteios_quantidade']);
+    });
+});
+
+test('bilhete instantâneo: Dezena com as 100 dezenas é recusada (sempre ganharia)', function () {
+    ji_com_modalidade(39, function (PDO $pdo, int $modalidadeId) {
+        $todas = array_map(fn ($i) => str_pad((string) $i, 2, '0', STR_PAD_LEFT), range(0, 99));
+        assertThrows(fn () => bji_registrar([bji_item($modalidadeId, $todas)]), 'todos os palpites possíveis');
     });
 });

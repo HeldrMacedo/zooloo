@@ -139,7 +139,7 @@ Model `CadModalidadeBilhetinho.php` existe; sem Form/List. PK composta modalidad
 - **Desvios do legado:** quantidade de prêmios por modalidade (`qtd_premios`, 1 a 10; legado
   sorteava sempre 10); tipo de jogo próprio "Mod. Instantânea" (`int_jogo.filtro_banca` 5) nos
   relatórios por tipo; cadastro em tela própria (JB → Instantânea) em vez da Modalidade comum;
-  `qtd_max_palpites` por bilhete.
+  `qtd_max_palpites` por aposta; milhar `0000` no sorteio (legado: 0001 a 9999).
 - Plano: `docs/exec-plans/completed/2026-12-03-milhar-instantanea.md`.
 
 ---

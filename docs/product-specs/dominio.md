@@ -43,19 +43,22 @@ vieram das pules da banca.
   `cfg_parametros.ativo_instantaneo`; para tirar um jogo só, desative a modalidade.
 - **Cadastro:** painel em JB → Instantânea (`InstantaneaModalidadeForm`), uma modalidade por
   jogo: multiplicador, quantidade de prêmios (`qtd_premios`, 1 a 10), máximo de palpites por
-  bilhete (`qtd_max_palpites`, vazio = sem limite), limite de palpite, limite de descarga e os
+  aposta (`qtd_max_palpites`, vazio = sem limite), limite de palpite, limite de descarga e os
   dois limites da trava. A modalidade comum (JB → Modalidade) recusa jogo instantâneo.
 - **Extração:** uma só para os quatro, marcada como instantânea no `ExtracaoForm` (hora 23:59,
   todos os dias, `premiacao_maxima` 10). Fica no `filtro_banca` 1 e não segue a regra dos 7
-  sorteios abertos. Vende em toda área (`cfg_area_extracao` não se aplica, igual ao legado).
+  sorteios abertos. Vende e mostra o resultado em toda área (`cfg_area_extracao` não se aplica,
+  igual ao legado). Extração inativa não vende.
 - **Venda:** bilhete separado (não mistura com outros jogos), sem escolher sorteio. Cada item
   ganha um sorteio próprio, com `qtd_premios` milhares. Colocação do 1º até `qtd_premios`.
-  Palpites com 4, 3, 2 e 2 dígitos (grupo de 01 a 25).
+  Palpites com 4, 3, 2 e 2 dígitos (grupo de 01 a 25); milhares sorteadas de 0000 a 9999. O item
+  não pode cobrir todos os palpites do jogo (sempre ganharia). Exige `chave_idempotencia`.
 - **Apuração:** como Milhar, Centena, Dezena e Grupo comuns, sobre as milhares sorteadas. O app
   recebe `numeros_sorteados` e `premio_total` na resposta da venda.
-- **Trava da banca:** por jogo. Se o prêmio passar do máximo de prêmios diários
-  (`limite_min_sorteio_diario`, soma do dia) ou do máximo por poule
-  (`limite_min_sorteio_colocacao_diario`), o sorteio é refeito até sair sem prêmio. Um lock
+- **Trava da banca:** por jogo. Se o item ganhar e a soma de prêmios do dia passar do máximo de
+  prêmios diários (`limite_min_sorteio_diario`) ou a previsão do item (multiplicador × valor de
+  uma colocação) passar do máximo por poule (`limite_min_sorteio_colocacao_diario`), o sorteio é
+  refeito até sair sem prêmio (até 100 tentativas). Um lock
   transacional serializa as vendas instantâneas para a soma do dia não correr.
 - **Cancelamento:** proibido pelo app. Resultado do sorteio instantâneo é só leitura no painel.
 

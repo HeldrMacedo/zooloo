@@ -92,7 +92,8 @@ final class ResultadoSorteio
     /**
      * Sorteios encerrados na data, das extrações do jogo ligadas (ativas) à área, do mais
      * recente para o mais antigo. `$extracaoId` 0 = todas. A extração instantânea (filtro_banca 1)
-     * entra no Jogo do Bicho como no legado, um sorteio por item vendido, com `instantanea` true.
+     * entra no Jogo do Bicho como no legado, um sorteio por item vendido, com `instantanea` true,
+     * em toda área (a venda dela não olha cfg_area_extracao).
      */
     public static function listar(PDO $conn, int $areaId, string $data, int $filtroBanca, int $extracaoId = 0): array
     {
@@ -108,10 +109,11 @@ final class ResultadoSorteio
                    COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao
               FROM mov_sorteio ms
               JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
-              JOIN cfg_area_extracao ae ON ae.extracao_id = e.extracao_id
-               AND ae.area_id = :area_id
-               AND ae.ativo = true
              WHERE ms.situacao = 'F'
+               -- A extração instantânea vende em toda área: o resultado também aparece em toda área.
+               AND (e.extracao_instantanea = 'S' OR EXISTS (
+                    SELECT 1 FROM cfg_area_extracao ae
+                     WHERE ae.extracao_id = e.extracao_id AND ae.area_id = :area_id AND ae.ativo = true))
                AND ms.data_sorteio = :data
                AND e.filtro_banca = :filtro_banca
                {$filtroExtracao}
