@@ -9,6 +9,11 @@ class Modalidade extends TRecord
     const IDPOLICY = 'max';
 
     const MILHAR_INSTANTANEA    = 22;
+    const CENTENA_INSTANTANEA   = 38;
+    const DEZENA_INSTANTANEA    = 39;
+    const GRUPO_INSTANTANEO     = 40;
+    /** Jogos instantâneos (tipo de jogo 5, "Mod. Instantânea"). */
+    const INSTANTANEOS          = [22, 38, 39, 40];
     const MILHAR_MOTO_01        = 34;
     const MILHAR_MOTO_02        = 35;
     const MILHAR_MOTO_03        = 36;
@@ -32,6 +37,8 @@ class Modalidade extends TRecord
         parent::addAttribute('limite_min_sorteio_diario');
         parent::addAttribute('limite_min_sorteio_colocacao_diario');
         parent::addAttribute('qtd_dezenas_grade');
+        parent::addAttribute('qtd_premios');
+        parent::addAttribute('qtd_max_palpites');
     }
 
     /**

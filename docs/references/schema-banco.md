@@ -25,8 +25,12 @@
   `coletor_id` segue o gerente da área (`Gerente::gravarAreas`)
 - `cad_coletor` — coletores/gerentes. As áreas do gerente ficam em `cfg_coletor_area`; `area_id`
   é só a área principal (a menor), mantida por compatibilidade. `outras_areas` não é mais usado.
-- `cad_extracao` — extrações com dias da semana, hora_limite, premiacao_maxima
-- `cad_modalidade` — modalidades (vinculadas a `int_jogo`, com multiplicadores)
+- `cad_extracao` — extrações com dias da semana, hora_limite, premiacao_maxima.
+  `extracao_instantanea = 'S'` marca a extração dos jogos instantâneos (no máximo uma: índice
+  único parcial `uq_cad_extracao_instantanea`)
+- `cad_modalidade` — modalidades (vinculadas a `int_jogo`, com multiplicadores). Nos jogos
+  instantâneos: `qtd_premios` (milhares sorteadas por item, 1 a 10, padrão 5; limita a colocação)
+  e `qtd_max_palpites` (palpites por item; `NULL` = sem limite)
 - `cad_terminal` — terminais de venda (ver `docs/design-docs/terminal-binding.md`)
 
 **Configuração:**
@@ -77,6 +81,20 @@
   [dominio.md § Valor do palpite](../product-specs/dominio.md). Nos compostos (`MC`, `MCD`,
   `CD`, `MI`, `CI`, `MCI`) as linhas expandidas levam o `modalidade_id` da Milhar/Centena/Dezena
   base (menor id), e é por ele que `cfg_palpite_cotado` é aplicado
+
+- **Jogos instantâneos** (MINST 22, CINST 38, DINST 39, GINST 40; `int_jogo.filtro_banca = 5`,
+  "Mod. Instantânea"). `trg_mv_jb_sorteio_instantaneo` (`func_trg_mov_jb_sorteio_instantaneo`,
+  BEFORE INSERT em `mov_jb_sorteio`) cria **um `mov_sorteio` já fechado (`'F'`) por item**, na
+  extração instantânea (`filtro_banca` 1), com `sorteio_numero = jb_sorteio_id` e data/hora de
+  America/Sao_Paulo; não entra na regra dos 7 abertos. Depois de gravar os palpites,
+  `func_trg_mv_jb_sorteio_atualiza_palpites` chama `func_sorteio_milhar_instanaea`, que sorteia
+  `qtd_premios` milhares (0001 a 9999, como no legado) e grava em `numeros_sorteados`; a apuração
+  normal (`func_trg_mv_sorteio_regular`) confere como M/C/D/G. **Trava da banca** (igual ao
+  legado): refaz o sorteio enquanto o item ganhar e a soma de prêmios do dia do mesmo jogo passar
+  de `limite_min_sorteio_diario` ou a previsão do item passar de
+  `limite_min_sorteio_colocacao_diario` (limite nulo = 0 = nunca paga). Desvios: lock
+  `pg_advisory_xact_lock` entre vendas simultâneas e teto de 100 tentativas (erro, a venda não
+  grava). Sem extração instantânea cadastrada, a venda falha.
 
 ## Migrations versionadas
 
@@ -172,6 +190,17 @@
   `teste`. **Rodar antes do código**: a carteira da coleta passa a vir só de `cfg_coletor_area` e,
   sem a cópia, todo coletor fica sem pontos. **Conferir antes em produção** quais áreas têm mais de
   um gerente (`SELECT area_id, count(*) FROM cad_coletor WHERE ativo = 'S' GROUP BY 1 HAVING count(*) > 1`).
+
+- `app/migrations/2026-12-05_jogos_instantaneos.sql` — jogos instantâneos (ver "Triggers
+  importantes"): cria `int_jogo` 38 `CINST`, 39 `DINST`, 40 `GINST` (falha se o id estiver
+  ocupado por outro jogo); jogos 22, 38–40 com `filtro_banca = 5` e `informar_valores_modalidade =
+  'S'`; `cad_modalidade.qtd_premios` e `qtd_max_palpites`; remove `trg_cad_modalidade_mist` (a
+  extração instantânea passa a ser marcada no cadastro de extração); índice
+  `uq_cad_extracao_instantanea`; `func_jogo_instantaneo(sigla)`; reescreve
+  `func_trg_mov_jb_sorteio_instantaneo` e `func_sorteio_milhar_instanaea`; em
+  `func_trg_mv_jb_sorteio_atualiza_palpites` e `func_trg_mv_sorteio_regular` troca só as linhas
+  da MINST (troca de texto sobre `pg_get_functiondef`, falha se a linha não existir).
+  Idempotente; aplicada em `applications` e `teste`. **Aplicar antes de publicar o código.**
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

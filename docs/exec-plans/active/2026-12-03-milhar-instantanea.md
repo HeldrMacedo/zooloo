@@ -253,6 +253,44 @@ copia. O que vale é o comportamento que o vendedor conhece. Lá o jogo também 
     (`validarLimitePalpite`); o de descarga não tem trigger no banco e serve às telas de descarga
     do painel, como nas outras modalidades.
 
+## Respostas do usuário (2026-12-05)
+
+Prevalecem sobre as decisões acima e sobre o texto das Tasks; ajustar cada Task ao executá-la.
+
+1. O sorteio nasce ao finalizar a compra: um `mov_sorteio` na extração instantânea, já com os
+   números e já fechado (`'F'`), para as triggers gravarem o resto e os relatórios identificarem
+   a aposta. Ele não entra na regra dos 7 sorteios abertos. **Um sorteio por item**, igual ao
+   legado (confirmado em 2026-12-05).
+2. Carrinho próprio, como JB, Lotinha, Quininha e Seninha: o bilhete instantâneo não mistura com
+   outros tipos de jogo.
+3. Confirmada.
+4. **Muda a decisão 9.** A extração instantânea não é criada pela trigger de modalidade. O
+   `ExtracaoForm` ganha um toggle "Extração instantânea"; ligado, o cadastro fica igual ao legado
+   (`hora_limite` 23:59, todos os dias, `premiacao_maxima` 10, `filtro_banca` 1). Só pode existir
+   uma extração instantânea (validação no form e índice único parcial no banco).
+5. Palpites com os dígitos da decisão 5. Colocação limitada pela `qtd_premios` da modalidade (no
+   jogo normal o limite é a `premiacao_maxima` da extração). **Novo:** coluna
+   `cad_modalidade.qtd_max_palpites` (nula = sem limite): quantos números o item aceita. Exemplo:
+   Milhar em branco aceita quantas milhares quiser; Grupo com 1 aceita um grupo só.
+6. Igual ao legado.
+7. Igual ao legado (para a MINST a soma é do próprio jogo; Centena, Dezena e Grupo seguem o mesmo
+   critério, cada um com a sua soma).
+8. Confirmada.
+9. Respondida no item 4.
+10. App não cancela bilhete instantâneo. No painel, só Master e Administrador cancelam (o Gerente
+    não).
+11. Igual ao legado, mantendo só as correções que evitam erro: fuso SP, teto de tentativas e
+    lock (confirmado em 2026-12-05). A milhar `0000` continua fora do sorteio, como no legado; a
+    extração duplicada é barrada pelo toggle (item 4).
+12. **Muda a decisão 12.** O sorteio instantâneo aparece na lista de resultados e nos relatórios,
+    como no legado, inclusive no app (`ResultadoRestService::recentes`). No painel, o resultado
+    da extração instantânea é somente leitura (confirmado em 2026-12-05).
+13. Confirmada.
+14. Igual ao legado (reenvio com a mesma `chave_idempotencia` devolve o mesmo bilhete).
+15. Confirmada.
+16. Confirmada.
+17. Confirmada (campos ganham também "quantidade máxima de palpites", item 5).
+
 ## Global Constraints
 
 - Transação: `TTransaction::open('permission')` + `close()`/`rollback()` em `try/catch`.
@@ -293,6 +331,18 @@ copia. O que vale é o comportamento que o vendedor conhece. Lá o jogo também 
 
 ### Task 1: Migration — jogos novos e triggers dos instantâneos
 
+> **Feito em 2026-12-05** (ajustado às respostas do usuário). Arquivo real:
+> `app/migrations/2026-12-05_jogos_instantaneos.sql`. Diferenças do texto abaixo: a extração
+> instantânea **não** nasce com a modalidade (trigger `trg_cad_modalidade_mist` removida; índice
+> único `uq_cad_extracao_instantanea`; o toggle no `ExtracaoForm` fica para a Task 5); coluna nova
+> `qtd_max_palpites`; milhar de 0001 a 9999 como no legado; `sorteio_numero = jb_sorteio_id`
+> (com `jb_id` dois itens no mesmo bilhete quebravam a unique `(extracao_id, sorteio_numero)`);
+> teto de **100** tentativas (cada tentativa apura o sorteio inteiro, ~0,1 s; 1000 dava minutos);
+> as duas triggers grandes são alteradas por troca de texto sobre `pg_get_functiondef`. A trigger
+> ainda grava `mov_jb.sorteios_ids` só com o sorteio do item: **a Task 3 precisa regravar** com
+> todos (cuidado com o `varchar(100)`). Aposta que sempre premia acima da trava (ex.: as 100
+> dezenas com limite por poule baixo) esgota as tentativas e a venda falha: a Task 3 traduz o erro.
+
 **Files:**
 - Create: `app/migrations/2026-12-03_jogos_instantaneos.sql`
 - Test: `tests/integration/jogos-instantaneos-banco.test.php`
@@ -321,7 +371,7 @@ copia. O que vale é o comportamento que o vendedor conhece. Lá o jogo também 
   Cria a modalidade do jogo instantâneo no banco `teste` (a trigger cria a extração), roda
   `$fn($pdo, $modalidadeId, $extracaoId)` e limpa no `finally`.
 
-- [ ] **Step 1: Testes (falham primeiro)** em `tests/integration/jogos-instantaneos-banco.test.php`:
+- [x] **Step 1: Testes (falham primeiro)** em `tests/integration/jogos-instantaneos-banco.test.php`:
 
 ```php
 <?php
@@ -544,14 +594,14 @@ test('instantâneo banco: modalidades de outro jogo instantâneo não criam outr
   `teste` tiver vendas instantâneas de hoje sobrando de outro teste, a limpeza do
   `ji_com_modalidade` não basta: conferir.
 
-- [ ] **Step 2: Rodar e ver falhar.** Os jogos 38–40 não existem, então quase tudo falha. O
+- [x] **Step 2: Rodar e ver falhar.** Os jogos 38–40 não existem, então quase tudo falha. O
   `run.php` não filtra arquivo; para rodar um só:
   `docker exec -i applications_www sh -lc "cd /var/www/html && php -r \"require 'tests/bootstrap.php'; require 'init.php'; require 'tests/integration/fixtures.php'; require 'tests/integration/jogos-instantaneos-banco.test.php'; exit(runTests());\""`
   (os testes das Tasks 3 e 4 também precisam de `bilhete-modalidades.test.php` e
   `bilhete-dezenas.test.php` por causa de `bm_terminal` e `bd_com_sorteio`). Suíte inteira:
   `composer test:integration`.
 
-- [ ] **Step 3: Migration** `app/migrations/2026-12-03_jogos_instantaneos.sql`. As três funções
+- [x] **Step 3: Migration** `app/migrations/2026-12-03_jogos_instantaneos.sql`. As três funções
   pequenas vão inteiras abaixo. As duas grandes (`func_trg_mv_jb_sorteio_atualiza_palpites` e
   `func_trg_mv_sorteio_regular`) entram com o corpo copiado de `pg_get_functiondef` do banco
   `teste`, mudando só o que está descrito depois do bloco.
@@ -761,18 +811,18 @@ $function$;
   `DELETE/UPDATE` de `func_trg_mv_sorteio_regular` reseta `sorteado` quando os números mudam).
   O teste "prêmio por poule acima do limite" confere que `sorteado_valor` volta a 0 após a recusa.
 
-- [ ] **Step 4: Aplicar nos dois bancos:**
+- [x] **Step 4: Aplicar nos dois bancos:**
   `docker exec -i applications_db psql -U postgres -d teste -v ON_ERROR_STOP=1 < app/migrations/2026-12-03_jogos_instantaneos.sql`
   (repetir com `-d applications`). Rodar duas vezes no `teste` para provar que é idempotente.
-- [ ] **Step 5:** constantes em `Modalidade.php` (ver Interfaces) e
+- [x] **Step 5:** constantes em `Modalidade.php` (ver Interfaces) e
   `parent::addAttribute('qtd_premios')`.
-- [ ] **Step 6: Rodar os testes:** PASS. Rodar também `composer test:integration` inteiro: as
+- [x] **Step 6: Rodar os testes:** PASS. Rodar também `composer test:integration` inteiro: as
   duas funções grandes servem a todos os jogos.
-- [ ] **Step 7:** `schema-banco.md`: linha da migration, os jogos 38–40, `filtro_banca` 5,
+- [x] **Step 7:** `schema-banco.md`: linha da migration, os jogos 38–40, `filtro_banca` 5,
   `cad_modalidade.qtd_premios` e um parágrafo "Jogos instantâneos" (um sorteio `'F'` por item,
   `qtd_premios` milhares, extração em `filtro_banca` 1, apuração como M/C/D/G, trava da banca
   por jogo, lock, fuso).
-- [ ] **Step 8: Commit** `feat(instantaneos): centena, dezena e grupo instantâneos e triggers com fuso de São Paulo, lock e extração única`.
+- [x] **Step 8: Commit** `feat(instantaneos): centena, dezena e grupo instantâneos e triggers com fuso de São Paulo, lock e extração única`.
 
 ### Task 2: `JogoInstantaneo` (validação pura)
 
@@ -1325,7 +1375,7 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   Migration `2026-12-03_instantanea_programas.sql` (idempotente, só no banco `applications`, que
   é o da conexão `permission`): inserir `InstantaneaModalidadeList` e `InstantaneaModalidadeForm`
   em `system_program` e ligar aos mesmos grupos de `LotinhaModalidadeList` em
-  `system_group_program`. Seguir o modelo de `docs/exec-plans/active/2026-11-29-perfis-master-admin-gerente.md`
+  `system_group_program`. Seguir o modelo de `docs/exec-plans/completed/2026-11-29-perfis-master-admin-gerente.md`
   e registrar em `schema-banco.md`.
 - [ ] **Step 7: `ResultadoList`.** Linha 52: `WHERE filtro_banca = 1 AND extracao_instantanea = 'N'`.
   No combo (linha 71): `AND filtro_banca = 1` passa a ser
@@ -1395,3 +1445,12 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   `qtd_premios` (substitui os 5 prêmios fixos). Conferido: `limite_descarga` não tem trigger no
   banco e `limite_palpite` já é conferido no `registrar`. Aguardando confirmação das decisões
   1–17.
+- 2026-12-05: decisões respondidas pelo usuário (seção "Respostas do usuário"). Mudanças: um
+  sorteio por item como no legado; extração instantânea por toggle no `ExtracaoForm` (uma só);
+  coluna `qtd_max_palpites`; Gerente não cancela bilhete instantâneo; sorteio instantâneo aparece
+  nos resultados (painel só leitura). Plano dos perfis concluído e commitado na `main` antes da
+  branch `feat/jogos-instantaneos`.
+- 2026-12-05: **Task 1 concluída.** Migration `2026-12-05_jogos_instantaneos.sql` aplicada em
+  `applications` e `teste` (duas vezes no `teste`); `tests/integration/jogos-instantaneos-banco.test.php`
+  com 16 testes; `Modalidade` com as constantes e os atributos novos; `schema-banco.md`.
+  `composer check` verde (225 testes de integração).
