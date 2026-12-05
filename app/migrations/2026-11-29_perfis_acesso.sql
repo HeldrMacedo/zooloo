@@ -71,7 +71,7 @@ INSERT INTO tmp_gerente VALUES
     -- Cadastros (só os dados das áreas dele; Gerente: só o próprio, login e senha)
     ('GerenteList'), ('GerenteForm'), ('VendedorList'), ('VendedorForm'), ('TerminalList'), ('TerminalForm'),
     -- JB, Lotinha, Quininha, Seninha: somente leitura (EscopoAcesso::SOMENTE_LEITURA_GERENTE)
-    ('ExtracaoList'), ('ModalidadeList'), ('ResultadoList'),
+    ('ExtracaoList'), ('ModalidadeList'), ('ResultadoList'), ('InstantaneaModalidadeList'),
     ('LotinhaExtracaoList'), ('LotinhaModalidadeList'), ('LotinhaResultadoList'),
     ('QuininhaExtracaoList'), ('QuininhaModalidadeList'), ('QuininhaResultadoList'),
     ('SeninhaExtracaoList'), ('SeninhaModalidadeList'), ('SeninhaResultadoList'),

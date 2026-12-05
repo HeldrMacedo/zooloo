@@ -93,7 +93,7 @@ O que cada tela do gerente faz:
 | `GerenteList` / `GerenteForm` | Só o próprio cadastro; grava só login e senha (nome, ativo e áreas do POST são ignorados) |
 | `VendedorList` / `VendedorForm` | Só vendedores das áreas dele; cria e edita só nas áreas dele; o gerente do vendedor é sempre o da área |
 | `TerminalList` / `TerminalForm` | Só terminais de vendedores dele |
-| JB, Lotinha, Quininha, Seninha (listas) | Somente leitura |
+| JB (inclusive JB > Instantânea), Lotinha, Quininha, Seninha (listas) | Somente leitura |
 | Operacional e Relatórios | Consulta filtrada pelas áreas; `PremiacaoList` paga só prêmio da área; `DescarregoList` e `VendasPorSorteioList` somente leitura |
 
 ## Configurações › Usuários (`UsuarioList` / `UsuarioForm`)

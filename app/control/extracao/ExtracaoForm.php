@@ -22,6 +22,14 @@ class ExtracaoForm extends TPage
 {
     protected $form;
 
+    /** Dias da semana (colunas S/N de cad_extracao). */
+    private const DIAS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
+
+    /**
+     * Valores fixos da extração instantânea (iguais aos do legado, trigger
+     * func_trg_cad_modalidade_mist): sorteio feito na venda, todo dia, até 23:59.
+     */
+    public const VALORES_INSTANTANEA = ['hora_limite' => '23:59', 'premiacao_maxima' => 10, 'gerar_restante' => 'N'];
 
     public function __construct()
     {
@@ -33,6 +41,12 @@ class ExtracaoForm extends TPage
         $this->form->enableClientValidation();
         
         $id = new TEntry('extracao_id');
+        $instantanea = new TCombo('extracao_instantanea');
+        $instantanea->addItems(['N' => 'Não', 'S' => 'Sim']);
+        $instantanea->setValue('N');
+        $instantanea->setDefaultOption(false);
+        $instantanea->setSize('100%');
+        $instantanea->setChangeAction(new TAction([$this, 'onChangeInstantanea']));
         $descricao = new TEntry('descricao');
         $abreviacao = new TEntry('descricao_mobile');
         $horaLimite = new TTime('hora_limite');
@@ -94,6 +108,7 @@ class ExtracaoForm extends TPage
        
         
         $this->form->addFields([new TLabel('Id')], [$id]);
+        $this->form->addFields([new TLabel('Extração instantânea')], [$instantanea]);
         $this->form->addFields([new TLabel('Descricao')], [$descricao]);
         $this->form->addFields([new TLabel('Abreviacao')], [$abreviacao]);
         $this->form->addFields([new TLabel('Hora Limite')], [$horaLimite]);
@@ -124,22 +139,37 @@ class ExtracaoForm extends TPage
             $data = $this->form->getData();
             $this->form->setData($data);
 
-            $diaSemana = ['segunda','terca','quarta','quinta','sexta','sabado','domingo'];
+            $semanas = (array) ($data->semanas ?? []);
+            unset($data->semanas);
+
+            // O tipo (instantânea ou não) é escolhido só no cadastro; na edição vale o do banco.
+            $existente = !empty($data->extracao_id) ? Extracao::find($data->extracao_id) : null;
+            $instantanea = $existente
+                ? ($existente->extracao_instantanea === 'S' ? 'S' : 'N')
+                : (($data->extracao_instantanea ?? 'N') === 'S' ? 'S' : 'N');
+            unset($data->extracao_instantanea);
 
             $extracao = new Extracao();
-            foreach($diaSemana as $value)
+            $extracao->fromArray((array) $data);
+            foreach (self::DIAS as $dia)
             {
-                if (in_array($value, $data->semanas)) 
-                {
-                    $extracao->{$value} = 'S';
-                }
-                else
-                {
-                    $extracao->{$value} = 'N';
-                }
+                $extracao->{$dia} = in_array($dia, $semanas, true) ? 'S' : 'N';
             }
             $extracao->filtro_banca = 1;
-            $extracao->fromArray((array) $data);
+            $extracao->extracao_instantanea = $instantanea;
+
+            if ($instantanea === 'S')
+            {
+                self::validarUnicaInstantanea((int) ($data->extracao_id ?: 0));
+                foreach (self::VALORES_INSTANTANEA as $campo => $valor)
+                {
+                    $extracao->{$campo} = $valor;
+                }
+                foreach (self::DIAS as $dia)
+                {
+                    $extracao->{$dia} = 'S';
+                }
+            }
             $extracao->store();
 
             $data = new stdClass;
@@ -155,6 +185,32 @@ class ExtracaoForm extends TPage
             TTransaction::rollback();
             new TMessage('error', $e->getMessage());            
         }
+    }
+
+    /** Só pode haver uma extração instantânea (também garantido por uq_cad_extracao_instantanea). */
+    private static function validarUnicaInstantanea(int $extracaoId): void
+    {
+        $outra = Extracao::where('extracao_instantanea', '=', 'S')
+            ->where('extracao_id', '<>', $extracaoId)
+            ->first();
+        if ($outra)
+        {
+            throw new BusinessException("Já existe uma extração instantânea: {$outra->descricao}.");
+        }
+    }
+
+    /** Ao ligar "Extração instantânea", preenche na tela os valores fixos. */
+    public static function onChangeInstantanea($param)
+    {
+        if (($param['extracao_instantanea'] ?? 'N') !== 'S')
+        {
+            return;
+        }
+        $data = new stdClass;
+        $data->hora_limite = self::VALORES_INSTANTANEA['hora_limite'];
+        $data->premiacao_maxima = self::VALORES_INSTANTANEA['premiacao_maxima'];
+        $data->semanas = self::DIAS;
+        TForm::sendData('form_extracao_form', $data);
     }
 
     public function onReload($param = null)
@@ -178,8 +234,8 @@ class ExtracaoForm extends TPage
                 }
 
                 $this->form->setData((object) $data);
+                $this->form->getField('extracao_instantanea')->setEditable(false);
 
-                
             }else {
                 $this->form->clear();
             }

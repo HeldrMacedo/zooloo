@@ -161,6 +161,12 @@ class ModalidadeForm extends TPage
             
             $isNew = empty($data->modalidade_id);
 
+            // Modalidade instantânea tem campos próprios (prêmios, trava): só em JB > Instantânea.
+            $jogo_conferido = $isNew ? (int) $data->jogo_id : (int) (Modalidade::find($data->modalidade_id)->jogo_id ?? 0);
+            if (in_array($jogo_conferido, Modalidade::INSTANTANEOS, true)) {
+                throw new BusinessException('Modalidade instantânea é cadastrada em JB > Instantânea.');
+            }
+
             if ($isNew) {
                 $modalidade = new Modalidade;
                 $modalidade->fromArray((array) $data);

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Adianti\Registry\TSession;
+
 /**
  * Tela de edição de modalidade (ModalidadeForm). O combo de jogo só lista jogos sem modalidade;
  * na edição ele precisa trazer o jogo atual, senão fica vazio e o "obrigatório" impede salvar.
@@ -203,5 +205,41 @@ test('modalidade dezenas: recusa Qtd Números acima de 67 (tamanho do palpite gr
         assertContainsText('Qtd Números (68) passa do máximo de 67 dezenas por cartela.', $saida);
         $qtd = (int) $pdo->query("SELECT multiplicador FROM cad_modalidade WHERE modalidade_id = {$mod['modalidade_id']}")->fetchColumn();
         assertSameValue((int) $mod['multiplicador'], $qtd);
+    });
+});
+
+test('modalidade: cadastro normal não oferece nem lista os jogos instantâneos', function () {
+    imf_limpo(function (PDO $pdo) {
+        imf_salvar(imf_post(22));
+        ob_start();
+        try {
+            $form = (new ReflectionProperty(ModalidadeForm::class, 'form'))->getValue(new ModalidadeForm());
+        } finally {
+            ob_end_clean();
+        }
+        $itens = array_map('intval', array_keys($form->getField('jogo_id')->getItems()));
+        assertSameValue([], array_values(array_intersect($itens, Modalidade::INSTANTANEOS)));
+
+        TSession::setValue('ModalidadeList_filter_data', null);
+        TSession::setValue('Modalidade_filter_data', null);
+        TSession::setValue('ModalidadeList_limit', 1000);
+        ob_start();
+        try {
+            $objetos = (new ModalidadeList())->onReload() ?: [];
+        } finally {
+            ob_end_clean();
+            TSession::setValue('ModalidadeList_limit', null);
+        }
+        $jogos = array_map(fn ($o) => (int) $o->jogo_id, $objetos);
+        assertSameValue([], array_values(array_intersect($jogos, Modalidade::INSTANTANEOS)));
+    });
+});
+
+test('modalidade: cadastro normal recusa jogo instantâneo forjado no envio', function () {
+    imf_limpo(function (PDO $pdo) {
+        $saida = mf_salvar(['modalidade_id' => '', 'jogo_id' => '22', 'apresentacao' => 'FORJADA',
+                            'multiplicador' => '10,00', 'ativo' => 'S']);
+        assertContainsText('Modalidade instantânea é cadastrada em JB > Instantânea.', $saida);
+        assertSameValue(null, imf_modalidade($pdo, 22));
     });
 });

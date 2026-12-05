@@ -372,6 +372,7 @@ class ResultadoForm extends TPage
             TTransaction::open('permission');
             
             $sorteio = new MovSorteio($data->sorteio_id);
+            self::exigirNaoInstantaneo($sorteio);
             
             // Verifica se o sorteio ainda está aberto
             if ($sorteio->situacao != 'A') {
@@ -446,6 +447,7 @@ class ResultadoForm extends TPage
             TTransaction::open('permission');
             
             $sorteio = new MovSorteio($param['sorteio_id']);
+            self::exigirNaoInstantaneo($sorteio);
             
             // Verifica se o sorteio ainda está aberto
             if ($sorteio->situacao != 'A') {
@@ -500,6 +502,7 @@ class ResultadoForm extends TPage
             TTransaction::open('permission');
             
             $sorteio = new MovSorteio($param['sorteio_id']);
+            self::exigirNaoInstantaneo($sorteio);
             
             // Verifica se há números sorteados
             if (empty($sorteio->numeros_sorteados)) {
@@ -523,6 +526,14 @@ class ResultadoForm extends TPage
         }
     }
 
+
+    /** O sorteio instantâneo sai na venda (trigger); no painel ele é só leitura. */
+    private static function exigirNaoInstantaneo(MovSorteio $sorteio): void
+    {
+        if (($sorteio->extracao->extracao_instantanea ?? 'N') === 'S') {
+            throw new Exception('Resultado do sorteio instantâneo não pode ser alterado.');
+        }
+    }
 
     /**
      * Calcula o grupo e descrição baseado no número

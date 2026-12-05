@@ -62,3 +62,52 @@ test('resultadoList: lista apenas resultados de extrações com filtro_banca = 1
         }
     }
 });
+
+test('resultadoList: sorteio instantâneo aparece na lista e a extração no combo; resultado não pode ser alterado', function () {
+    $pdo = fx_pdo();
+    [$extracaoId, $criou] = ji_extracao($pdo);
+    $sorteioId = 0;
+    try {
+        $stmt = $pdo->prepare(
+            "INSERT INTO mov_sorteio (extracao_id, data_sorteio, hora_sorteio, sorteio_numero, situacao, numeros_sorteados)
+             VALUES (?, CURRENT_DATE, '10:00:00', (SELECT COALESCE(MAX(sorteio_numero), 0) + 1 FROM mov_sorteio WHERE extracao_id = ?),
+                     'F', '1234,5678,9012,3456,7890') RETURNING sorteio_id"
+        );
+        $stmt->execute([$extracaoId, $extracaoId]);
+        $sorteioId = (int) $stmt->fetchColumn();
+
+        TSession::setValue('MovSorteio_filter_data', null);
+        TSession::setValue('ResultadoList_filter_data', null);
+        TSession::setValue('MovSorteio_filter_0', null);
+        TSession::setValue('MovSorteio_filter_1', null);
+
+        $page = new ResultadoList();
+        $retornados = array_map(fn ($o) => (int) $o->sorteio_id, $page->onReload() ?: []);
+        assertTrue(in_array($sorteioId, $retornados, true), 'sorteio instantâneo deveria aparecer na lista');
+
+        $form = (new ReflectionProperty(ResultadoList::class, 'form'))->getValue($page);
+        assertTrue(array_key_exists($extracaoId, $form->getField('extracao_id')->getItems()), 'extração instantânea fora do combo');
+
+        // Mesmo reaberto à força, o resultado do instantâneo não muda pelo painel.
+        $pdo->exec("UPDATE mov_sorteio SET situacao = 'A' WHERE sorteio_id = {$sorteioId}");
+        ob_start();
+        try {
+            (new ResultadoForm())->onConfirmClear(['sorteio_id' => $sorteioId]);
+            (new ResultadoForm())->onConfirmCloseDraw(['sorteio_id' => $sorteioId]);
+        } finally {
+            $saida = (string) ob_get_clean();
+        }
+        assertContainsText('Resultado do sorteio instantâneo não pode ser alterado.', $saida);
+        $numeros = $pdo->query("SELECT numeros_sorteados FROM mov_sorteio WHERE sorteio_id = {$sorteioId}")->fetchColumn();
+        assertSameValue('1234,5678,9012,3456,7890', $numeros);
+        $situacao = $pdo->query("SELECT situacao FROM mov_sorteio WHERE sorteio_id = {$sorteioId}")->fetchColumn();
+        assertSameValue('A', $situacao);
+    } finally {
+        if ($sorteioId) {
+            $pdo->exec("DELETE FROM mov_sorteio WHERE sorteio_id = {$sorteioId}");
+        }
+        if ($criou) {
+            fx_limpar_extracao($pdo, $extracaoId);
+        }
+    }
+});

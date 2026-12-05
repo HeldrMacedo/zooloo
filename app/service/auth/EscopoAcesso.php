@@ -41,7 +41,7 @@ class EscopoAcesso
      */
     public const SOMENTE_LEITURA_GERENTE = [
         'GerenteList',
-        'ExtracaoList', 'ModalidadeList', 'ResultadoList',
+        'ExtracaoList', 'ModalidadeList', 'ResultadoList', 'InstantaneaModalidadeList',
         'LotinhaExtracaoList', 'LotinhaModalidadeList', 'LotinhaResultadoList',
         'QuininhaExtracaoList', 'QuininhaModalidadeList', 'QuininhaResultadoList',
         'SeninhaExtracaoList', 'SeninhaModalidadeList', 'SeninhaResultadoList',

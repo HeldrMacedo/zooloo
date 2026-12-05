@@ -50,7 +50,8 @@ class GeralFinanceiroList extends TPage
             1 => 'JOGOS',
             2 => 'QUININHA',
             3 => 'SENINHA',
-            4 => 'BILHETINHO'
+            4 => 'BILHETINHO',
+            5 => 'MOD. INSTANTÂNEA',
         ]);
         $tipo->setValue(0);
         $tipo->setDefaultOption(false);

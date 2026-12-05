@@ -27,7 +27,7 @@ const PA_BASICAS = ['WelcomeView', 'SystemProfileView', 'SystemProfileForm'];
 /** Programas do Gerente (decisão D3). */
 const PA_GERENTE = [
     'GerenteList', 'GerenteForm', 'VendedorList', 'VendedorForm', 'TerminalList', 'TerminalForm',
-    'ExtracaoList', 'ModalidadeList', 'ResultadoList',
+    'ExtracaoList', 'ModalidadeList', 'ResultadoList', 'InstantaneaModalidadeList',
     'LotinhaExtracaoList', 'LotinhaModalidadeList', 'LotinhaResultadoList',
     'QuininhaExtracaoList', 'QuininhaModalidadeList', 'QuininhaResultadoList',
     'SeninhaExtracaoList', 'SeninhaModalidadeList', 'SeninhaResultadoList',

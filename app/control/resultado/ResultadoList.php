@@ -69,6 +69,8 @@ class ResultadoList extends TStandardList
                 "SELECT DISTINCT extracao_id, descricao FROM vw_sorteio " .
                 "WHERE data_sorteio = CURRENT_DATE AND situacao = 'A' " .
                 "AND filtro_banca = 1 " .
+                // A extração instantânea não tem sorteio aberto (sai na venda), mas é consultável.
+                "UNION SELECT extracao_id, descricao FROM cad_extracao WHERE extracao_instantanea = 'S' " .
                 "ORDER BY descricao"
             );
             $opcoes = [];

@@ -39,3 +39,117 @@ test('extracaoList: lista apenas extrações com filtro_banca = 1', function () 
         }
     }
 });
+
+/** POST do ExtracaoForm como o navegador envia. */
+function ef_post(array $campos = []): array
+{
+    return array_merge([
+        'extracao_id'          => '',
+        'descricao'            => 'TESTE-EXTFORM-' . uniqid(),
+        'descricao_mobile'     => 'TESTE',
+        'hora_limite'          => '10:00',
+        'premiacao_maxima'     => '5',
+        'dia_sorteio_inicial'  => date('d/m/Y'),
+        'calculo_id'           => '1',
+        'semanas'              => ['segunda'],
+        'ativo'                => 'S',
+        'extracao_instantanea' => 'N',
+    ], $campos);
+}
+
+function ef_salvar(array $post): string
+{
+    $postAntes = $_POST;
+    $_POST = $post;
+    ob_start();
+    try {
+        (new ExtracaoForm())->onSave($post);
+    } finally {
+        $saida = (string) ob_get_clean();
+        $_POST = $postAntes;
+    }
+    return $saida;
+}
+
+/**
+ * Roda $fn($pdo) sem extração instantânea no banco (a que existir sai do caminho e volta no
+ * fim) e apaga as extrações com descrição TESTE-EXTFORM criadas.
+ */
+function ef_sem_instantanea(callable $fn): void
+{
+    $pdo = fx_pdo();
+    $existente = (int) $pdo->query("SELECT MIN(extracao_id) FROM cad_extracao WHERE extracao_instantanea = 'S'")->fetchColumn();
+    if ($existente) {
+        $pdo->exec("UPDATE cad_extracao SET extracao_instantanea = 'N' WHERE extracao_id = {$existente}");
+    }
+    try {
+        $fn($pdo);
+    } finally {
+        foreach ($pdo->query("SELECT extracao_id FROM cad_extracao WHERE descricao LIKE 'TESTE-EXTFORM-%'")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            fx_limpar_extracao($pdo, (int) $id);
+        }
+        if ($existente) {
+            $pdo->exec("UPDATE cad_extracao SET extracao_instantanea = 'S' WHERE extracao_id = {$existente}");
+        }
+    }
+}
+
+function ef_extracao(PDO $pdo, string $descricao): ?array
+{
+    $st = $pdo->prepare('SELECT * FROM cad_extracao WHERE descricao = ?');
+    $st->execute([$descricao]);
+    return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+test('extracaoForm: extração instantânea grava com os valores do legado e sem sorteio aberto', function () {
+    ef_sem_instantanea(function (PDO $pdo) {
+        $post = ef_post(['extracao_instantanea' => 'S', 'hora_limite' => '08:00', 'premiacao_maxima' => '3',
+                         'semanas' => ['terca']]);
+        $saida = ef_salvar($post);
+        assertContainsText('Extração salva com sucesso!', $saida);
+        $e = ef_extracao($pdo, $post['descricao']);
+        assertTrue($e !== null, 'extração não gravada');
+        assertSameValue('S', $e['extracao_instantanea']);
+        assertSameValue('23:59:00', $e['hora_limite']);
+        assertSameValue(10, (int) $e['premiacao_maxima']);
+        assertSameValue(1, (int) $e['filtro_banca']);
+        assertSameValue('N', $e['gerar_restante']);
+        foreach (['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'] as $dia) {
+            assertSameValue('S', $e[$dia], $dia);
+        }
+        $abertos = (int) $pdo->query("SELECT COUNT(*) FROM mov_sorteio WHERE extracao_id = {$e['extracao_id']}")->fetchColumn();
+        assertSameValue(0, $abertos);
+    });
+});
+
+test('extracaoForm: segunda extração instantânea é recusada', function () {
+    ef_sem_instantanea(function (PDO $pdo) {
+        $primeira = ef_post(['extracao_instantanea' => 'S']);
+        ef_salvar($primeira);
+        $segunda = ef_post(['extracao_instantanea' => 'S']);
+        $saida = ef_salvar($segunda);
+        assertContainsText('Já existe uma extração instantânea: ' . $primeira['descricao'] . '.', $saida);
+        assertSameValue(null, ef_extracao($pdo, $segunda['descricao']));
+    });
+});
+
+test('extracaoForm: a edição não liga nem desliga a extração instantânea', function () {
+    ef_sem_instantanea(function (PDO $pdo) {
+        $normal = ef_post();
+        ef_salvar($normal);
+        $e = ef_extracao($pdo, $normal['descricao']);
+        $saida = ef_salvar(ef_post(['extracao_id' => (string) $e['extracao_id'], 'descricao' => $normal['descricao'],
+                                    'extracao_instantanea' => 'S']));
+        assertContainsText('Extração salva com sucesso!', $saida);
+        assertSameValue('N', ef_extracao($pdo, $normal['descricao'])['extracao_instantanea']);
+
+        $inst = ef_post(['extracao_instantanea' => 'S']);
+        ef_salvar($inst);
+        $i = ef_extracao($pdo, $inst['descricao']);
+        ef_salvar(ef_post(['extracao_id' => (string) $i['extracao_id'], 'descricao' => $inst['descricao'],
+                           'extracao_instantanea' => 'N', 'hora_limite' => '09:00']));
+        $depois = ef_extracao($pdo, $inst['descricao']);
+        assertSameValue('S', $depois['extracao_instantanea']);
+        assertSameValue('23:59:00', $depois['hora_limite']);
+    });
+});

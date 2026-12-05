@@ -12,6 +12,7 @@ class IntJogo extends TRecord
     const FILTRO_BANCA_QUINHA   = 2; // QUI
     const FILTRO_BANCA_SENINA   = 3; // SENINA
     const FILTRO_BANCA_LOTINHA  = 4; // LOTINHA
+    const FILTRO_BANCA_INSTANTANEO = 5; // MINST, CINST, DINST, GINST (vendidos na extração instantânea)
 
     public function __construct($id = null, $callObjectLoad = TRUE)
     {

@@ -1325,6 +1325,33 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
 
 ### Task 5: Painel — menu JB → Instantânea, modalidades do JB, resultado, extração e relatórios
 
+> **Feito em 2026-12-05** (ajustado às respostas do usuário). Diferenças do texto abaixo:
+> - **Extração instantânea por toggle (resposta 4).** O `ExtracaoForm` ganhou o combo "Extração
+>   instantânea" (só no cadastro; na edição vale o do banco e o campo fica bloqueado). Ligado, grava
+>   os valores do legado (`ExtracaoForm::VALORES_INSTANTANEA`: 23:59, prêmio máximo 10,
+>   `gerar_restante` N, todos os dias) e recusa uma segunda ("Já existe uma extração instantânea:
+>   ..."), além do índice `uq_cad_extracao_instantanea`. A `ExtracaoList` **não** mudou: a
+>   extração instantânea aparece nela (é cadastrada ali). A modalidade não cria extração.
+> - **Resultado só leitura (resposta 12).** A `ResultadoList` lista o sorteio instantâneo e o combo
+>   de extração inclui a instantânea; o `ResultadoForm` recusa salvar, limpar e encerrar com
+>   "Resultado do sorteio instantâneo não pode ser alterado.".
+> - `InstantaneaModalidadeForm` com `qtd_max_palpites` (resposta 17; vazio = sem limite), jogo
+>   num `TCombo` montado por SQL (instantâneos ativos sem modalidade) e bloqueado na edição; sem
+>   campo `ordem` (novo = `MAX(ordem) + 1`). `IntJogo::FILTRO_BANCA_INSTANTANEO = 5`.
+> - Migration com a data real: `2026-12-05_instantanea_programas.sql`, aplicada em `applications`
+>   e `teste`. Master e Administrador: lista e formulário; Gerente: só a lista, em
+>   `EscopoAcesso::SOMENTE_LEITURA_GERENTE` (também em `2026-11-29_perfis_acesso.sql` e no teste
+>   de perfis).
+> - **Cancelamento pelo painel (resposta 10):** o painel ainda não cancela bilhete nenhum
+>   (`ConsultaVendasList` sem cancelar, ver comparativo). A regra "só Master e Administrador
+>   cancelam bilhete instantâneo" ficou em `tech-debt.md` para quando o cancelamento existir.
+> - Relatórios: só o `GeralFinanceiroList` tem combo de tipo por `filtro_banca`; ganhou
+>   `5 => 'MOD. INSTANTÂNEA'`. O rótulo `4 => 'BILHETINHO'` (o filtro 4 é Lotinha) é anterior e
+>   ficou como está. `PremiacaoList` só trata Quininha/Seninha por `jogo_id`; os instantâneos
+>   mostram a colocação como o JB.
+> - O `ef_post` dos testes manda `calculo_id` 1: `cad_extracao.calculo_id` é NOT NULL e o
+>   formulário envia vazio quando o combo não é escolhido (erro de banco; anterior a este plano).
+
 **Files:**
 - Create: `app/control/instantanea/InstantaneaModalidadeList.php`
 - Create: `app/control/instantanea/InstantaneaModalidadeForm.php`
@@ -1346,7 +1373,7 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   `JogoInstantaneo::FILTRO_BANCA` (Task 2).
 - Produces: menu **JB → Instantânea** abrindo `InstantaneaModalidadeList`.
 
-- [ ] **Step 1: Testes (falham primeiro):**
+- [x] **Step 1: Testes (falham primeiro):**
   - `instantanea-modalidade-form`:
     - o combo de jogo só oferece 22, 38, 39 e 40 ainda sem modalidade;
     - salvar sem `limite_min_sorteio_diario` ou sem `limite_min_sorteio_colocacao_diario` lança
@@ -1361,13 +1388,13 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
     "Modalidade instantânea é cadastrada em JB > Instantânea.".
   - `resultado-list`: a criteria da lista não traz sorteio da extração instantânea.
   - `extracao-list`: a lista não traz a extração instantânea (ela é criada e mantida pelo banco).
-- [ ] **Step 2: Rodar e ver falhar.** O cadastro normal já esconde os instantâneos depois da
+- [x] **Step 2: Rodar e ver falhar.** O cadastro normal já esconde os instantâneos depois da
   Task 1 (filtra `filtro_banca = 1`); o teste prova isso e o `onSave` forjado é o que falha.
-- [ ] **Step 3: `InstantaneaModalidadeList`.** Copiar a estrutura de `LotinhaModalidadeList` com
+- [x] **Step 3: `InstantaneaModalidadeList`.** Copiar a estrutura de `LotinhaModalidadeList` com
   criteria `jogo_id IN (SELECT jogo_id FROM int_jogo WHERE filtro_banca = 5)`. Colunas: jogo,
   apresentação, multiplicador, quantidade de prêmios, limite de palpite, limite de descarga,
   máximo de prêmios diários, máximo por poule, ativo. Título "Modalidades instantâneas".
-- [ ] **Step 4: `InstantaneaModalidadeForm`.** Copiar a estrutura de `LotinhaModalidadeForm`.
+- [x] **Step 4: `InstantaneaModalidadeForm`.** Copiar a estrutura de `LotinhaModalidadeForm`.
   Campos e rótulos:
   - `jogo_id` (`TDBCombo` de `IntJogo` com `filtro_banca = 5`, `ativo = 'S'` e sem modalidade;
     no `onEdit`, somar o jogo atual ao combo, como faz o `ModalidadeForm`);
@@ -1382,10 +1409,10 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   O `onSave` valida, abre `TTransaction::open('permission')`, grava com `Modalidade` e volta para
   a lista. A primeira modalidade salva cria a extração instantânea pela trigger
   (`func_trg_cad_modalidade_mist`); a tela não mexe em `cad_extracao`.
-- [ ] **Step 5: `ModalidadeForm`.** No `onSave`, se o `jogo_id` estiver em
+- [x] **Step 5: `ModalidadeForm`.** No `onSave`, se o `jogo_id` estiver em
   `Modalidade::INSTANTANEOS`, lançar "Modalidade instantânea é cadastrada em JB > Instantânea.".
   O combo e a `ModalidadeList` não mudam (o `filtro_banca = 1` já basta).
-- [ ] **Step 6: Menu e permissão.** Em `menu.xml`, dentro de JB, depois de Modalidade:
+- [x] **Step 6: Menu e permissão.** Em `menu.xml`, dentro de JB, depois de Modalidade:
 
 ```xml
             <menuitem label="Instantânea">
@@ -1399,17 +1426,17 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   em `system_program` e ligar aos mesmos grupos de `LotinhaModalidadeList` em
   `system_group_program`. Seguir o modelo de `docs/exec-plans/completed/2026-11-29-perfis-master-admin-gerente.md`
   e registrar em `schema-banco.md`.
-- [ ] **Step 7: `ResultadoList`.** Linha 52: `WHERE filtro_banca = 1 AND extracao_instantanea = 'N'`.
+- [x] **Step 7: `ResultadoList`.** Linha 52: `WHERE filtro_banca = 1 AND extracao_instantanea = 'N'`.
   No combo (linha 71): `AND filtro_banca = 1` passa a ser
   `AND filtro_banca = 1 AND extracao_id NOT IN (SELECT extracao_id FROM cad_extracao WHERE extracao_instantanea = 'S')`.
-- [ ] **Step 8: `ExtracaoList`.** Linha 48: somar `new TFilter('extracao_instantanea', '=', 'N')`.
-- [ ] **Step 9: Relatórios.** Onde houver combo de tipo de jogo que filtra por
+- [x] **Step 8: `ExtracaoList`.** Linha 48: somar `new TFilter('extracao_instantanea', '=', 'N')`.
+- [x] **Step 9: Relatórios.** Onde houver combo de tipo de jogo que filtra por
   `int_jogo.filtro_banca`, somar a opção `5 => 'Mod. Instantânea'`. Onde algum relatório fixar
   `filtro_banca = 1` para dizer "Jogo do Bicho", decidir caso a caso se os instantâneos entram
   e anotar no Log de progresso. `PremiacaoList` monta a colocação de Quininha/Seninha por
   `jogo_id`: conferir que os instantâneos mostram a colocação como o JB.
-- [ ] **Step 10: Rodar:** PASS.
-- [ ] **Step 11: Commit** `feat(instantaneos): menu JB > Instantânea, cadastro normal sem instantâneos e relatórios com o tipo 5`.
+- [x] **Step 10: Rodar:** PASS.
+- [x] **Step 11: Commit** `feat(instantaneos): menu JB > Instantânea, cadastro normal sem instantâneos e relatórios com o tipo 5`.
 
 ### Task 6: Docs, smoke e fechamento
 
@@ -1485,3 +1512,7 @@ test('resultados: sorteio instantâneo não aparece nos recentes', function () {
   `qtd_max_palpites`), instantâneos fora do JB, `jogos` com "Mod. Instantânea" por último e
   `recentes` com o sorteio instantâneo marcado (`instantanea`). Contrato e aviso ao app.
   `composer check` verde (241 de integração).
+- 2026-12-05: **Task 5 concluída.** JB → Instantânea (`InstantaneaModalidadeList`/`Form`),
+  migration `2026-12-05_instantanea_programas.sql`, toggle de extração instantânea no
+  `ExtracaoForm`, resultado instantâneo só leitura, `ModalidadeForm` recusa jogo instantâneo e
+  `GeralFinanceiroList` com o tipo 5. `composer check` verde (256 de integração).

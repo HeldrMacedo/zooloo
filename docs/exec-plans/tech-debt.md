@@ -54,6 +54,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       comparar `sorteado_valor` do item com o limite em `func_sorteio_milhar_instanaea`.
 - [ ] **Bilhete instantâneo cancelado pelo painel** mantém o prêmio já apurado no insert
       (`cancelado = 'S'` não desfaz `sorteado_valor`), igual ao legado.
+- [ ] **Cancelamento de bilhete pelo painel ainda não existe** (`ConsultaVendasList`). Quando for
+      feito: bilhete instantâneo só pode ser cancelado por Master e Administrador, nunca pelo
+      Gerente (decisão 10 do plano `2026-12-03-milhar-instantanea.md`).
+- [ ] **`ExtracaoForm` sem cálculo escolhido** envia `calculo_id` vazio e o banco recusa
+      (`cad_extracao.calculo_id` NOT NULL, padrão 1). Tornar o campo obrigatório ou usar o padrão.
 - [ ] **Janela de venda dos jogos instantâneos** (`strHoraCobrancaInicialJI/FinalJI` do app-base)
       não existe no allsystem nem aqui. Plano próprio se a banca pedir.
 

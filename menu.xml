@@ -32,6 +32,10 @@
                 <icon>fas:building fa-fw</icon>
                 <action>ModalidadeList</action>
             </menuitem>
+            <menuitem label="Instantânea">
+                <icon>fas:bolt fa-fw</icon>
+                <action>InstantaneaModalidadeList</action>
+            </menuitem>
             <menuitem label="Resultado">
                 <icon>fas:flag-checkered fa-fw</icon>
                 <action>ResultadoList</action>

@@ -202,6 +202,11 @@
   da MINST (troca de texto sobre `pg_get_functiondef`, falha se a linha não existir).
   Idempotente; aplicada em `applications` e `teste`. **Aplicar antes de publicar o código.**
 
+- `app/migrations/2026-12-05_instantanea_programas.sql` — JB > Instantânea: `system_program`
+  `InstantaneaModalidadeList` e `InstantaneaModalidadeForm` (ids `MAX(id)+n`); Master (1) e
+  Administrador (6) com os dois, Gerente (4) só com a lista (somente leitura). Idempotente;
+  aplicada em `applications` e `teste`. Usuários logados precisam entrar de novo para ver o menu.
+
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
 falha (`relation "mov_fechamento_dia" does not exist`).
