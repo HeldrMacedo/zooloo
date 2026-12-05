@@ -147,6 +147,8 @@ class GerenteForm extends TPage
                 throw new BusinessException('Gerente não encontrado.');
             }
             if ($gerente->usuario_id) {
+                // Gerente ligado a um usuário Master: o Administrador não pode trocar login/senha dele.
+                GestaoUsuarios::exigirVisivel((int) $gerente->usuario_id);
                 $user = new SystemUser($gerente->usuario_id);
             }
         }

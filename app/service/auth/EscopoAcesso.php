@@ -163,11 +163,14 @@ class EscopoAcesso
      */
     public static function metodoLiberado($classe, $metodo): bool
     {
-        $metodo = (string) $metodo;
+        // Métodos PHP não diferenciam maiúsculas: "ONINLINEEDIT" chama onInlineEdit. Compara
+        // sempre em minúsculas para a URL não contornar as listas abaixo.
+        $metodo = strtolower((string) $metodo);
+        $lower = fn (array $lista) => array_map('strtolower', $lista);
 
         // onInlineEdit (herdado de TStandardList) grava qualquer campo de qualquer registro pela
         // URL. Nenhuma tela de negócio usa edição inline: só o Master (telas do template).
-        if ($metodo === 'onInlineEdit' && self::perfil() !== self::MASTER) {
+        if ($metodo === 'oninlineedit' && self::perfil() !== self::MASTER) {
             return false;
         }
 
@@ -176,11 +179,11 @@ class EscopoAcesso
         }
         // Delete/deleteCollection (herdados) excluem por key sem olhar escopo. Exclusão que o
         // gerente pode fazer é implementada na tela, com EscopoAcesso::exigir*.
-        if (in_array($metodo, self::METODOS_EXCLUSAO_HERDADOS, true)) {
+        if (in_array($metodo, $lower(self::METODOS_EXCLUSAO_HERDADOS), true)) {
             return false;
         }
         if (in_array($classe, self::SOMENTE_LEITURA_GERENTE, true)) {
-            return in_array($metodo, self::METODOS_LEITURA, true);
+            return in_array($metodo, $lower(self::METODOS_LEITURA), true);
         }
         return true;
     }

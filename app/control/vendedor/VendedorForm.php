@@ -286,6 +286,8 @@ class VendedorForm extends TPage
                 $vendedor_existente = new Vendedor($data->vendedor_id);
                 if ($vendedor_existente->usuario_id)
                 {
+                    // Vendedor ligado a um usuário Master: o Administrador não pode trocar login/senha dele.
+                    GestaoUsuarios::exigirVisivel((int) $vendedor_existente->usuario_id);
                     $user = new SystemUser($vendedor_existente->usuario_id);
                 }
             }

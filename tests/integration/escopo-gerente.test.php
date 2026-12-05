@@ -216,6 +216,11 @@ test('escopo: SystemPermission nega escrita nas telas somente leitura e exclusã
             assertSameValue(true, SystemPermission::checkPermission('VendedorForm', 'onSave'));
             assertSameValue(false, SystemPermission::checkPermission('VendedorList', 'onInlineEdit'));
             assertSameValue(false, SystemPermission::checkPermission('TerminalList', 'Delete'));
+            // Métodos PHP não diferenciam maiúsculas: a URL não pode contornar as listas.
+            assertSameValue(false, SystemPermission::checkPermission('VendedorList', 'ONINLINEEDIT'));
+            assertSameValue(false, SystemPermission::checkPermission('TerminalList', 'delete'));
+            assertSameValue(false, SystemPermission::checkPermission('ExtracaoList', 'ONTURNONOFF'));
+            assertSameValue(true, SystemPermission::checkPermission('ExtracaoList', 'onreload'));
             assertSameValue(false, SystemPermission::checkPermission('AreaExtracaoList', 'onReload'), 'Configurações fora do gerente');
             assertSameValue(false, SystemPermission::checkPermission('ExtracaoForm', 'onSave'));
         });
@@ -223,6 +228,7 @@ test('escopo: SystemPermission nega escrita nas telas somente leitura e exclusã
             assertSameValue(true, SystemPermission::checkPermission('ExtracaoList', 'onTurnOnOff'));
             assertSameValue(true, SystemPermission::checkPermission('VendedorList', 'onDelete'));
             assertSameValue(false, SystemPermission::checkPermission('VendedorList', 'onInlineEdit'), 'inline só Master');
+            assertSameValue(false, SystemPermission::checkPermission('VendedorList', 'oninlineedit'), 'inline só Master, qualquer caixa');
             assertSameValue(false, SystemPermission::checkPermission('ParametrosSistemaList', 'onReload'));
         });
         eg_como($f['master'], function () {
@@ -365,6 +371,27 @@ test('GerenteForm: Administrador cria gerente com várias áreas livres e não p
             $grupos = $pdo->query("SELECT system_group_id FROM system_user_group WHERE system_user_id = {$f['usuarios'][0]}")->fetchAll(PDO::FETCH_COLUMN);
             assertSameValue([SystemGroup::GERENTE_GROUP_ID], array_map('intval', $grupos), 'grupo Gerente sem duplicar');
         });
+    });
+});
+
+test('GerenteForm: Administrador não troca login/senha de usuário Master ligado a um gerente', function () {
+    eg_com_fixture(function (array $f) {
+        $pdo = fx_pdo();
+        $original = (int) $pdo->query("SELECT usuario_id FROM cad_coletor WHERE coletor_id = {$f['gerentes'][0]}")->fetchColumn();
+        $pdo->exec("UPDATE cad_coletor SET usuario_id = {$f['master']} WHERE coletor_id = {$f['gerentes'][0]}");
+        try {
+            $antes = $pdo->query("SELECT login || password FROM system_users WHERE id = {$f['master']}")->fetchColumn();
+            eg_como($f['admin'], function () use ($f) {
+                $saida = eg_post('GerenteForm', [
+                    'coletor_id' => $f['gerentes'][0], 'nome' => 'EG GERENTE A', 'login' => 'eg_hack_' . uniqid(),
+                    'senha' => 'Hack#12345', 'ativo' => 'S', 'areas' => [$f['areas'][0]],
+                ]);
+                assertContainsText('Usuário não encontrado', $saida);
+            });
+            assertSameValue($antes, $pdo->query("SELECT login || password FROM system_users WHERE id = {$f['master']}")->fetchColumn());
+        } finally {
+            $pdo->exec("UPDATE cad_coletor SET usuario_id = " . ($original ?: 'NULL') . " WHERE coletor_id = {$f['gerentes'][0]}");
+        }
     });
 });
 
