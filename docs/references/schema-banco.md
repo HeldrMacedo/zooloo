@@ -225,3 +225,10 @@
 falha (`relation "mov_fechamento_dia" does not exist`).
 
 DDL parcial antigo (só `system_users`, `cad_vendedor`): `docs/references/ddl-parcial.md`.
+
+**Banco novo:** `app/database/applications.sql` (pg_dump de 2026-12-07, migrations acima já
+aplicadas) cria o schema completo com dados mínimos: programas, grupos e permissões do Adianti,
+usuário `admin` (Master), `int_jogo`, `int_grupo`, `int_calculo_sorteio`, `mov_caixa_operacao`,
+`cfg_parametros` e as extrações/modalidades da Quininha, Seninha e Lotinha; no fim gera os 7
+sorteios abertos dessas extrações. Áreas, gerentes, vendedores, terminais e o resto dos cadastros
+vêm vazios. É retrato: migration nova não entra nele sozinha.
