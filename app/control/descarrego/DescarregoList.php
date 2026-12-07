@@ -1,9 +1,13 @@
 <?php
 
+use Adianti\Core\AdiantiCoreApplication;
 use Adianti\Control\TPage;
 use Adianti\Control\TAction;
+use Adianti\Database\TCriteria;
+use Adianti\Database\TFilter;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
+use Adianti\Widget\Base\TElement;
 use Adianti\Widget\Container\TPanelGroup;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Datagrid\TDataGrid;
@@ -19,6 +23,11 @@ use Adianti\Widget\Wrapper\TDBCombo;
 use Adianti\Wrapper\BootstrapDatagridWrapper;
 use Adianti\Wrapper\BootstrapFormBuilder;
 
+/**
+ * Descarrego do JB: apostas que passaram do limite de descarga por palpite/colocação.
+ * Paridade com o legado allsystem (DescarregojbService / DescarregojbResource / descarrego-jb).
+ * Regras: docs/exec-plans/completed/2026-12-05-descarrego-paridade-legado.md
+ */
 class DescarregoList extends TPage
 {
     const MODO_PENDENTE_DETALHADA     = 'pendente_detalhada';
@@ -26,12 +35,31 @@ class DescarregoList extends TPage
     const MODO_DESCARREGADA_DETALHADA = 'descarregada_detalhada';
     const MODO_DESCARREGADA_AGRUPADA  = 'descarregada_agrupada';
 
+    const MSG_ERRO_PROCESSAR    = 'Erro ao processar!';
+    const MSG_SORTEIO_ENCERRADO = 'Sorteio encerrado: o descarrego não pode mais ser processado.';
+
+    /** Colocação jogada => coluna "processado" correspondente. */
+    const COLUNAS_PROCESSADO = [
+        'jogou_colocacao_01' => 'processado_colocacao_01',
+        'jogou_colocacao_02' => 'processado_colocacao_02',
+        'jogou_colocacao_03' => 'processado_colocacao_03',
+        'jogou_colocacao_04' => 'processado_colocacao_04',
+        'jogou_colocacao_05' => 'processado_colocacao_05',
+        'jogou_colocacao_06' => 'processado_colocacao_06',
+        'jogou_colocacao_07' => 'processado_colocacao_07',
+        'jogou_colocacao_08' => 'processado_colocacao_08',
+        'jogou_colocacao_09' => 'processado_colocacao_09',
+        'jogou_colocacao_10' => 'processado_colocacao_10',
+    ];
+
     protected $form;
     protected $datagrid;
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
     protected $modo;
+    protected $contador;
+    protected $totalGeral = 0.0;
 
     public function __construct()
     {
@@ -40,9 +68,14 @@ class DescarregoList extends TPage
         $this->form = new BootstrapFormBuilder('form_descarrego');
         $this->form->setFormTitle('Descarrego');
 
+        // Legado: só extrações ativas (ExtracaoRepository.findAllExtracaoJb); aqui, ativas do JB.
+        $criteria_extracao = new TCriteria;
+        $criteria_extracao->add(new TFilter('ativo', '=', 'S'));
+        $criteria_extracao->add(new TFilter('filtro_banca', '=', 1));
+
         $data          = new TDate('data');
         $area_id       = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
-        $extracao_id   = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
+        $extracao_id   = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao', 'descricao', $criteria_extracao);
         $tipo_consulta = new TCombo('tipo_consulta');
 
         $data->setMask('dd/mm/yyyy');
@@ -83,20 +116,32 @@ class DescarregoList extends TPage
             $this->modo = self::MODO_PENDENTE_DETALHADA;
         }
 
+        // Legado: Processar, Processar Todas e PDF só com o sorteio aberto (situacao 'A').
+        // O gerente só consulta (EscopoAcesso::SOMENTE_LEITURA_GERENTE): os botões somem.
+        $pode_processar = $this->isPendente()
+            && EscopoAcesso::metodoLiberado(__CLASS__, 'onProcessarTodas')
+            && self::sorteioAbertoDoFiltro(TSession::getValue(__CLASS__.'_filter'));
+
         $this->datagrid = new BootstrapDatagridWrapper(new TDataGrid);
         $this->datagrid->style = 'width: 100%';
 
-        $this->buildDatagridColumns();
+        $this->buildDatagridColumns($pode_processar);
 
         $this->datagrid->createModel();
 
         $this->pageNavigation = RelatorioPaginacaoHelper::createPageNavigation($this, 'onReload', $this->datagrid->getWidth());
 
+        $this->contador = new TElement('span');
+        $this->contador->{'class'} = 'badge bg-warning text-dark';
+
         $this->panel = new TPanelGroup();
+        $this->panel->addHeaderWidget($this->contador);
         $this->panel->add($this->datagrid)->style = 'overflow-x:auto';
         $this->panel->addFooter($this->pageNavigation);
 
-        if (in_array($this->modo, [self::MODO_PENDENTE_DETALHADA, self::MODO_PENDENTE_AGRUPADA])) {
+        if ($pode_processar) {
+            $btn_pdf = $this->panel->addHeaderActionLink('Download PDF', new TAction([$this, 'onGerarPdf'], ['register_state' => 'false']), 'far:file-pdf');
+            $btn_pdf->class = 'btn btn-sm btn-default';
             $btn_proc_todas = $this->panel->addHeaderActionLink('Processar Todas', new TAction([$this, 'onConfirmProcessarTodas']), 'fa:cogs');
             $btn_proc_todas->class = 'btn btn-sm btn-warning';
         }
@@ -109,19 +154,22 @@ class DescarregoList extends TPage
         parent::add($container);
     }
 
-    private function buildDatagridColumns()
+    private function isPendente(): bool
     {
-        $is_descarregada = in_array($this->modo, [self::MODO_DESCARREGADA_DETALHADA, self::MODO_DESCARREGADA_AGRUPADA]);
+        return in_array($this->modo, [self::MODO_PENDENTE_DETALHADA, self::MODO_PENDENTE_AGRUPADA], true);
+    }
 
+    private function buildDatagridColumns(bool $pode_processar)
+    {
         $col_idx      = new TDataGridColumn('idx', '#', 'center', '5%');
         $col_apostado = new TDataGridColumn('apostado', 'Apostado', 'right', '18%');
         $col_jogou    = new TDataGridColumn('jogou', 'Jogo', 'left', '40%');
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $col_apostado->setTransformer($fmt_brl);
-        $col_apostado->setTotalFunction(fn($values) => array_sum((array) $values));
+        $col_apostado->setTransformer(fn($v) => self::formatarMoeda($v));
+        // Legado soma todas as linhas da consulta, não só a página exibida.
+        $col_apostado->setTotalFunction(fn($values) => $this->totalGeral);
 
-        if ($is_descarregada) {
+        if (!$this->isPendente()) {
             $col_data    = new TDataGridColumn('data_hora', 'Data/Hora', 'center', '17%');
             $col_usuario = new TDataGridColumn('nome', 'Usuário', 'left', '20%');
             $col_data->setTransformer(fn($v) => $v ? date('d/m/Y H:i:s', strtotime($v)) : '');
@@ -129,14 +177,17 @@ class DescarregoList extends TPage
             foreach ([$col_idx, $col_data, $col_usuario, $col_apostado, $col_jogou] as $c) {
                 $this->datagrid->addColumn($c);
             }
-        } else {
-            $col_data = new TDataGridColumn('data_sorteio', 'Data', 'center', '12%');
-            $col_data->setTransformer(fn($v) => $v ? date('d/m/Y', strtotime($v)) : '');
+            return;
+        }
 
-            foreach ([$col_idx, $col_data, $col_apostado, $col_jogou] as $c) {
-                $this->datagrid->addColumn($c);
-            }
+        $col_data = new TDataGridColumn('data_sorteio', 'Data', 'center', '12%');
+        $col_data->setTransformer(fn($v) => $v ? date('d/m/Y', strtotime($v)) : '');
 
+        foreach ([$col_idx, $col_data, $col_apostado, $col_jogou] as $c) {
+            $this->datagrid->addColumn($c);
+        }
+
+        if ($pode_processar) {
             $action_proc = new TDataGridAction([$this, 'onConfirmProcessarItem']);
             $action_proc->setButtonClass('btn btn-info btn-sm');
             $action_proc->setLabel('Processar');
@@ -147,6 +198,7 @@ class DescarregoList extends TPage
             $action_proc->setField('data_sorteio');
             $action_proc->setField('extracao');
             $action_proc->setField('jogou');
+            $action_proc->setDisplayCondition(fn($obj) => trim((string) ($obj->situacao ?? '')) === 'A');
             $this->datagrid->addAction($action_proc);
         }
     }
@@ -169,7 +221,11 @@ class DescarregoList extends TPage
         }
 
         TSession::setValue(__CLASS__.'_filter', (array) $data);
-        $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
+
+        // Colunas (pendente x descarregada) e botões (sorteio aberto) saem do construtor, que rodou
+        // com o filtro anterior: recarrega a tela já com o filtro novo.
+        $this->loaded = true;
+        AdiantiCoreApplication::loadPage(__CLASS__, 'onReload', RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
     public function onClear($param)
@@ -202,53 +258,37 @@ class DescarregoList extends TPage
 
         $this->modo = $filter['tipo_consulta'] ?? (TSession::getValue(__CLASS__.'_modo') ?? self::MODO_PENDENTE_DETALHADA);
 
-        $consultar_processados = in_array($this->modo, [self::MODO_DESCARREGADA_DETALHADA, self::MODO_DESCARREGADA_AGRUPADA]);
-        $consulta_agrupados    = in_array($this->modo, [self::MODO_PENDENTE_AGRUPADA, self::MODO_DESCARREGADA_AGRUPADA]);
-
         try {
             $pag = RelatorioPaginacaoHelper::resolveParams($param);
 
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
-            $data_sorteio = !empty($filter['data']) ? $filter['data'] : date('Y-m-d');
-            $extracao_id  = (int) $filter['extracao_id'];
-            $area_id      = !empty($filter['area_id']) ? (int) $filter['area_id'] : null;
-
-            // Escopo do gerente: a consulta filtra uma área só; tem de ser uma das dele.
-            if (EscopoAcesso::restrito()) {
-                $areas = EscopoAcesso::areaIds();
-                if (!$area_id && count($areas) === 1) {
-                    $area_id = $areas[0];
-                }
-                if (!$area_id || !EscopoAcesso::podeArea($area_id)) {
-                    throw new Exception('Escolha uma das suas áreas.');
-                }
-            }
-
-            $sql = self::getDescarregoQuery($consultar_processados, $consulta_agrupados, !empty($area_id));
-
-            $params = [
-                ':dataSorteio' => $data_sorteio,
-                ':extracao'    => $extracao_id,
-            ];
-            if (!empty($area_id)) {
-                $params[':area'] = $area_id;
-            }
+            [$sql, $params] = $this->consultaDoFiltro($filter);
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
-            $rows   = $result['rows'];
+
+            $stmtTotal = $conn->prepare("SELECT COALESCE(SUM(apostado), 0) FROM ({$sql}) AS _total");
+            RelatorioPaginacaoHelper::bindParams($stmtTotal, $params);
+            $stmtTotal->execute();
+            $this->totalGeral = (float) $stmtTotal->fetchColumn();
+
+            $stmtHora = $conn->prepare('SELECT hora_limite FROM cad_extracao WHERE extracao_id = :e');
+            $stmtHora->execute([':e' => (int) $filter['extracao_id']]);
+            $hora_limite = (string) $stmtHora->fetchColumn();
             TTransaction::close();
 
             $this->datagrid->clear();
             $idx = $pag['offset'] + 1;
 
-            foreach ($rows as $row) {
+            foreach ($result['rows'] as $row) {
                 $row->idx = $idx++;
                 $this->datagrid->addItem($row);
             }
 
             RelatorioPaginacaoHelper::applyPageNavigation($this->pageNavigation, $result['total'], $pag['param'], $pag['limit']);
+
+            $this->mostrarContagem($params[':dataSorteio'], $hora_limite);
 
             $this->loaded = true;
 
@@ -256,6 +296,87 @@ class DescarregoList extends TPage
             TTransaction::rollback();
             new TMessage('error', $e->getMessage());
         }
+    }
+
+    /**
+     * SQL e parâmetros da consulta da tela para o filtro salvo (respeita o escopo do gerente).
+     * @return array{0:string, 1:array<string,mixed>}
+     */
+    private function consultaDoFiltro(array $filter): array
+    {
+        $data_sorteio = !empty($filter['data']) ? $filter['data'] : date('Y-m-d');
+        $area_id      = !empty($filter['area_id']) ? (int) $filter['area_id'] : null;
+
+        // Escopo do gerente: a consulta filtra uma área só; tem de ser uma das dele.
+        if (EscopoAcesso::restrito()) {
+            $areas = EscopoAcesso::areaIds();
+            if (!$area_id && count($areas) === 1) {
+                $area_id = $areas[0];
+            }
+            if (!$area_id || !EscopoAcesso::podeArea($area_id)) {
+                throw new Exception('Escolha uma das suas áreas.');
+            }
+        }
+
+        $consultar_processados = in_array($this->modo, [self::MODO_DESCARREGADA_DETALHADA, self::MODO_DESCARREGADA_AGRUPADA], true);
+        $consulta_agrupados    = in_array($this->modo, [self::MODO_PENDENTE_AGRUPADA, self::MODO_DESCARREGADA_AGRUPADA], true);
+
+        $params = [
+            ':dataSorteio' => $data_sorteio,
+            ':extracao'    => (int) $filter['extracao_id'],
+        ];
+        if ($area_id) {
+            $params[':area'] = $area_id;
+        }
+
+        return [self::getDescarregoQuery($consultar_processados, $consulta_agrupados, (bool) $area_id), $params];
+    }
+
+    /** Legado: "Xh Ym Zs para encerrar" até a hora limite da extração, só no dia do sorteio. */
+    private function mostrarContagem(string $data_sorteio, string $hora_limite): void
+    {
+        $segundos = self::segundosParaEncerrar($data_sorteio, $hora_limite, new DateTimeImmutable('now'));
+        if ($segundos === null) {
+            return;
+        }
+
+        $this->contador->{'id'} = 'descarrego_contador';
+        $this->contador->{'data-encerra-em'} = $segundos;
+        $this->contador->add(self::formatarContagem($segundos));
+
+        $script = new TElement('script');
+        $script->add(
+            "(function(){var el=document.getElementById('descarrego_contador');if(!el)return;"
+            . "var fim=Date.now()+parseInt(el.getAttribute('data-encerra-em'),10)*1000;"
+            . "clearInterval(window.__descarregoContador);"
+            . "window.__descarregoContador=setInterval(function(){var d=Math.floor((fim-Date.now())/1000);"
+            . "if(d<=0||!document.body.contains(el)){el.textContent='';clearInterval(window.__descarregoContador);return;}"
+            . "el.textContent=Math.floor(d/3600)+'h '+Math.floor(d%3600/60)+'m '+(d%60)+'s para encerrar';},1000);})();"
+        );
+        $this->contador->add($script);
+    }
+
+    /** Segundos até data + hora limite (HH:MM, segundos zerados como no legado); null se não for hoje ou já passou. */
+    public static function segundosParaEncerrar(string $data_sorteio, string $hora_limite, DateTimeImmutable $agora): ?int
+    {
+        if ($hora_limite === '' || $data_sorteio !== $agora->format('Y-m-d')) {
+            return null;
+        }
+        [$h, $m] = array_map('intval', explode(':', $hora_limite) + [0, 0]);
+        $limite = $agora->setTime($h, $m, 0);
+        $segundos = $limite->getTimestamp() - $agora->getTimestamp();
+        return $segundos > 0 ? $segundos : null;
+    }
+
+    public static function formatarContagem(int $segundos): string
+    {
+        return sprintf('%dh %dm %ds para encerrar', intdiv($segundos, 3600) % 24, intdiv($segundos % 3600, 60), $segundos % 60);
+    }
+
+    public static function textoContagem(string $data_sorteio, string $hora_limite, DateTimeImmutable $agora): string
+    {
+        $segundos = self::segundosParaEncerrar($data_sorteio, $hora_limite, $agora);
+        return $segundos === null ? '' : self::formatarContagem($segundos);
     }
 
     public function onConfirmProcessarItem($param)
@@ -271,6 +392,10 @@ class DescarregoList extends TPage
         new TQuestion("Deseja processar este descarrego ({$jogou})?", $action);
     }
 
+    /**
+     * Processar um item. Como no legado, vale para todas as áreas (o filtro de área só limita a
+     * consulta) e marca todas as apostas do palpite+modalidade na colocação.
+     */
     public function onProcessarItem($param)
     {
         try {
@@ -279,11 +404,7 @@ class DescarregoList extends TPage
             $abreviacao   = $param['mod_abreviacao'] ?? '';
             $palpite      = $param['palpite'] ?? '';
             $colocacao    = $param['colocacao'] ?? '';
-            $filter       = TSession::getValue(__CLASS__.'_filter');
-            $area_id      = !empty($filter['area_id']) ? (int) $filter['area_id'] : null;
-
-            $id_usuario   = (int) (TSession::getValue('userid') ?? 1);
-            $nome_usuario = TSession::getValue('name') ?? TSession::getValue('userlogin') ?? 'Admin';
+            [$id_usuario, $nome_usuario] = self::usuarioLogado();
 
             if (empty($data_sorteio) || empty($extracao_id) || empty($abreviacao) || empty($palpite)) {
                 throw new Exception('Parâmetros inválidos para processamento.');
@@ -292,27 +413,35 @@ class DescarregoList extends TPage
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
-            if ($colocacao === 'jogou_colocacao_PP') {
-                // Modo Agrupado: processa todas as colocações ativas para este palpite
-                $sqlBusca = self::getDescarregoQuery(false, false, !empty($area_id), true, true);
+            self::exigirSorteioAberto($conn, $data_sorteio, $extracao_id);
+
+            $count = 0;
+            $agrupado = ($colocacao === 'jogou_colocacao_PP');
+            if ($agrupado) {
+                // Agrupado: processa todas as colocações pendentes do palpite (processarPalpitesAgrupado)
+                $sqlBusca = self::getDescarregoQuery(false, false, false, true, true);
                 $stmtBusca = $conn->prepare($sqlBusca);
                 $stmtBusca->bindValue(':dataSorteio', $data_sorteio);
                 $stmtBusca->bindValue(':extracao', $extracao_id, \PDO::PARAM_INT);
                 $stmtBusca->bindValue(':palpite', $palpite);
                 $stmtBusca->bindValue(':modabreviacao', $abreviacao);
-                if (!empty($area_id)) {
-                    $stmtBusca->bindValue(':area', $area_id, \PDO::PARAM_INT);
-                }
                 $stmtBusca->execute();
                 $pendentes = $stmtBusca->fetchAll(\PDO::FETCH_OBJ);
 
+                self::validarResultadoAgrupado($pendentes);
+
                 foreach ($pendentes as $p) {
-                    self::executarProcessamento($conn, $data_sorteio, $extracao_id, $p->mod_abreviacao, $p->palpite, $p->colocacao, $id_usuario, $nome_usuario, $area_id);
+                    $count += self::executarProcessamento($conn, $data_sorteio, $extracao_id, $p->mod_abreviacao, $p->palpite, $p->colocacao, $id_usuario, $nome_usuario);
                 }
             } else {
-                // Modo Detalhado: processa colocação específica
-                self::executarProcessamento($conn, $data_sorteio, $extracao_id, $abreviacao, $palpite, $colocacao, $id_usuario, $nome_usuario, $area_id);
+                $count = self::executarProcessamento($conn, $data_sorteio, $extracao_id, $abreviacao, $palpite, $colocacao, $id_usuario, $nome_usuario);
             }
+
+            if ($count === 0) {
+                throw new Exception(self::MSG_ERRO_PROCESSAR);
+            }
+
+            self::registrarLog($agrupado ? 'Processado Agrupado' : 'Processar', $data_sorteio, $extracao_id, $param['jogou'] ?? "{$abreviacao} {$palpite}", $count);
 
             TTransaction::close();
 
@@ -337,16 +466,14 @@ class DescarregoList extends TPage
         new TQuestion('Deseja processar todas as apostas excedentes desta extração?', $action);
     }
 
+    /** Processar Todas (processarTodosPalpites): todo o excesso da data/extração, de todas as áreas. */
     public function onProcessarTodas($param)
     {
         try {
             $filter       = TSession::getValue(__CLASS__.'_filter');
             $data_sorteio = !empty($filter['data']) ? $filter['data'] : date('Y-m-d');
             $extracao_id  = (int) ($filter['extracao_id'] ?? 0);
-            $area_id      = !empty($filter['area_id']) ? (int) $filter['area_id'] : null;
-
-            $id_usuario   = (int) (TSession::getValue('userid') ?? 1);
-            $nome_usuario = TSession::getValue('name') ?? TSession::getValue('userlogin') ?? 'Admin';
+            [$id_usuario, $nome_usuario] = self::usuarioLogado();
 
             if (empty($data_sorteio) || empty($extracao_id)) {
                 throw new Exception('Selecione data e extração.');
@@ -355,20 +482,26 @@ class DescarregoList extends TPage
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
-            $sqlBusca = self::getDescarregoQuery(false, false, !empty($area_id));
+            self::exigirSorteioAberto($conn, $data_sorteio, $extracao_id);
+
+            $sqlBusca = self::getDescarregoQuery(false, false);
             $stmtBusca = $conn->prepare($sqlBusca);
             $stmtBusca->bindValue(':dataSorteio', $data_sorteio);
             $stmtBusca->bindValue(':extracao', $extracao_id, \PDO::PARAM_INT);
-            if (!empty($area_id)) {
-                $stmtBusca->bindValue(':area', $area_id, \PDO::PARAM_INT);
-            }
             $stmtBusca->execute();
             $pendentes = $stmtBusca->fetchAll(\PDO::FETCH_OBJ);
 
             $count = 0;
             foreach ($pendentes as $p) {
-                $count += self::executarProcessamento($conn, $data_sorteio, $extracao_id, $p->mod_abreviacao, $p->palpite, $p->colocacao, $id_usuario, $nome_usuario, $area_id);
+                $count += self::executarProcessamento($conn, $data_sorteio, $extracao_id, $p->mod_abreviacao, $p->palpite, $p->colocacao, $id_usuario, $nome_usuario);
             }
+
+            if ($count === 0) {
+                throw new Exception(self::MSG_ERRO_PROCESSAR);
+            }
+
+            $agrupada = (($filter['tipo_consulta'] ?? '') === self::MODO_PENDENTE_AGRUPADA);
+            self::registrarLog($agrupada ? 'Processar Todas Agrupado' : 'Processar Todas', $data_sorteio, $extracao_id, 'todas', $count);
 
             TTransaction::close();
 
@@ -381,40 +514,173 @@ class DescarregoList extends TPage
         }
     }
 
-    public static function executarProcessamento($conn, $data_sorteio, $extracao_id, $abreviacao, $palpite, $jogou_colocacao, $id_usuario, $nome_usuario, $area_id = null)
+    /** Download PDF (legado downloadPDF): todas as linhas pendentes do filtro, com TOTAL. */
+    public function onGerarPdf($param)
     {
-        $col_map = [
-            'jogou_colocacao_01' => 'processado_colocacao_01',
-            'jogou_colocacao_02' => 'processado_colocacao_02',
-            'jogou_colocacao_03' => 'processado_colocacao_03',
-            'jogou_colocacao_04' => 'processado_colocacao_04',
-            'jogou_colocacao_05' => 'processado_colocacao_05',
-            'jogou_colocacao_06' => 'processado_colocacao_06',
-            'jogou_colocacao_07' => 'processado_colocacao_07',
-            'jogou_colocacao_08' => 'processado_colocacao_08',
-            'jogou_colocacao_09' => 'processado_colocacao_09',
-            'jogou_colocacao_10' => 'processado_colocacao_10',
-        ];
+        try {
+            $filter = TSession::getValue(__CLASS__.'_filter');
+            if (empty($filter['extracao_id'])) {
+                throw new Exception('Selecione uma extração!');
+            }
+            $this->modo = $filter['tipo_consulta'] ?? self::MODO_PENDENTE_DETALHADA;
+            if (!$this->isPendente()) {
+                throw new Exception('O PDF é gerado só para os pendentes.');
+            }
 
-        $processado = $col_map[$jogou_colocacao] ?? null;
-        if (!$processado) return 0;
+            TTransaction::open('permission');
+            $conn = TTransaction::get();
 
-        $sql = "
-            UPDATE mov_jb_sort_palpite mjsp
-            SET {$processado} = 'S'
-            FROM cad_modalidade cm, int_jogo ij, mov_sorteio ms, mov_jb mj
-            WHERE cm.modalidade_id = mjsp.modalidade_id
-              AND ij.jogo_id = cm.jogo_id
-              AND ms.sorteio_id = mjsp.sorteio_id
-              AND mj.jb_id = mjsp.jb_id
-              AND ms.data_sorteio = :data_sorteio
-              AND ms.extracao_id = :extracao_id
-              AND ij.abreviacao = :abrev_modalidade
-              AND mjsp.palpite = :palpite
-        ";
-        if (!empty($area_id)) {
-            $sql .= " AND mj.area_id = :area_id";
+            [$sql, $params] = $this->consultaDoFiltro($filter);
+            self::exigirSorteioAberto($conn, $params[':dataSorteio'], $params[':extracao']);
+
+            $stmt = $conn->prepare($sql);
+            RelatorioPaginacaoHelper::bindParams($stmt, $params);
+            $stmt->execute();
+            $linhas = $stmt->fetchAll(\PDO::FETCH_OBJ);
+
+            $banca = (string) $conn->query('SELECT nome_banca FROM cfg_parametros ORDER BY parametros_id LIMIT 1')->fetchColumn();
+            $stmtExt = $conn->prepare('SELECT descricao FROM cad_extracao WHERE extracao_id = :e');
+            $stmtExt->execute([':e' => $params[':extracao']]);
+            $extracao = (string) $stmtExt->fetchColumn();
+            TTransaction::close();
+
+            // cache de métricas de fonte fora do vendor/ (versionado)
+            $options = new \Dompdf\Options();
+            $options->setFontCache(sys_get_temp_dir());
+            $dompdf = new \Dompdf\Dompdf($options);
+            $dompdf->loadHtml(self::htmlPdf($banca, $extracao, $linhas));
+            $dompdf->setPaper('A4', 'portrait');
+            $dompdf->render();
+
+            $output = 'app/output/descarrego_' . uniqid() . '.pdf';
+            file_put_contents($output, $dompdf->output());
+            TPage::openFile($output, 'descarrego.pdf');
+
+        } catch (Exception $e) {
+            TTransaction::rollback();
+            new TMessage('error', $e->getMessage());
         }
+    }
+
+    /** HTML do PDF: nome da banca, "Descarrego: <extração>", tabela #/Jogo/Valor e TOTAL. */
+    public static function htmlPdf(string $banca, string $extracao, array $linhas): string
+    {
+        $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $total = 0.0;
+        $corpo = '';
+        foreach (array_values($linhas) as $i => $l) {
+            $total += (float) $l->apostado;
+            $corpo .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($l->jogou) . '</td><td>' . $e(self::formatarMoeda($l->apostado)) . '</td></tr>';
+        }
+
+        return '<html><head><meta charset="utf-8"><style>'
+            . 'body{font-family:DejaVu Sans,sans-serif;font-size:12px}h2{text-align:center;margin:0 0 8px}'
+            . 'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:4px;text-align:left}'
+            . 'tfoot td{font-weight:bold}</style></head><body>'
+            . '<h2>' . $e($banca) . '</h2>'
+            . '<p>Descarrego: ' . $e($extracao) . '</p>'
+            . '<table><thead><tr><th>#</th><th>Jogo</th><th>Valor</th></tr></thead><tbody>' . $corpo . '</tbody>'
+            . '<tfoot><tr><td></td><td>TOTAL</td><td>' . $e(self::formatarMoeda($total)) . '</td></tr></tfoot></table>'
+            . '</body></html>';
+    }
+
+    /** Legado (processarPalpitesAgrupado): mais de 10 linhas para um palpite é erro de consulta. */
+    public static function validarResultadoAgrupado(array $pendentes): void
+    {
+        if (count($pendentes) > 10) {
+            throw new Exception('Erro na consulta de descarrego, resultado = ' . count($pendentes));
+        }
+    }
+
+    private static function formatarMoeda($valor): string
+    {
+        return 'R$ ' . number_format((float) $valor, 2, ',', '.');
+    }
+
+    /** @return array{0:int, 1:string} id e nome do usuário logado (chaves gravadas no login) */
+    private static function usuarioLogado(): array
+    {
+        $id = (int) TSession::getValue('userid');
+        if ($id <= 0) {
+            throw new Exception('Sessão expirada. Entre novamente.');
+        }
+        return [$id, (string) (TSession::getValue('username') ?: TSession::getValue('login'))];
+    }
+
+    private static function sorteioAberto(PDO $conn, string $data_sorteio, int $extracao_id): bool
+    {
+        $stmt = $conn->prepare(
+            "SELECT 1 FROM mov_sorteio WHERE data_sorteio = :d AND extracao_id = :e AND situacao = 'A' LIMIT 1"
+        );
+        $stmt->execute([':d' => $data_sorteio, ':e' => $extracao_id]);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    private static function exigirSorteioAberto(PDO $conn, string $data_sorteio, int $extracao_id): void
+    {
+        if (!self::sorteioAberto($conn, $data_sorteio, $extracao_id)) {
+            throw new Exception(self::MSG_SORTEIO_ENCERRADO);
+        }
+    }
+
+    private static function sorteioAbertoDoFiltro($filter): bool
+    {
+        if (empty($filter['extracao_id'])) {
+            return false;
+        }
+        try {
+            TTransaction::open('permission');
+            $aberto = self::sorteioAberto(TTransaction::get(), !empty($filter['data']) ? $filter['data'] : date('Y-m-d'), (int) $filter['extracao_id']);
+            TTransaction::close();
+            return $aberto;
+        } catch (Exception $e) {
+            TTransaction::rollback();
+            return false;
+        }
+    }
+
+    /**
+     * Log da ação (legado: register_log com acao "Descarrego" e o histórico). Gravado em
+     * system_change_log (conexão `log`), dentro da transação do processamento.
+     */
+    private static function registrarLog(string $historico, string $data_sorteio, int $extracao_id, string $jogo, int $registros): void
+    {
+        TTransaction::open('log');
+        try {
+            $log = new SystemChangeLog;
+            $log->logdate        = date('Y-m-d H:i:s');
+            $log->log_year       = date('Y');
+            $log->log_month      = date('m');
+            $log->log_day        = date('d');
+            $log->login          = TSession::getValue('login');
+            $log->tablename      = 'mov_jb_sort_palpite';
+            $log->primarykey     = 'jb_palpites_id';
+            $log->operation      = 'Descarrego';
+            $log->columnname     = $historico;
+            $log->oldvalue       = '';
+            $log->newvalue       = "data={$data_sorteio};extracao={$extracao_id};jogo={$jogo};registros={$registros}";
+            $log->access_ip      = $_SERVER['REMOTE_ADDR'] ?? null;
+            $log->transaction_id = TTransaction::getUniqId();
+            $log->session_id     = session_id();
+            $log->class_name     = __CLASS__;
+            $log->php_sapi       = php_sapi_name();
+            $log->store();
+            TTransaction::close();
+        } catch (Exception $e) {
+            TTransaction::rollback();
+            throw $e;
+        }
+    }
+
+    /**
+     * Marca processado_colocacao_NN = 'S' em todas as apostas do palpite+modalidade da
+     * data/extração (todas as áreas, como no legado) e grava o histórico em data_jb_sort_palpite.
+     * Devolve as linhas afetadas; colocação desconhecida devolve 0.
+     */
+    public static function executarProcessamento($conn, $data_sorteio, $extracao_id, $abreviacao, $palpite, $jogou_colocacao, $id_usuario, $nome_usuario)
+    {
+        $processado = self::COLUNAS_PROCESSADO[$jogou_colocacao] ?? null;
+        if (!$processado) return 0;
 
         $params = [
             ':data_sorteio'      => $data_sorteio,
@@ -422,49 +688,41 @@ class DescarregoList extends TPage
             ':abrev_modalidade'  => $abreviacao,
             ':palpite'           => $palpite,
         ];
-        if (!empty($area_id)) {
-            $params[':area_id'] = (int) $area_id;
-        }
 
-        $stmt = $conn->prepare($sql);
+        $stmt = $conn->prepare("
+            UPDATE mov_jb_sort_palpite mjsp
+            SET {$processado} = 'S'
+            FROM cad_modalidade cm, int_jogo ij, mov_sorteio ms
+            WHERE cm.modalidade_id = mjsp.modalidade_id
+              AND ij.jogo_id = cm.jogo_id
+              AND ms.sorteio_id = mjsp.sorteio_id
+              AND ms.data_sorteio = :data_sorteio
+              AND ms.extracao_id = :extracao_id
+              AND ij.abreviacao = :abrev_modalidade
+              AND mjsp.palpite = :palpite
+        ");
         $stmt->execute($params);
         $count = $stmt->rowCount();
 
         if ($count > 0) {
-            $now = date('Y-m-d H:i:s');
-            $sqlInsert = "
+            $stmtInsert = $conn->prepare("
                 INSERT INTO data_jb_sort_palpite (jb_palpites_id, data_hora, id_usuario, nome)
                 SELECT mjsp.jb_palpites_id, :data_hora, :id_usuario, :nome_usuario
                 FROM mov_jb_sort_palpite mjsp
                 JOIN cad_modalidade cm ON cm.modalidade_id = mjsp.modalidade_id
                 JOIN int_jogo ij ON ij.jogo_id = cm.jogo_id
                 JOIN mov_sorteio ms ON ms.sorteio_id = mjsp.sorteio_id
-                JOIN mov_jb mj ON mj.jb_id = mjsp.jb_id
                 WHERE ms.data_sorteio = :data_sorteio
                   AND ms.extracao_id = :extracao_id
                   AND ij.abreviacao = :abrev_modalidade
                   AND mjsp.palpite = :palpite
                   AND mjsp.{$processado} = 'S'
-            ";
-            if (!empty($area_id)) {
-                $sqlInsert .= " AND mj.area_id = :area_id";
-            }
-
-            $paramsInsert = [
-                ':data_hora'        => $now,
-                ':id_usuario'       => $id_usuario,
-                ':nome_usuario'     => $nome_usuario,
-                ':data_sorteio'     => $data_sorteio,
-                ':extracao_id'      => (int) $extracao_id,
-                ':abrev_modalidade' => $abreviacao,
-                ':palpite'          => $palpite,
-            ];
-            if (!empty($area_id)) {
-                $paramsInsert[':area_id'] = (int) $area_id;
-            }
-
-            $stmtInsert = $conn->prepare($sqlInsert);
-            $stmtInsert->execute($paramsInsert);
+            ");
+            $stmtInsert->execute($params + [
+                ':data_hora'    => date('Y-m-d H:i:s'),
+                ':id_usuario'   => $id_usuario,
+                ':nome_usuario' => $nome_usuario,
+            ]);
         }
 
         return $count;

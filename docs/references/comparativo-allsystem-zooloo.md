@@ -1,7 +1,11 @@
 # Comparativo tela a tela: allsystem × zooloo
 
+> **Auditoria de regras de negócio de 2026-12-06:** veja
+> [auditoria-paridade-2026-12-06.md](auditoria-paridade-2026-12-06.md). Ela registra divergências
+> que este documento ainda não reflete e itens daqui que já estão desatualizados.
+
 **Data da análise:** 2026-07-17  
-**Conclusão:** o zooloo **não está 100% implementado** em relação ao allsystem. Cobre bem o esqueleto de cadastros e configurações e tem a maioria das telas operacionais/relatórios **existentes**, mas a **lógica de negócio de várias telas é parcial** — especialmente descarrego, consulta de vendas, premiação, resultado JB (sorteio automático) e todo o stack de **Bilhetinho**.
+**Conclusão:** o zooloo **não está 100% implementado** em relação ao allsystem. Cobre bem o esqueleto de cadastros e configurações e tem a maioria das telas operacionais/relatórios **existentes**, mas a **lógica de negócio de várias telas é parcial** — especialmente consulta de vendas, premiação, resultado JB (sorteio automático) e todo o stack de **Bilhetinho**.
 
 | **allsystem / jballsystem** (legado) | `../jballsystem/allsystem/` (ou `desenvolvimento/jballsystem`) | Java/Spring Boot + Angular (JHipster) |
 | **zooloo** (reescrita) | `./` (ou `desenvolvimento/zooloo`) | PHP + Adianti Framework 8.1 |
@@ -211,12 +215,12 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 | Tela allsystem | Zooloo | Status | Gaps de lógica |
 |---|---|---|---|
 | **Consulta Vendas (vendasjb)** | `ConsultaVendasList` | **Parcial** | Lista `vw_vendajb`. **Sem:** detalhe do bilhete, **cancelar**, limpar impressão, filtro tipo (`filtro_banca`), valor mínimo |
-| **Vendas por Sorteio** | `VendasPorSorteioList` | **Parcial** | Histórico 7 dias. **Sem:** alterar data do sorteio, drill-down |
+| **Vendas por Sorteio** | `VendasPorSorteioList` | **Parcial** | Histórico 7 dias; alterar data do sorteio existe. **Sem:** drill-down |
 | **Premiação** | `PremiacaoList` | **Parcial** | Paga em nível `MovJbSorteio`. Legado paga **por palpite** + “pagar todos” + flags de colocação. `jogo_id` Quininha diverge (25 vs 32) |
 | **Apuração** | `ApuracaoList` | **Parcial (outro conceito)** | Legado = bilhetes do dia (NSU, poule, palpites). Zooloo = **resumo por sorteio** (totais) |
 | **Mapa de Apostas** | `MapaApostasList` | **Parcial** | **Sem coluna Bicho/Grupo**; filtros diferentes (sorteio vs data+extração+modalidade) |
 | **Listagem de Bilhetes** | `BilheteList` | **Parcial** | Falta **poule**; área não é obrigatória |
-| **Descarrego JB** | `DescarregoList` | **Parcial (crítico)** | Só consulta excesso. **Sem processar**, sem colocações 1P–10P, sem histórico, sem PDF |
+| **Descarrego JB** | `DescarregoList` | **OK** (2026-12-05) | Consulta 1P–10P/PP, Processar, Processar Todas, histórico, PDF, contagem até a hora limite e log. Testes em `tests/integration/descarrego.test.php` |
 | **Bilhetinho** | — | **Não implementado** | Só models (`MovBilhetinho*`) |
 | **Caixa Vendedor** | — | **Não implementado** | (backend legado já era frágil) |
 | **Milhar Premiada** | — | **Não implementado** | Só flags em Parâmetros |
@@ -235,10 +239,17 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
   `PagamentoPremio`, gravando `pago_em`, `pago_usuario_id` e chave; prazo em
   `cfg_parametros.dias_prazo_premio`. App paga pelo `PremioRestService`.
 
-#### 4.3 Descarrego (gap crítico)
+#### 4.3 Descarrego (paridade em 2026-12-05)
 
 - **allsystem:** CTE com `jogou_colocacao` / `processado_colocacao`; limite `cfg_extracao_descarga` ou modalidade; Processar / Processar Todas; PDF; grava `data_jb_sort_palpite`.
-- **zooloo:** consulta de excesso `SUM(valor) > limite`; sem processar, sem colocações, sem histórico.
+- **zooloo:** mesma consulta (detalhada 1P–10P e agrupada PP, pendentes e descarregadas) e o mesmo
+  processamento. Como no legado: Processar vale para todas as áreas (o filtro de área só limita a
+  consulta); botões só com o sorteio aberto, negados também no servidor; total do rodapé soma a
+  consulta inteira; nenhuma linha afetada = "Erro ao processar!"; PDF com nome da banca e TOTAL;
+  contagem "Xh Ym Zs para encerrar"; combo só com extrações ativas.
+- **Diferenças intencionais:** o log da ação (legado `register_log`) vai para `system_change_log`
+  (`operation = 'Descarrego'`, `columnname` = histórico do legado); o combo de extração também
+  filtra `filtro_banca = 1` (JB); o gerente só consulta (sem botões de ação).
 
 #### 4.4 Apuração — conceitos distintos
 
@@ -307,8 +318,8 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 | Filtro tipo de jogo (`filtro_banca`) | Combo JOGOS/QUI/SEN/BIL em várias telas | Quase sempre ausente |
 | Restrição por perfil (coletor/setorista) | Áreas filtradas | Gerente: combos, listas e relatórios filtrados pelas áreas dele (`EscopoAcesso`) |
 | Multi-área do setorista | `cfg_coletor_area` | `GerenteForm` (área exclusiva por gerente) |
-| Export PDF | Descarrego | Não |
-| Ações mutáveis | Cancelar, pagar palpite, descarregar, alterar data | Só pagar (sorteio) em Premiação |
+| Export PDF | Descarrego | Descarrego (Download PDF) |
+| Ações mutáveis | Cancelar, pagar palpite, descarregar, alterar data | Pagar (bilhete) em Premiação, descarregar, alterar data |
 | Service layer | `*Service` + native SQL no backend | SQL no próprio controller `TPage` |
 | Paginação | lista completa em geral | `LIMIT 200–500` em várias telas |
 | REST mobile | APIs Java | Existe REST (`VendasJb`, `Bilhete`, `Terminal`, `Resultado`…), mas telas admin ≠ API mobile |
@@ -345,7 +356,7 @@ Local: `app/service/rest/`
 
 ### Crítico
 
-1. **Descarrego** — processar por colocação + histórico (hoje é só mapa de excesso)
+1. ~~**Descarrego**~~ (feito em 2026-12-05)
 2. **Consulta Vendas** — detalhe + cancelamento + filtros
 3. **Resultado JB** — sorteio automático e regras de `calcSorteio`
 4. **Premiação** — pagar por palpite + “pagar todos”
@@ -384,7 +395,7 @@ Local: `app/service/rest/`
 | As telas do menu do zooloo existem? | **Sim**, a maior parte do menu atual existe |
 | A lógica está 1:1 com o allsystem? | **Não** |
 | Cadastros básicos (Área, configs CRUD)? | **Quase** — área e configs boas; gerente/vendedor/extração/modalidade parciais |
-| Operacional “de banca”? | **Incompleto** — consulta, descarrego e premiação são os maiores furos |
+| Operacional “de banca”? | **Incompleto** — consulta e premiação são os maiores furos |
 | Apuração de prêmio (ganhadores)? | **No banco (OK)** — compartilhada via triggers |
 | Bilhetinho / Terminal / Setorista multi-área? | Bilhetinho **não implementado**; setorista multi-área feito (2026-12-05) |
 

@@ -37,6 +37,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-05-descarrego-paridade-legado](completed/2026-12-05-descarrego-paridade-legado.md) —
+  Descarrego igual ao legado: botões só com sorteio aberto, Processar em todas as áreas, total
+  geral, "Erro ao processar!" sem linhas, PDF, contagem até a hora limite, log e usuário logado
 - [2026-12-05-instantaneos-correcoes-review](completed/2026-12-05-instantaneos-correcoes-review.md) —
   correções do code review dos jogos instantâneos: `int_grupo` com o final 00, milhar `0000` no
   sorteio, `sorteios_ids` text, chave obrigatória e resultado em toda área

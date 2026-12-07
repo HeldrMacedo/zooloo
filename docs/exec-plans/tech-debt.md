@@ -151,6 +151,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   depois do login). Adiado em 2026-11-30 até o negócio confirmar o uso: nem o `jb` nem o allsystem
   têm tabela de circular. Se voltar: `cad_circular` (título, mensagem, vigência, área opcional) +
   leitura por usuário, CRUD no painel e endpoints `pendentes`/`marcarLida`.
+- [ ] **Descarrego marca também apostas canceladas e colocações não jogadas** (herdado do
+      legado `processarPalpites`): o `UPDATE` de `DescarregoList::executarProcessamento` filtra só
+      data, extração, modalidade e palpite, sem olhar `mov_jb.cancelado` nem `jogou_colocacao_NN`,
+      e o histórico (`data_jb_sort_palpite`) ganha linha para essas apostas. Não muda o valor
+      descarregado (a consulta ignora canceladas). Decidir com o negócio se restringe.
 - [ ] Ao deixar um Gerente inativo, deixar também o usuário do sistema inativo (parcial na list).
 - [ ] `ResultadoForm`: verificar o horário limite da extração (data + hora) antes de salvar.
 - [ ] **`ParametrosForm::onSave` (campos de versão do app):** `ctype_digit` não dá `trim` antes
