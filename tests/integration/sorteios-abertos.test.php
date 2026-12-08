@@ -82,9 +82,22 @@ test('sorteios abertos: hoje após a hora limite é pulado', function () {
 });
 
 test('sorteios abertos: extração instantânea não gera sorteio', function () {
-    sa_com_extracao(SA_TODOS + ['extracao_instantanea' => 'S'], function (PDO $pdo, int $id) {
-        assertSameValue(0, count(fx_abertos($pdo, $id)));
-    });
+    // Só pode existir uma extração instantânea (uq_cad_extracao_instantanea): a do banco sai do
+    // caminho e volta no fim.
+    $pdo = fx_pdo();
+    $existente = (int) $pdo->query("SELECT MIN(extracao_id) FROM cad_extracao WHERE extracao_instantanea = 'S'")->fetchColumn();
+    if ($existente) {
+        $pdo->exec("UPDATE cad_extracao SET extracao_instantanea = 'N' WHERE extracao_id = {$existente}");
+    }
+    try {
+        sa_com_extracao(SA_TODOS + ['extracao_instantanea' => 'S'], function (PDO $pdo, int $id) {
+            assertSameValue(0, count(fx_abertos($pdo, $id)));
+        });
+    } finally {
+        if ($existente) {
+            $pdo->exec("UPDATE cad_extracao SET extracao_instantanea = 'S' WHERE extracao_id = {$existente}");
+        }
+    }
 });
 
 test('sorteios abertos: encerrar sorteio gera mais um no próximo dia válido', function () {
