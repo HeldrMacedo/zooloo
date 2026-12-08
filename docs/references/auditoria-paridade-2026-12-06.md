@@ -4,11 +4,23 @@
 **Escopo:** as 59 telas de negócio em `app/control/`: cadastros, configurações, JB, Lotinha, Quininha, Seninha, instantânea, descarrego e relatórios. Ficaram de fora as telas de admin, log e comunicação do Adianti.
 **Método:** leitura somente do código PHP do zooloo e do Java/Angular do legado (`../jballsystem/allsystem/src/main`). As funções SQL foram extraídas com `pg_get_functiondef` dos bancos `jb` (legado) e `applications` (zooloo) e comparadas por diff. Os itens marcados com ✔ foram reconferidos diretamente no código ou no banco.
 
+> **Revisão de 2026-12-07:** corrigida a conclusão sobre `premiacao_maxima` (é a quantidade de
+> prêmios e está em uso), o item de Resultado sobre a quantidade de prêmios e o nome do
+> `int_jogo` 40 no `jb`. Os bancos `applications` e `teste` estavam sem a migration
+> `2026-12-05_jogos_instantaneos.sql` (`int_jogo` termina em 37), então as exceções
+> CINST/DINST/GINST da conclusão valem pelo código da migration e devem ser reconferidas num banco
+> com ela aplicada. As correções da seção "Correções para o comparativo" foram aplicadas.
+
 ## Conclusão
 
 - **O cálculo de prêmio está em paridade.** As triggers de apuração, prêmio, comissão, previsão e descarrego são idênticas ao legado, linha a linha. As exceções são intencionais e estão documentadas: CINST/DINST/GINST, desempate por `modalidade_id` (migration 2026-11-29), Lotinha no `atualiza_palpites` e `func_jogo_instantaneo`.
 - **As divergências estão nas telas do painel:** validações que faltam, campos que não gravam, relatórios com total errado e configurações que não têm efeito.
-- **Não existe teto de prêmio em nenhum dos dois sistemas:** `premiacao_maxima` é lida e nunca usada.
+- **`premiacao_maxima` é a quantidade de prêmios do sorteio** (1º, 1º ao 5º, 1º ao 10º) e está em
+  uso nos dois sistemas: a apuração (`func_trg_mv_sorteio_regular`, `generate_series(1, varpremax)`)
+  só confere colocações até ela, o `ResultadoForm` desabilita os prêmios acima dela
+  (`ResultadoForm.php:293-297`) e a venda limita a colocação por ela
+  (`BilheteRestService.php:844`). Não é teto de valor de prêmio. O que falta é só exigir o mínimo
+  ao encerrar (veja Resultado, em MÉDIA).
 
 ## ALTA: regra, dinheiro ou funcionamento errado
 
@@ -24,18 +36,23 @@
 | 8 | **Não existe tela para `cfg_vendedor_mod_comissao`**, a única configuração de comissão que `func_trg_mv_jb_sorteio_comissao` lê. Na prática a comissão é sempre `cad_vendedor.comissao`. | — | `new-menu.component.html:193-200` | Criar a tela "Vendedor Comissão Modalidade" |
 | 9 ✔ | **Palpite Cotado exige exatamente 4 dígitos.** Não dá para cotar centena, dezena ou grupo, que são pagos com prêmio cheio. | `PalpiteCotadoForm.php:61-63,103-106` | `papilte-cotado-update.component.html:22-23` | Validar pelo `int_jogo.tamanho_max` da modalidade |
 | 10 ✔ | **O resultado de Quininha, Seninha e Lotinha aceita dezena repetida e fora da faixa.** Com `05,05,10,20,30`, uma cartela com 4 acertos ganha a quina, porque `@>` ignora duplicatas. O legado tem o mesmo defeito. | `QuininhaResultadoForm.php:90-103` (idem Sen/Lot) | Só a máscara | Recusar repetidas e exigir valores entre 01 e `qtd_dezenas_grade` |
-| 11 | **Sorteio encerrado não pode ser corrigido por ninguém**, em nenhum jogo. Um resultado errado e encerrado deixa ganhadores errados, que só se corrigem por SQL. | `ResultadoForm.php:378,453`; `QuininhaResultadoForm.php:185,223` | `PERM_ALTERAR_SORTEIO_FECHADO` (`resultadojb.componet.ts:139-147`); tela "Avançado" de Qui/Sen/Lot | Ação de correção só para o Master, com log |
+| 11 | **Sorteio encerrado não pode ser corrigido por ninguém**, em nenhum jogo. Um resultado errado e encerrado deixa ganhadores errados, que só se corrigem por SQL. | `ResultadoForm.php:378,453`; `QuininhaResultadoForm.php:185,223` | `PERM_ALTERAR_SORTEIO_FECHADO` (`resultadojb.componet.ts:139-147`); tela "Avançado" de Qui/Sen/Lot | Ação de correção só para Master e Administrador, com log (decisão de 2026-12-07) |
 
 ## MÉDIA: validação faltando ou dado inconsistente
 
 ### Resultado
-- O servidor não exige os `premiacao_maxima` prêmios. Uma extração de 5 prêmios pode ser encerrada com 3 (`ResultadoForm.php:389-404,505`; legado `permitirBotaoSalvar` em `resultadojb.componet.ts:395-404`).
+- O limite superior de prêmios já é respeitado: os campos acima de `premiacao_maxima` ficam
+  desabilitados e a apuração ignora as posições a mais. Falta o mínimo: nem `onSave` nem
+  `onConfirmCloseDraw` (que só recusa resultado vazio) conferem a quantidade, então uma extração de
+  5 prêmios pode ser encerrada com 3, e quem apostou no 4º ou no 5º nunca é apurado
+  (`ResultadoForm.php:389-404,508`; legado `permitirBotaoSalvar` em
+  `resultadojb.componet.ts:395-404`).
 - O texto livre do resultado não é validado:
   - `12345` vira `2345` em silêncio;
   - `1234;5678` vira um único prêmio;
   - letras geram erro SQL cru.
 
-  Evidência: `ResultadoForm.php:85-87,389`. Correção: `^\d{4}$` por item e quantidade igual a `premiacao_maxima`.
+  Evidência: `ResultadoForm.php:85-87,389`. Correção: `^\d{4}$` por item.
 - `QuininhaResultadoForm::onSave` não chama `assertExtracaoQuininha`, enquanto Seninha chama em `:183`. Um POST forjado grava dezenas num sorteio de JB.
 
 ### Modalidade, extração e descarga
@@ -82,10 +99,10 @@
 
 - **Cotação:** com `nulls first`, a cotação TODAS vence a cotação da extração específica.
 - **Comissão:** a configuração por vendedor só vale se não houver nenhuma configuração por área.
-- **`int_jogo` 40:** é Milhar no `jb` e GINST no zooloo. A migration `2026-12-05_jogos_instantaneos.sql` aborta se o banco de produção vier de dados do legado.
+- **`int_jogo` 40:** é TREVO DA SORTE no `jb` e GINST no zooloo. A migration `2026-12-05_jogos_instantaneos.sql` aborta se o banco de produção vier de dados do legado. Decisão de 2026-12-07: as migrations mandam, então 40 continua GINST e a trava da migration fica como está.
 - **`int_calculo_sorteio`:** só tem o calc 1 nos dois bancos. Os gaps de calc 2 a 6 só importam se produção usar esses cálculos.
 
-## Correções para `comparativo-allsystem-zooloo.md`
+## Correções para `comparativo-allsystem-zooloo.md` (aplicadas em 2026-12-07)
 
 - **Já está resolvido, mas o doc ainda aponta como pendente:**
   - tela de Terminal;
@@ -104,8 +121,11 @@
 
 ## Próximos passos sugeridos
 
-1. Correções rápidas: itens 2, 3, 5 e 7, mais o assert da Quininha.
-2. Resultado: hora com data, quantidade exata de prêmios, validação do texto livre, dezenas repetidas e correção de sorteio encerrado pelo Master.
-3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro.
-4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo.
-5. Atualizar `comparativo-allsystem-zooloo.md` e `tech-debt.md` com os pontos acima.
+Cada passo virou um plano em `docs/exec-plans/active/` (2026-12-07):
+
+1. Correções rápidas: itens 2, 3, 5 e 7, mais o assert da Quininha ([plano](../exec-plans/active/2026-12-07-auditoria-correcoes-rapidas.md)).
+2. Resultado: hora com data, mínimo de prêmios ao encerrar, validação do texto livre, dezenas repetidas e correção de sorteio encerrado por Master e Administrador ([plano](../exec-plans/active/2026-12-07-auditoria-resultado.md)).
+3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro ([plano](../exec-plans/active/2026-12-07-auditoria-relatorios.md)).
+4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo ([plano](../exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md)).
+5. Cadastros de gerente, vendedor e usuário ([plano](../exec-plans/active/2026-12-07-auditoria-cadastros.md)).
+6. Extração, modalidade, loterias, triggers versionadas e `tech-debt.md` com as decisões pendentes do negócio ([plano](../exec-plans/active/2026-12-07-auditoria-extracao-modalidade.md)).

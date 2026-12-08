@@ -2,7 +2,8 @@
 
 > **Auditoria de regras de negócio de 2026-12-06:** veja
 > [auditoria-paridade-2026-12-06.md](auditoria-paridade-2026-12-06.md). Ela registra divergências
-> que este documento ainda não reflete e itens daqui que já estão desatualizados.
+> que este documento ainda não reflete. As correções que ela apontou neste documento foram
+> aplicadas em 2026-12-07.
 
 **Data da análise:** 2026-07-17  
 **Conclusão:** o zooloo **não está 100% implementado** em relação ao allsystem. Cobre bem o esqueleto de cadastros e configurações e tem a maioria das telas operacionais/relatórios **existentes**, mas a **lógica de negócio de várias telas é parcial** — especialmente consulta de vendas, premiação, resultado JB (sorteio automático) e todo o stack de **Bilhetinho**.
@@ -39,12 +40,12 @@
 | Tela allsystem | Zooloo | Status | Lógica / gaps principais |
 |---|---|---|---|
 | **Área** | `AreaList` / `AreaForm` | **Implementado** | CRUD completo; paridade de campos (`descricao`, `ativo`) |
-| **Setorista/Coletor** | `GerenteList` / `GerenteForm` | **Parcial** | Cria `SystemUser` + grupo GERENTE. **Faltam no form:** `acesso_web`, `outras_areas`. Bug: campo senha `'password '` (espaço). Multi-área: feito (campo Áreas) |
+| **Setorista/Coletor** | `GerenteList` / `GerenteForm` | **Parcial** | Cria `SystemUser` + grupo GERENTE. **Falta no form:** `acesso_web`. Multi-área: feito (campo Áreas) |
 | **Vendedor** | `VendedorList` / `VendedorForm` | **Parcial** | Cria usuário + grupo VENDEDOR; cascade área→coletor. `observacao` existe mas **não vai pro layout**. Flags de reimpressão avançadas sem UI |
 | **Extração** | `ExtracaoList` / `ExtracaoForm` | **Parcial** | Dias da semana, hora, calc_sorteio. **Faltam:** `ultimo_sorteio_numero`, `gerar_restante`, `limite_palpite` condicional, validação “ativo ⇒ ≥1 dia”, auto `premiacao_maxima` pelo calc |
-| **Modalidade** | `ModalidadeList` / `ModalidadeForm` | **Parcial** | Multiplicador e limites ok. **Faltam:** max prêmio diário/poule; possível bug de bind `multiplicadorColocacao01` vs `multiplicador_colocacao_01` |
-| **Terminal** | só model `Terminal.php` | **Não implementado** | Sem Form/List/menu. Model sem `area_id` |
-| **Grade Comissão + Itens** | `grade-comissao/*` | **Implementado (fora do menu)** | CRUD + validações; **não está no `menu.xml`** |
+| **Modalidade** | `ModalidadeList` / `ModalidadeForm` | **Parcial** | Multiplicador e limites ok. **Faltam:** max prêmio diário/poule. **Bugs:** o "Valor Palpite" (`multiplicadorColocacao01`) não grava em `multiplicador_colocacao_01`; o multiplicador é obrigatório também com `informar_valores_modalidade = N`, o que impede cadastrar essas modalidades |
+| **Terminal** | `TerminalList` / `TerminalForm` | **Implementado** | No menu (commit 22d80b1). Vincula terminal a vendedor; model sem `area_id` |
+| **Grade Comissão + Itens** | `grade-comissao/*` | **Implementado (fora do menu)** | CRUD + validações. O legado também esconde a tela e nenhuma trigger lê a grade: candidata a remoção, não a ir para o menu |
 | **Vendedor Comissão Modalidade** | — | **Não implementado** | Tabela `cfg_vendedor_mod_comissao` sem tela (diferente de Área Comissão) |
 | **Setorista Área** | `GerenteForm` (campo Áreas) | **OK** (2026-12-05) | Gerente com várias áreas em `cfg_coletor_area`; no máximo um gerente por área. `outras_areas` saiu de uso |
 | **Modalidade Bilhetinho** | só model | **Não implementado** | Sem tela de multiplicadores por colocação |
@@ -70,12 +71,12 @@ Sem side effects relevantes.
 | `coletor_id`, `nome`, `area_id` | sim | sim | sim |
 | login / senha | sim | sim | via `SystemUser` |
 | `acesso_web` | editável | **ausente no form** | existe |
-| `outras_areas` | editável | **ausente no form** | existe |
+| `outras_areas` | editável | substituído pelo campo Áreas | existe (sem uso) |
 | `ativo` | sim | sim | sim |
 
 **Side effects:** allsystem cria User JHipster (`lastName=SETORISTA`); zooloo cria `SystemUser` + grupo GERENTE.
 
-**Gaps:** campos sem UI; bug `password ` com espaço; sem vínculo `cfg_coletor_area`.
+**Gaps:** `acesso_web` sem UI. `outras_areas` saiu de uso com o vínculo `cfg_coletor_area` (1.9).
 
 #### 1.3 Vendedor — Parcial
 
@@ -100,22 +101,25 @@ Trigger DB `trg_mv_cad_extracao_cria_sorteios` compartilhada (schema).
 
 #### 1.5 Modalidade — Parcial
 
-- Desabilitar multi/limites se `informar_valores_modalidade = N`: ok.
+- Desabilitar multi/limites se `informar_valores_modalidade = N`: o campo fica readonly, mas o
+  multiplicador continua obrigatório, então essas modalidades (MI, MC, MCI, CI, MCD, CD) não salvam.
 - Jogo só uma vez (`NOT IN` modalidades já criadas): ok.
 - Max prêmio diário/poule e colocações 02–05: sem UI no zooloo.
-- Possível bug de bind: `multiplicadorColocacao01` vs `multiplicador_colocacao_01`.
+- Bug de bind confirmado: o campo `multiplicadorColocacao01` não casa com o atributo
+  `multiplicador_colocacao_01`, então o "Valor Palpite" da Milhar Moto nunca grava.
 
-#### 1.6 Terminal — Não implementado
-
-> **Atualização (2026-10-05):** `TerminalForm`/`TerminalList` foram adicionados (commit 22d80b1) e estão no menu. Revalidar os campos abaixo contra o allsystem.
+#### 1.6 Terminal — Implementado
 
 Campos allsystem: `serial`, `tipo` (PC/SMART/POS/MOBILE), `area`, `vendedor`, `multiploUsuario`, `ativo`.  
-Zooloo: apenas model (sem `area_id`).
+Zooloo: `TerminalForm`/`TerminalList` no menu (commit 22d80b1) com `serial`, `vendedor_id`, `tipo`,
+`multi_usuario` e `ativo`. Não tem `area_id`; a área vem do vendedor.
 
 #### 1.7 Grade Comissão — Implementado (fora do menu)
 
 - Grade: `descricao`; Itens: grade + modalidade + comissão (0–100%, unicidade).
-- Não listada em `menu.xml`.
+- Não listada em `menu.xml`. O legado também a esconde (`new-menu.component.html:210-218`,
+  comentado) e nenhuma trigger de comissão lê a grade, então não tem efeito: apagar em vez de pôr
+  no menu.
 
 #### 1.8 Vendedor Comissão Modalidade — Não implementado
 
@@ -156,9 +160,9 @@ Model `CadModalidadeBilhetinho.php` existe; sem Form/List. PK composta modalidad
 | **Área Cotação** | `AreaCotacao*` | **Implementado** | area + modalidade + extração opcional (“TODAS”) + multiplicador; valida duplicata |
 | **Área Limite** | `AreaLimite*` | **Implementado** | CRUD + bloqueio de duplicata |
 | **Área Comissão Modalidade** | `AreaComissaoModalidade*` | **Implementado** | CRUD + validação 0–100% |
-| **Palpite Cotado** | `PalpiteCotado*` | **Implementado** | Cotação especial por palpite; validação 4 dígitos |
+| **Palpite Cotado** | `PalpiteCotado*` | **Implementado** | Cotação especial por palpite. Exige 4 dígitos, então não cota centena, dezena nem grupo |
 | **Extração Descarga** | `ExtracaoDescarga*` | **Implementado** | Limite por extração×modalidade |
-| **Parâmetros** | `Parametros*` | **Parcial** | Muitos flags expostos (legado esconde). **Falta no form:** `valor_bilhetinho`. Cascata sena→quadra / quina→terno do Angular **não portada** |
+| **Parâmetros** | `Parametros*` | **Parcial** | Muitos flags expostos (legado esconde). Cascata sena→quadra / quina→terno do Angular **não portada** |
 
 ### Detalhamento — Configurações
 
@@ -180,7 +184,7 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 |---|---|---|
 | Flags de jogo (ativo_jb, bilhetinho…) | não editáveis no form Angular | todos expostos |
 | Cascata sena/quina | `verificaSena()` / `verificaQuina()` | não implementado |
-| `valor_bilhetinho` | no domain | no model, **ausente no Form** |
+| `valor_bilhetinho` | no domain | no model e no `ParametrosSistemaForm` |
 
 ---
 
@@ -188,7 +192,7 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 
 | Tela | Zooloo | Status | Lógica |
 |---|---|---|---|
-| **Resultado JB** | `ResultadoList` / `ResultadoForm` | **Parcial** | Digitar 1º–10º, grupo/bicho, salvar/limpar/encerrar, validar situação `A`. **Faltam:** botão **Sortear** automático (`calculo_id` 2/3/6), prêmios derivados calc 4/5, validação **data+hora** completa (hoje só `H:i:s`) |
+| **Resultado JB** | `ResultadoList` / `ResultadoForm` | **Parcial** | Digitar do 1º até a `premiacao_maxima` da extração (os campos acima dela ficam desabilitados), grupo/bicho, salvar/limpar/encerrar, validar situação `A`. **Faltam:** botão **Sortear** automático (`calculo_id` 2/3/6), prêmios derivados calc 4/5, validação **data+hora** completa (hoje só `H:i:s`), exigir todos os prêmios ao encerrar |
 | **Lotinha** (extr./mod./resultado) | `lotinha/*` | **Implementado** | 15 dezenas; trigger lotinha no DB |
 | **Quininha** | `quininha/*` | **Implementado** | 5 dezenas; prêmios quina/quadra/terno |
 | **Seninha** | `seninha/*` | **Implementado** | 6 dezenas; prêmios sena/quina/quadra |
@@ -214,12 +218,12 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 
 | Tela allsystem | Zooloo | Status | Gaps de lógica |
 |---|---|---|---|
-| **Consulta Vendas (vendasjb)** | `ConsultaVendasList` | **Parcial** | Lista `vw_vendajb`. **Sem:** detalhe do bilhete, **cancelar**, limpar impressão, filtro tipo (`filtro_banca`), valor mínimo |
+| **Consulta Vendas (vendasjb)** | `ConsultaVendasList` | **Parcial** | Lista `vw_vendajb` com detalhe do bilhete (`onView`). **Sem:** **cancelar**, limpar impressão, filtro tipo (`filtro_banca`), valor mínimo |
 | **Vendas por Sorteio** | `VendasPorSorteioList` | **Parcial** | Histórico 7 dias; alterar data do sorteio existe. **Sem:** drill-down |
-| **Premiação** | `PremiacaoList` | **Parcial** | Paga em nível `MovJbSorteio`. Legado paga **por palpite** + “pagar todos” + flags de colocação. `jogo_id` Quininha diverge (25 vs 32) |
-| **Apuração** | `ApuracaoList` | **Parcial (outro conceito)** | Legado = bilhetes do dia (NSU, poule, palpites). Zooloo = **resumo por sorteio** (totais) |
-| **Mapa de Apostas** | `MapaApostasList` | **Parcial** | **Sem coluna Bicho/Grupo**; filtros diferentes (sorteio vs data+extração+modalidade) |
-| **Listagem de Bilhetes** | `BilheteList` | **Parcial** | Falta **poule**; área não é obrigatória |
+| **Premiação** | `PremiacaoList` | **Parcial** | Paga em nível `MovJbSorteio`. Legado paga **por palpite** + “pagar todos” + flags de colocação. `jogo_id` da Quininha é 25 nos dois |
+| **Apuração** | `ApuracaoList` | **Implementado** | Bilhetes do dia (NSU, poule, vendedor, palpites, valor), mesma query do legado |
+| **Mapa de Apostas** | `MapaApostasList` | **Parcial** | Coluna Bicho existe; filtros diferentes (sorteio vs data+extração+modalidade) |
+| **Listagem de Bilhetes** | `BilheteList` | **Parcial** | Coluna poule existe; área não é obrigatória |
 | **Descarrego JB** | `DescarregoList` | **OK** (2026-12-05) | Consulta 1P–10P/PP, Processar, Processar Todas, histórico, PDF, contagem até a hora limite e log. Testes em `tests/integration/descarrego.test.php` |
 | **Bilhetinho** | — | **Não implementado** | Só models (`MovBilhetinho*`) |
 | **Caixa Vendedor** | — | **Não implementado** | (backend legado já era frágil) |
@@ -230,7 +234,7 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 #### 4.1 Consulta Vendas
 
 - **allsystem:** `VendasJbService` → `VW_VENDAJB`; popup detalhe; cancelar com motivo; limpar impressão; filtros tipo/valor mín/NSU.
-- **zooloo:** `SELECT * FROM vw_vendajb ... LIMIT 500`; filtros data/área/extração/vendedor/situação/NSU; sem ações mutáveis.
+- **zooloo:** `SELECT * FROM vw_vendajb ... LIMIT 500`; filtros data/área/extração/vendedor/situação/NSU; detalhe do bilhete (`onView`); sem ações mutáveis.
 
 #### 4.2 Premiação
 
@@ -251,13 +255,10 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
   (`operation = 'Descarrego'`, `columnname` = histórico do legado); o combo de extração também
   filtra `filtro_banca = 1` (JB); o gerente só consulta (sem botões de ação).
 
-#### 4.4 Apuração — conceitos distintos
+#### 4.4 Apuração
 
-| | allsystem | zooloo |
-|---|---|---|
-| Unidade | bilhetes do dia | sorteio |
-| Colunas | NSU, poule, vendedor, palpites, valor | nº, data, extração, números, totais, prêmio |
-| Título zooloo | — | “Apuração por Sorteio” (dashboard de fechamento) |
+Mesmo conceito do legado: bilhetes do dia a partir de `mov_jb`, com NSU, poule, vendedor, data,
+extração, palpites e valor. O total do rodapé ainda soma só a página (veja a auditoria).
 
 ---
 
@@ -271,7 +272,7 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 | Geral Comissão | `GeralComissaoList` | **Implementado** | Modos vendedor/área; gaps de perfil |
 | Vendas por Modalidade | `MovimentoVendasModalidadeList` | **Parcial** | Agrupamento **invertido** vs service Java |
 | Vendas por Vendedor | `MovimentoVendasVendedorList` | **Parcial** | Dimensão diferente do legado |
-| Vendas por Extração | `MovimentoVendasExtracaoList` | **Parcial** | Mais métricas; sem filtro vendedor |
+| Vendas por Extração | `MovimentoVendasExtracaoList` | **Parcial** | Mais métricas; filtro de vendedor existe |
 | Geral Vendas Área | — | **Não implementado** | |
 | Geral Caixa (Bilhetinho) | — | **Não implementado** | Depende de bilhetinho |
 | Geral Extração (Bilhetinho) | — | **Não implementado** | Depende de bilhetinho |
@@ -342,7 +343,7 @@ Local: `app/service/rest/`
 | `ApplicationAuthenticationRestService` | JWT login/logout/refresh |
 | `VendasJbRestService` | vendas / cancelamento (API; tela web não espelha tudo) |
 | `BilheteRestService` | bilhetes |
-| `TerminalRestService` | terminal (API sem tela admin) |
+| `TerminalRestService` | terminal (tela admin: `TerminalList`) |
 | `ResultadoRestService` | resultado |
 | `SorteioRestService` | sorteio |
 | `VendedorRestService` | vendedor |
@@ -363,19 +364,19 @@ Local: `app/service/rest/`
 
 ### Alto
 
-5. **Terminal** — cadastro completo (Form/List + menu; incluir `area_id`)
+5. ~~**Terminal**~~ (Form/List no menu, commit 22d80b1)
 6. ~~**Setorista Área**~~ (feito em 2026-12-05); falta `acesso_web` no Gerente
 7. **Vendedor Comissão Modalidade**
 8. **Geral Financeiro** — prêmio de terceiros / pagador real
 
 ### Médio
 
-9. Grade Comissão no `menu.xml`
+9. Grade Comissão: apagar (sem efeito em cálculo; o legado também esconde)
 10. Extração/Modalidade — campos e validações faltantes
-11. Apuração — alinhar conceito (bilhetes do dia vs resumo por sorteio)
-12. Mapa de Apostas com coluna Bicho
-13. Parâmetros (`valor_bilhetinho`, cascatas sena/quina)
-14. Corrigir bug senha Gerente (`password ` com espaço)
+11. ~~Apuração~~ (já é a mesma query do legado)
+12. ~~Mapa de Apostas com coluna Bicho~~ (feito)
+13. Parâmetros (cascatas sena/quina)
+14. ~~Senha do Gerente~~ (campo `password` corrigido)
 15. Corrigir bind `multiplicador_colocacao_01` na Modalidade
 
 ### Stack Bilhetinho (quando for prioridade)
@@ -397,7 +398,7 @@ Local: `app/service/rest/`
 | Cadastros básicos (Área, configs CRUD)? | **Quase** — área e configs boas; gerente/vendedor/extração/modalidade parciais |
 | Operacional “de banca”? | **Incompleto** — consulta e premiação são os maiores furos |
 | Apuração de prêmio (ganhadores)? | **No banco (OK)** — compartilhada via triggers |
-| Bilhetinho / Terminal / Setorista multi-área? | Bilhetinho **não implementado**; setorista multi-área feito (2026-12-05) |
+| Bilhetinho / Terminal / Setorista multi-área? | Bilhetinho **não implementado**; Terminal implementado; setorista multi-área feito (2026-12-05) |
 
 ---
 
@@ -460,7 +461,7 @@ Relatórios
 | Vendedor | cria/atualiza/deleta User; treinamento=false | cria/atualiza SystemUser + grupo VENDEDOR |
 | Extração | register log; trigger sorteios | store + trigger DB; sem audit log app |
 | Modalidade | ordem / jogo único | ordem auto; jogo único |
-| Terminal | CRUD | — |
+| Terminal | CRUD | CRUD |
 | Grade comissão | CRUD | CRUD (+ validações) |
 | Vend. com. mod. | CRUD | — |
 | Setorista área | INSERT/DELETE `cfg_coletor_area` | `Gerente::gravarAreas` (via `GerenteForm`) |

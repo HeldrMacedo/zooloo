@@ -31,7 +31,37 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
-Nenhum no momento.
+Correções da [auditoria de paridade de 2026-12-06](../references/auditoria-paridade-2026-12-06.md),
+em ordem sugerida (independentes entre si, exceto onde o plano aponta outro):
+
+- [2026-12-07-auditoria-correcoes-rapidas](active/2026-12-07-auditoria-correcoes-rapidas.md) — Valor
+  Palpite da Milhar Moto, multiplicador nos jogos `'N'`, `treinamento` do vendedor, área ambígua no
+  Geral Caixa JB, remoção da Área Comissão Modalidade, assert da Quininha
+- [2026-12-07-auditoria-resultado](active/2026-12-07-auditoria-resultado.md) — resultado com data +
+  hora, todos os prêmios ao encerrar, texto livre, dezenas repetidas, log e correção por Master e
+  Administrador
+- [2026-12-07-auditoria-relatorios](active/2026-12-07-auditoria-relatorios.md) — total da consulta
+  inteira, Movimento Geral Caixa igual ao legado, filtros que faltam
+- [2026-12-07-auditoria-comissao-cotacao](active/2026-12-07-auditoria-comissao-cotacao.md) — tela
+  Vendedor Comissão Modalidade, Palpite Cotado por tamanho, cotação sem duplicar, combos de JB,
+  remoção da Grade Comissão
+- [2026-12-07-auditoria-cadastros](active/2026-12-07-auditoria-cadastros.md) — gerente inativo,
+  excluir gerente, login único, grupos e ativo do usuário
+- [2026-12-07-auditoria-extracao-modalidade](active/2026-12-07-auditoria-extracao-modalidade.md) —
+  cartela, descarga 0, último sorteio, loterias desligadas, triggers versionadas, decisões pendentes
+
+Correções da auditoria de paridade app-zooloo × app-base de 2026-12-07
+(`../app-zooloo/docs/references/auditoria-paridade-app-base-2026-12-07.md`)
+(contrato primeiro; cada uma tem um plano par no app):
+
+- [2026-12-07-app-venda-validacoes](active/2026-12-07-app-venda-validacoes.md) — formato do palpite
+  do JB no servidor (`PalpiteJb`), colocação × `premiacao_maxima`, `qtd_max_palpites`, cotação 0,
+  `cfg_extracao_modalidade` e `premiacao_maxima` no `abertos`
+- [2026-12-07-app-pos-venda-barreiras](active/2026-12-07-app-pos-venda-barreiras.md) — cancelamento
+  com barreira de estado e trava, `pode_pagar`, reimpressão por tempo e prêmio, filtro premiados,
+  comissão oculta
+- [2026-12-07-app-pule-parametros](active/2026-12-07-app-pule-parametros.md) — bloco `pule` no
+  `detalhe` (nome da banca, prazo, milhar brinde)
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 

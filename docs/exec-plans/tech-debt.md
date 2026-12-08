@@ -117,6 +117,16 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] Seeds para o banco `teste`: hoje os testes de integração criam os próprios dados com `fx_*`
       (`tests/integration/fixtures.php`), mas o banco não tem modalidade Milhar/Centena etc., então
       a venda ponta a ponta (`BilheteRestService::registrar`) não tem teste de integração.
+- [ ] **`fx_limpar_extracao` não apaga extração que não é JB.** `func_trg_cad_extracao_validacao`
+      (igual ao legado) devolve `NEW`, que é NULL no DELETE, quando `filtro_banca <> 1`: o delete
+      vira no-op sem erro. Cada `tests/integration/run.php` deixa ~14 extrações `TESTE-INT-*` de
+      Quininha/Lotinha no banco `teste`. Em 2026-12-07 havia 1039 sobrando, mais 68 fixtures
+      `EG-*` de execuções interrompidas que quebravam 2 testes; foram apagadas com
+      `SET LOCAL session_replication_role = replica` e checagem de órfãos depois. Corrigir o
+      fixture (ou a trigger, se o negócio quiser excluir extração de loteria).
+- [ ] **`composer test:integration` estoura o `process-timeout` de 300 s do composer** (a suíte
+      leva mais que isso) e mata o runner no meio, deixando fixtures no banco. Rodar com
+      `php tests/integration/run.php` ou pôr `"process-timeout": 0` no `config` do `composer.json`.
 - [ ] `tests/rest-endpoints-contract.test.php` confere que o `unset($request['_auth'],
       $request['_app_versao'])` existe (duas asserções com o mesmo literal), mas não que ele vem
       antes de `$request['_app_versao'] = AppVersao::lerHeader($headers)`. Trocar por uma
