@@ -255,11 +255,28 @@ test('jogos: Mod. Instantânea aparece com modalidade ativa e some quando deslig
     }
     ji_com_modalidade(39, function () use ($instantaneo) {
         bd_com_parametros(['ativo_instantaneo' => 'S'], function () use ($instantaneo) {
-            assertSameValue([['filtro_banca' => 5, 'sigla' => 'INST', 'nome' => 'Mod. Instantânea']], $instantaneo());
+            assertSameValue([['filtro_banca' => 5, 'sigla' => 'INST', 'nome' => 'Mod. Instantânea', 'modo_resultado' => 'N']], $instantaneo());
             $siglas = array_column(ModalidadeRestService::jogos([]), 'sigla');
             assertSameValue('INST', end($siglas));
         });
         bd_com_parametros(['ativo_instantaneo' => 'N'], fn () => assertSameValue([], $instantaneo()));
+    });
+});
+
+test('jogos: Mod. Instantânea traz o modo do resultado da banca', function () {
+    $instantaneo = fn () => array_values(array_filter(ModalidadeRestService::jogos([]), fn ($j) => $j['filtro_banca'] === 5));
+    ji_com_modalidade(39, function () use ($instantaneo) {
+        foreach (['C', 'A', 'N'] as $modo) {
+            bd_com_parametros(['ativo_instantaneo' => 'S', 'modo_resultado_instantaneo' => $modo], function () use ($instantaneo, $modo) {
+                assertSameValue($modo, $instantaneo()[0]['modo_resultado']);
+            });
+        }
+        // Os outros jogos não ganham o campo.
+        foreach (ModalidadeRestService::jogos([]) as $jogo) {
+            if ($jogo['filtro_banca'] !== 5) {
+                assertTrue(!array_key_exists('modo_resultado', $jogo));
+            }
+        }
     });
 });
 

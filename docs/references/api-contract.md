@@ -386,6 +386,9 @@ Instantânea: `[{ filtro_banca, sigla, nome }]` (`sigla`: `JB`, `QUI`, `SEN`, `L
 tem ao menos uma modalidade ativa e, fora o JB,
 `cfg_parametros.ativo_quininha|ativo_seninha|ativo_lotinha|ativo_instantaneo` não é `'N'` (sem
 linha em `cfg_parametros` = ligado). Vale para a banca toda, não por vendedor.
+- O item `filtro_banca` 5 traz `modo_resultado` (`'N'` pule direto, `'C'` cartas, `'A'` cartas
+  com revelação), de `cfg_parametros.modo_resultado_instantaneo` (desde 2026-12-08). Os outros
+  itens não têm o campo. App sem suporte ignora o campo.
 
 ### `SorteioRestService::abertos` e `::datas`
 

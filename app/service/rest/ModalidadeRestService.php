@@ -48,6 +48,15 @@ class ModalidadeRestService {
         return trim((string) $valor) === 'N';
     }
 
+    /** cfg_parametros.modo_resultado_instantaneo (N, C ou A). Sem parâmetros ou valor fora = N. */
+    public static function modoResultadoInstantaneo(\PDO $conn): string
+    {
+        $valor = trim((string) $conn->query(
+            'SELECT modo_resultado_instantaneo FROM cfg_parametros ORDER BY parametros_id LIMIT 1'
+        )->fetchColumn());
+        return in_array($valor, ['N', 'C', 'A'], true) ? $valor : 'N';
+    }
+
     /** Nome do jogo para mensagens ("Quininha"). */
     public static function nomeDoJogo(int $filtroBanca): string
     {
@@ -58,7 +67,8 @@ class ModalidadeRestService {
      * Jogos que o app oferece na Home: int_jogo ativo com ao menos uma modalidade ativa e, nos
      * jogos de dezenas, cfg_parametros.ativo_<jogo> diferente de 'N' (sem parâmetros cadastrados
      * = ligado). Vale para a banca toda. Devolve [{filtro_banca, sigla, nome}] na ordem JB,
-     * Quininha, Seninha, Lotinha, Mod. Instantânea.
+     * Quininha, Seninha, Lotinha, Mod. Instantânea; o item 5 traz também `modo_resultado`
+     * (N, C ou A).
      */
     public static function jogos($param)
     {
@@ -79,7 +89,13 @@ class ModalidadeRestService {
             {
                 if (in_array($filtro, $comModalidade, true) && !self::jogoDesligado($conn, $filtro))
                 {
-                    $result[] = ['filtro_banca' => $filtro, 'sigla' => $jogo['sigla'], 'nome' => $jogo['nome']];
+                    $item = ['filtro_banca' => $filtro, 'sigla' => $jogo['sigla'], 'nome' => $jogo['nome']];
+                    if ($filtro === 5)
+                    {
+                        // Como o app mostra o resultado da venda instantânea (revelação em cartas).
+                        $item['modo_resultado'] = self::modoResultadoInstantaneo($conn);
+                    }
+                    $result[] = $item;
                 }
             }
 
