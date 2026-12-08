@@ -220,6 +220,12 @@
   Administrador (6) com os dois, Gerente (4) só com a lista (somente leitura). Idempotente;
   aplicada em `applications` e `teste`. Usuários logados precisam entrar de novo para ver o menu.
 
+- `app/migrations/2026-12-08_cfg_parametros_modo_resultado_instantaneo.sql` — `cfg_parametros`
+  ganha `modo_resultado_instantaneo char(1) NOT NULL DEFAULT 'N'` (`N` pule direto, `C` cartas, `A`
+  cartas com revelação; check constraint). Editável em Parâmetros do Sistema (só com o instantâneo
+  ligado) e exposta em `ModalidadeRestService::jogos`. Não muda sorteio nem apuração. Idempotente;
+  aplicada em `applications` e `teste`. **Aplicar antes de publicar o código**: `jogos` lê a coluna.
+
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
 falha (`relation "mov_fechamento_dia" does not exist`).

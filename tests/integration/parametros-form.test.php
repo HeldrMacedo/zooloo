@@ -19,7 +19,7 @@ const PF_SISTEMA = [
     'ativo_lotinha', 'ativo_jb', 'limite_extracao', 'sena_inc_quina', 'sena_inc_quadra',
     'quina_inc_quadra', 'quina_inc_terno', 'ativo_milharpremiada', 'valor_milharpremiada',
     'valor_bilhetinho', 'coleta_data_inicio', 'dias_prazo_premio', 'app_versao_minima',
-    'app_versao_atual', 'app_url_apk',
+    'app_versao_atual', 'app_url_apk', 'modo_resultado_instantaneo',
 ];
 
 /** POST válido da tela da banca. */
@@ -44,6 +44,7 @@ function pf_post_sistema(array $campos = []): array
         'quina_inc_terno' => 'N', 'ativo_milharpremiada' => 'N', 'valor_milharpremiada' => '0,00',
         'valor_bilhetinho' => '2,00', 'coleta_data_inicio' => '01/11/2026', 'dias_prazo_premio' => '6',
         'app_versao_minima' => '3', 'app_versao_atual' => '5', 'app_url_apk' => 'https://x.test/app.apk',
+        'modo_resultado_instantaneo' => 'N',
     ], $campos);
 }
 
@@ -245,5 +246,50 @@ test('parâmetros: tela do sistema carrega a linha existente no onEdit', functio
         }
         assertSameValue('5', (string) $form->getField('app_versao_atual')->getValue());
         assertSameValue('S', (string) $form->getField('ativo_quininha')->getValue());
+    });
+});
+
+test('parâmetros: modo do resultado instantâneo grava N, C ou A e recusa outro', function () {
+    pf_com_tabela_vazia(function () {
+        pf_salvar('ParametrosForm', pf_post_banca());
+        assertContainsText('Registro salvo',
+            pf_salvar('ParametrosSistemaForm', pf_post_sistema(['ativo_instantaneo' => 'S', 'modo_resultado_instantaneo' => 'A'])));
+        assertSameValue('A', pf_linhas()[0]['modo_resultado_instantaneo']);
+
+        $antes = pf_linhas()[0];
+        assertContainsText('Resultado do instantâneo inválido',
+            pf_salvar('ParametrosSistemaForm', pf_post_sistema(['modo_resultado_instantaneo' => 'X'])));
+        assertSameValue($antes, pf_linhas()[0]);
+    });
+});
+
+test('parâmetros: campo do modo só aparece com o instantâneo ligado', function () {
+    $saida = function (array $param): string {
+        ob_start();
+        try {
+            ParametrosSistemaForm::onChangeInstantaneo($param);
+        } finally {
+            return (string) ob_get_clean();
+        }
+    };
+    assertContainsText("tform_show_field('form_parametros_sistema', 'modo_resultado_instantaneo'",
+        $saida(['ativo_instantaneo' => 'S']));
+    assertContainsText("tform_hide_field('form_parametros_sistema', 'modo_resultado_instantaneo'",
+        $saida(['ativo_instantaneo' => 'N']));
+    assertContainsText("tform_hide_field('form_parametros_sistema', 'modo_resultado_instantaneo'",
+        $saida([]));
+});
+
+test('parâmetros: onEdit esconde o modo quando o instantâneo está desligado', function () {
+    pf_com_tabela_vazia(function () {
+        pf_salvar('ParametrosForm', pf_post_banca());
+        pf_salvar('ParametrosSistemaForm', pf_post_sistema(['ativo_instantaneo' => 'N']));
+        ob_start();
+        try {
+            (new ParametrosSistemaForm())->onEdit([]);
+        } finally {
+            $saida = (string) ob_get_clean();
+        }
+        assertContainsText("tform_hide_field('form_parametros_sistema', 'modo_resultado_instantaneo'", $saida);
     });
 });

@@ -47,6 +47,7 @@ class Parametros extends TRecord
         parent::addAttribute('app_versao_atual');
         parent::addAttribute('app_url_apk');
         parent::addAttribute('dias_prazo_premio');
+        parent::addAttribute('modo_resultado_instantaneo');
     }
 
     /** A única linha de cfg_parametros (ou null se a banca ainda não cadastrou). Exige transação aberta. */

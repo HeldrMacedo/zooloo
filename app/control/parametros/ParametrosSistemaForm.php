@@ -29,7 +29,7 @@ class ParametrosSistemaForm extends TPage
         'ativo_lotinha', 'ativo_jb', 'limite_extracao', 'sena_inc_quina', 'sena_inc_quadra',
         'quina_inc_quadra', 'quina_inc_terno', 'ativo_milharpremiada', 'valor_milharpremiada',
         'valor_bilhetinho', 'coleta_data_inicio', 'dias_prazo_premio', 'app_versao_minima',
-        'app_versao_atual', 'app_url_apk',
+        'app_versao_atual', 'app_url_apk', 'modo_resultado_instantaneo',
     ];
 
     private const SIM_NAO = [
@@ -47,6 +47,9 @@ class ParametrosSistemaForm extends TPage
         'quina_inc_terno'      => 'Quina inclui Terno',
         'ativo_milharpremiada' => 'Milhar Premiada ativa',
     ];
+
+    /** Como o app mostra o resultado da venda instantânea (cfg_parametros.modo_resultado_instantaneo). */
+    public const MODOS_RESULTADO = ['N' => 'Pule direto', 'C' => 'Cartas', 'A' => 'Cartas com revelação'];
 
     protected $form;
 
@@ -71,6 +74,13 @@ class ParametrosSistemaForm extends TPage
             $combo->addValidation($label, new TRequiredValidator);
             $combos[$campo] = $combo;
         }
+
+        // Só faz sentido com o instantâneo ligado: o combo some quando ativo_instantaneo = N.
+        $modo_resultado = new TCombo('modo_resultado_instantaneo');
+        $modo_resultado->addItems(self::MODOS_RESULTADO);
+        $modo_resultado->setSize('100%');
+        $modo_resultado->addValidation('Resultado do instantâneo', new TRequiredValidator);
+        $combos['ativo_instantaneo']->setChangeAction(new TAction([__CLASS__, 'onChangeInstantaneo']));
 
         $valor_milharpremiada = new TNumeric('valor_milharpremiada', 2, ',', '.');
         $valor_bilhetinho     = new TNumeric('valor_bilhetinho', 2, ',', '.');
@@ -103,6 +113,7 @@ class ParametrosSistemaForm extends TPage
         $this->form->addFields([$label('ativo_bilhetinho')], [$combos['ativo_bilhetinho']], [$label('ativo_instantaneo')], [$combos['ativo_instantaneo']]);
         $this->form->addFields([$label('ativo_quininha')], [$combos['ativo_quininha']], [$label('ativo_seninha')], [$combos['ativo_seninha']]);
         $this->form->addFields([$label('ativo_lotinha')], [$combos['ativo_lotinha']], [$label('limite_extracao')], [$combos['limite_extracao']]);
+        $this->form->addFields([new TLabel('Resultado do instantâneo')], [$modo_resultado]);
         $this->form->addFields([new TLabel('Valor Bilhetinho')], [$valor_bilhetinho]);
 
         $this->form->addContent(['<h5>Quininha / Seninha</h5>']);
@@ -164,6 +175,10 @@ class ParametrosSistemaForm extends TPage
                 if (isset($data->$campo) && trim((string) $data->$campo) === '') $data->$campo = null;
             }
 
+            if (!array_key_exists((string) $data->modo_resultado_instantaneo, self::MODOS_RESULTADO)) {
+                throw new Exception('Resultado do instantâneo inválido.');
+            }
+
             // Quem cria a linha é a tela da banca (nome_banca é obrigatório).
             $object = Parametros::gravarCampos(self::CAMPOS, $data, false);
 
@@ -195,6 +210,7 @@ class ParametrosSistemaForm extends TPage
                 return;
             }
             $this->form->setData($existing);
+            self::onChangeInstantaneo(['ativo_instantaneo' => $existing->ativo_instantaneo]);
         }
         catch (Exception $e)
         {
@@ -206,5 +222,15 @@ class ParametrosSistemaForm extends TPage
     public function onClose($param)
     {
         TScript::create("Template.closeRightPanel()");
+    }
+
+    /** Mostra o modo do resultado só com o instantâneo ligado. */
+    public static function onChangeInstantaneo($param)
+    {
+        if (($param['ativo_instantaneo'] ?? 'N') === 'N') {
+            BootstrapFormBuilder::hideField('form_parametros_sistema', 'modo_resultado_instantaneo');
+        } else {
+            BootstrapFormBuilder::showField('form_parametros_sistema', 'modo_resultado_instantaneo');
+        }
     }
 }
