@@ -380,6 +380,13 @@ trigger do banco). `cotacao` é o percentual do prêmio (`premio * cotacao / 100
 não é devolvida. O app compara pelo fim do palpite (MC/MCD/CD) ou por arranjo dos dígitos
 (invertidas).
 
+### `ModalidadeRestService::disponiveis`
+
+Body: `{ sorteio_id }` (sorteio aberto). Modalidades da extração do sorteio, agrupadas por
+`descricao_grupo`, com `multiplicador` e `limite_palpite` da área do vendedor. Uma linha por
+modalidade: com cotação da área para TODAS as extrações e para a extração do sorteio, vale a
+TODAS (mesma ordem da trigger de palpites, `ORDER BY extracao_id NULLS FIRST`).
+
 ### `ModalidadeRestService::jogos`
 
 Sem body. Jogos que o app mostra na Home, na ordem JB, Quininha, Seninha, Lotinha e Mod.

@@ -281,10 +281,14 @@ class ModalidadeRestService {
                     COALESCE(al.limite_palpite, m.limite_palpite) AS limite_palpite
                 FROM cad_modalidade m
                 JOIN int_jogo j ON j.jogo_id = m.jogo_id
-                LEFT JOIN cfg_area_cotacao ac
-                    ON ac.modalidade_id = m.modalidade_id
-                    AND ac.area_id = :area_id
-                    AND (ac.extracao_id = :extracao_id OR ac.extracao_id IS NULL)
+                -- Uma cotação só, na ordem da trigger de palpites (TODAS vence a da extração)
+                LEFT JOIN LATERAL (
+                    SELECT c.multiplicador FROM cfg_area_cotacao c
+                    WHERE c.modalidade_id = m.modalidade_id AND c.area_id = :area_id
+                      AND (c.extracao_id = :extracao_id OR c.extracao_id IS NULL)
+                    ORDER BY c.extracao_id NULLS FIRST
+                    LIMIT 1
+                ) ac ON true
                 LEFT JOIN cfg_area_limite al
                     ON al.modalidade_id = m.modalidade_id
                     AND al.area_id = :area_id2
