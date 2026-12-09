@@ -224,7 +224,9 @@
   ganha `modo_resultado_instantaneo char(1) NOT NULL DEFAULT 'N'` (`N` pule direto, `C` cartas, `A`
   cartas com revelação; check constraint). Editável em Parâmetros do Sistema (só com o instantâneo
   ligado) e exposta em `ModalidadeRestService::jogos`. Não muda sorteio nem apuração. Idempotente;
-  aplicada em `applications` e `teste`. **Aplicar antes de publicar o código**: `jogos` lê a coluna.
+  aplicada em `applications` e `teste` (em 2026-12-08, depois de conferir que faltava nos dois).
+  **Aplicar antes de publicar o código**: `jogos` lê a coluna. Não está no seed
+  `applications.sql` (dump de 2026-12-07): banco novo precisa rodar esta migration.
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

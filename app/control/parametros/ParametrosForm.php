@@ -8,6 +8,7 @@ use Adianti\Validator\TNumericValidator;
 use Adianti\Widget\Base\TScript;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Dialog\TMessage;
+use Adianti\Widget\Form\TCombo;
 use Adianti\Widget\Form\TEntry;
 use Adianti\Widget\Form\TForm;
 use Adianti\Widget\Form\TLabel;
@@ -29,6 +30,18 @@ class ParametrosForm extends TPage
         'valor_milhar_brinde', 'qtde_num_mi', 'qtde_num_ci', 'qtde_num_mci',
     ];
 
+    /** UFs aceitas: cfg_parametros.estado é character(2); texto livre estourava (SQLSTATE 22001). */
+    public const UFS = [
+        'AC' => 'Acre', 'AL' => 'Alagoas', 'AP' => 'Amapá', 'AM' => 'Amazonas', 'BA' => 'Bahia',
+        'CE' => 'Ceará', 'DF' => 'Distrito Federal', 'ES' => 'Espírito Santo', 'GO' => 'Goiás',
+        'MA' => 'Maranhão', 'MT' => 'Mato Grosso', 'MS' => 'Mato Grosso do Sul',
+        'MG' => 'Minas Gerais', 'PA' => 'Pará', 'PB' => 'Paraíba', 'PR' => 'Paraná',
+        'PE' => 'Pernambuco', 'PI' => 'Piauí', 'RJ' => 'Rio de Janeiro',
+        'RN' => 'Rio Grande do Norte', 'RS' => 'Rio Grande do Sul', 'RO' => 'Rondônia',
+        'RR' => 'Roraima', 'SC' => 'Santa Catarina', 'SP' => 'São Paulo', 'SE' => 'Sergipe',
+        'TO' => 'Tocantins',
+    ];
+
     protected $form;
 
     public function __construct()
@@ -46,7 +59,8 @@ class ParametrosForm extends TPage
         $cnpj = new TEntry('cnpj');
         $telefone = new TEntry('telefone');
         $cidade = new TEntry('cidade');
-        $estado = new TEntry('estado');
+        $estado = new TCombo('estado');
+        $estado->addItems(self::UFS);
         $site = new TEntry('site');
         $email = new TEntry('email');
 

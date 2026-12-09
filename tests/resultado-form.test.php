@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 namespace Adianti\Control {
-    class TPage
-    {
-        public function __construct()
+    if (!class_exists(__NAMESPACE__ . '\\TPage', false)) {
+        class TPage
         {
+            public function __construct()
+            {
+            }
         }
     }
 }
