@@ -1,5 +1,7 @@
 <?php
 
+use Adianti\Database\TCriteria;
+use Adianti\Database\TFilter;
 use Adianti\Database\TRecord;
 
 class Modalidade extends TRecord
@@ -61,6 +63,14 @@ class Modalidade extends TRecord
         if ($qtd > CartelaDezenas::MAX_DEZENAS) {
             throw new Exception("Qtd Números ({$qtd}) passa do máximo de " . CartelaDezenas::MAX_DEZENAS . ' dezenas por cartela.');
         }
+    }
+
+    /** Critério dos combos de configuração: só modalidades de JB (`int_jogo.filtro_banca = 1`). */
+    public static function criteriaJb(): TCriteria
+    {
+        $criteria = new TCriteria;
+        $criteria->add(new TFilter('jogo_id', 'IN', '(SELECT jogo_id FROM int_jogo WHERE filtro_banca = ' . IntJogo::FILTRO_BANCA_JB . ')'));
+        return $criteria;
     }
 
     public function get_jogo()

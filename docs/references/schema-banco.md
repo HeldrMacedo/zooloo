@@ -41,6 +41,10 @@
 - `cfg_area_cotacao` — multiplicador de premiação por área/extração/modalidade
 - `cfg_area_limite` — limite de aposta por área/modalidade
 - `cfg_area_comissao_modalidade` — comissão por área/modalidade
+- `cfg_vendedor_mod_comissao` — comissão por área/modalidade/vendedor (vazio = todas/todos), lida
+  na venda pela trigger `func_trg_mv_jb_sorteio_comissao` (ordem em `docs/product-specs/dominio.md`).
+  Uma linha por combinação (`uq_vendedor_mod_comissao`). Tela: Configurações › Vendedor Comissão
+  Modalidade.
 - `cfg_palpite_cotado` — cotação especial para palpites específicos
 - `cfg_extracao_descarga` — limite de descarga por extração/modalidade
 - `cfg_parametros` — parâmetros gerais da banca (uma linha só). Duas telas editam colunas
@@ -232,6 +236,13 @@
   `uq_system_users_login ON system_users (lower(login))`: login único sem diferenciar maiúsculas,
   como o legado. Aborta listando os logins repetidos se houver duplicata. Idempotente; aplicada em
   `applications` e `teste` em 2026-12-09 (nenhuma duplicata). Não está no seed `applications.sql`.
+
+- `app/migrations/2026-12-07_vendedor_mod_comissao.sql` — Configurações › Vendedor Comissão
+  Modalidade: `system_program` `VendedorModComissaoList` e `VendedorModComissaoForm` para Master (1)
+  e Administrador (6); índice único `uq_vendedor_mod_comissao ON cfg_vendedor_mod_comissao
+  (COALESCE(area_id, 0), COALESCE(modalidade_id, 0), COALESCE(vendedor_id, 0))` (vazio = todas/todos).
+  Idempotente; aplicada em `applications` e `teste` em 2026-12-09 (tabela vazia nos dois). Não está
+  no seed `applications.sql`.
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

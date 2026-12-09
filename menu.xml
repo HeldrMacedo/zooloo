@@ -146,6 +146,10 @@
                 <icon>fas:user-cog fa-fw</icon>
                 <action>AreaComissaoModalidadeList</action>
             </menuitem>
+            <menuitem label="Vendedor Comissão Modalidade">
+                <icon>fas:user-cog fa-fw</icon>
+                <action>VendedorModComissaoList</action>
+            </menuitem>
             <menuitem label="Palpite Cotado">
                 <icon>fas:user-cog fa-fw</icon>
                 <action>PalpiteCotadoList</action>
