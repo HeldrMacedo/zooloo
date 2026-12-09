@@ -84,11 +84,7 @@ class PalpiteCotadoList extends TStandardList
         $column_cotacao = new TDataGridColumn('cotacao', 'Cotação (%)', 'right');
         $column_ativo = new TDataGridColumn('ativo', 'Ativo', 'center', '10%');
 
-        // Transformadores de dados
-        $column_palpite->setTransformer(function($value, $object, $row) {
-            return str_pad($value, 4, '0', STR_PAD_LEFT);
-        });
-        
+        // Transformadores de dados (o palpite já é gravado com o tamanho do jogo: não completar)
         $column_cotacao->setTransformer(function($value, $object, $row) {
             return number_format($value, 2, ',', '.') . '%';
         });

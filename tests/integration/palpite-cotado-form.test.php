@@ -62,6 +62,23 @@ test('palpite cotado: recusa tamanho errado e grupo fora de 01 a 25', function (
     });
 });
 
+test('palpite cotado: lista mostra o palpite como gravado, sem completar com zeros', function () {
+    pc_com_modalidades(function (PDO $pdo, array $m) {
+        pc_salvar($m['C'], '123');
+        pc_salvar($m['G'], '05');
+        TSession::setValue('PalpiteCotadoList_filter_data', null);
+        TSession::setValue('PalpiteCotadoList_limit', 1000);
+        $page = new PalpiteCotadoList();
+        $saida = eg_saida(function () use ($page) {
+            $page->onReload([]);
+            $page->show();
+        });
+        assertContainsText('>123<', $saida);
+        assertTrue(strpos($saida, '0123') === false, 'centena sem zero à esquerda');
+        assertTrue(strpos($saida, '0005') === false, 'grupo sem zeros à esquerda');
+    });
+});
+
 test('palpite cotado: combo só tem modalidades de JB de palpite simples', function () {
     pc_com_modalidades(function (PDO $pdo, array $m) {
         $page = new PalpiteCotadoForm();
