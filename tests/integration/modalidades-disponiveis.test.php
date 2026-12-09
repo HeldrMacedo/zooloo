@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * ModalidadeRestService::disponiveis devolve uma linha por modalidade, com a cotação que a trigger
  * de palpites usa (cfg_area_cotacao ORDER BY extracao_id NULLS FIRST: a cotação TODAS vence).
- * Plano: docs/exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md (tarefa 3)
+ * Plano: docs/exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md (tarefa 3)
  */
 
 test('modalidades disponíveis: cotação TODAS e da extração dão uma linha, com a cotação TODAS', function () {

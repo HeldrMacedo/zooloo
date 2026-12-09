@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Palpite Cotado pelo tamanho do jogo. A trigger func_trg_mv_jb_sorteio_atualiza_palpites compara
  * mov_jb_sort_palpite.palpite com cfg_palpite_cotado.palpite como texto, na modalidade do palpite:
  * milhar 4 dígitos, centena 3, dezena e grupo 2 (grupo de 01 a 25).
- * Plano: docs/exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md (tarefa 2)
+ * Plano: docs/exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md (tarefa 2)
  */
 
 /** Roda $fn com as modalidades M, C, D, G e DG1/5 (criadas se faltarem) e limpa tudo depois. */

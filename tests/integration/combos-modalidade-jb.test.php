@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Os combos de configuração por área/extração só oferecem modalidades de JB, e a cotação só as em
  * que a trigger de palpites aplica `cfg_area_cotacao`. A ordenação de modalidades troca só com
  * vizinhas de JB.
- * Plano: docs/exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md (tarefa 5)
+ * Plano: docs/exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md (tarefa 5)
  */
 
 /** Ids do combo `modalidade_id` do form (protegido) da página. */

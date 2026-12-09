@@ -107,6 +107,34 @@ Entrada do app por item: `valor_palpite` (valor digitado por palpite) e `rateado
 - Exemplo: Milhar 1º ao 5º, 2 palpites, R$ 1,00 rateado: total R$ 2,00, `valor_palpites` 0,20,
   previsão `4000 × 0,20` = R$ 800 por colocação. Por cada: total R$ 10,00, `valor_palpites` 1,00.
 
+## Comissão, cotação e Palpite Cotado
+
+**Comissão da venda** (`func_trg_mv_jb_sorteio_comissao`, em `mov_jb_sorteio.comissao_sorteio`):
+vale a primeira linha de `cfg_vendedor_mod_comissao` encontrada nesta ordem, igual ao legado
+(configuração por área vence a do vendedor):
+
+1. área (modalidade e vendedor vazios);
+2. área + modalidade;
+3. modalidade (área e vendedor vazios);
+4. área + vendedor;
+5. área + modalidade + vendedor;
+6. senão, `cad_vendedor.comissao`.
+
+Tela: Configurações › Vendedor Comissão Modalidade. Exige área ou modalidade; com vendedor, a área
+gravada é a do vendedor. Uma linha por combinação. `cfg_area_comissao_modalidade` e a grade de
+comissão não têm efeito.
+
+**Cotação por área** (`cfg_area_cotacao`): troca o multiplicador da modalidade na venda
+(`func_trg_mv_jb_sorteio_atualiza_palpites`). A cotação para TODAS as extrações (`extracao_id`
+nulo) vence a da extração. Não vale para Bilhetinho (prêmio por `multiplicador_colocacao_0N`), Qui,
+Sen, Lot e instantâneas; os compostos MI/CI/MC/MCI/MCD/CD usam a cotação da Milhar, Centena e
+Dezena. O combo da tela só oferece as modalidades em que a cotação vale.
+
+**Palpite Cotado** (`cfg_palpite_cotado`): cotação especial para um palpite exato de uma
+modalidade. A trigger compara o palpite como texto, então ele é gravado com o tamanho do jogo:
+Milhar 4 dígitos, Centena 3, Dezena 2, Grupo de `01` a `25`. Só para Milhar, Centena, Dezena,
+Grupo, Milhar Brinde e Milhar Brinde Progressiva (`PalpiteCotado::JOGOS`).
+
 ## Venda antecipada
 
 O vendedor pode apostar em sorteios de hoje ou de datas futuras (escolhe a data num calendário

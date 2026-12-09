@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Tela "Vendedor Comissão Modalidade" (cfg_vendedor_mod_comissao) e a comissão que a venda usa.
- * Plano: docs/exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md (tarefa 1)
+ * Plano: docs/exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md (tarefa 1)
  *
  * A trigger func_trg_mv_jb_sorteio_comissao procura, nesta ordem: (área), (área + modalidade),
  * (modalidade), (área + vendedor), (área + modalidade + vendedor) e por fim cad_vendedor.comissao.

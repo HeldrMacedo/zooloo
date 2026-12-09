@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * AreaLimiteForm recusa duas linhas para a mesma área e modalidade, também na edição.
- * Plano: docs/exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md (tarefa 4)
+ * Plano: docs/exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md (tarefa 4)
  */
 
 test('área limite: editar um limite para a área/modalidade de outro é recusado', function () {

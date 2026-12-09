@@ -33,6 +33,9 @@ Constantes: `SystemGroup::MASTER_GROUP_ID`, `ADMIN_GROUP_ID`, `GERENTE_GROUP_ID`
 Quem dá os programas aos grupos é a migration `app/migrations/2026-11-29_perfis_acesso.sql`
 (idempotente): Master recebe tudo; Administrador recebe tudo que não começa com `System`, mais as
 telas básicas, menos a lista de exclusivos do Master; Gerente recebe uma lista explícita.
+Telas criadas depois entram por migration própria, por exemplo Configurações › Vendedor Comissão
+Modalidade (`VendedorModComissaoList`/`Form`, grupos 1 e 6) em
+`2026-12-07_vendedor_mod_comissao.sql`. Comissão e cotação são só de Master e Administrador.
 
 ## Camada 2: métodos (`EscopoAcesso::metodoLiberado`)
 

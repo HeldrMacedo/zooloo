@@ -45,8 +45,8 @@
 | **Extração** | `ExtracaoList` / `ExtracaoForm` | **Parcial** | Dias da semana, hora, calc_sorteio. **Faltam:** `ultimo_sorteio_numero`, `gerar_restante`, `limite_palpite` condicional, validação “ativo ⇒ ≥1 dia”, auto `premiacao_maxima` pelo calc |
 | **Modalidade** | `ModalidadeList` / `ModalidadeForm` | **Parcial** | Multiplicador e limites ok. **Faltam:** max prêmio diário/poule. **Bugs:** o "Valor Palpite" (`multiplicadorColocacao01`) não grava em `multiplicador_colocacao_01`; o multiplicador é obrigatório também com `informar_valores_modalidade = N`, o que impede cadastrar essas modalidades |
 | **Terminal** | `TerminalList` / `TerminalForm` | **Implementado** | No menu (commit 22d80b1). Vincula terminal a vendedor; model sem `area_id` |
-| **Grade Comissão + Itens** | `grade-comissao/*` | **Implementado (fora do menu)** | CRUD + validações. O legado também esconde a tela e nenhuma trigger lê a grade: candidata a remoção, não a ir para o menu |
-| **Vendedor Comissão Modalidade** | — | **Não implementado** | Tabela `cfg_vendedor_mod_comissao` sem tela (diferente de Área Comissão) |
+| **Grade Comissão + Itens** | — | **Removido** (2026-12-09) | O legado esconde a tela e nenhuma trigger lê a grade. Tabelas ficam até conferir produção |
+| **Vendedor Comissão Modalidade** | `VendedorModComissao*` | **Implementado** (2026-12-09) | Área/modalidade/vendedor opcionais (exige área ou modalidade), comissão 0–100%, uma linha por combinação. É a comissão que a venda usa |
 | **Setorista Área** | `GerenteForm` (campo Áreas) | **OK** (2026-12-05) | Gerente com várias áreas em `cfg_coletor_area`; no máximo um gerente por área. `outras_areas` saiu de uso |
 | **Modalidade Bilhetinho** | só model | **Não implementado** | Sem tela de multiplicadores por colocação |
 | **Milhar instantânea (MINST)** | `InstantaneaModalidadeList` / `InstantaneaModalidadeForm` (JB → Instantânea) | **OK** (2026-12-05) | Paridade com o legado: sorteio no ato da venda e trava da banca. Centena, Dezena e Grupo instantâneos (CINST, DINST, GINST) vão **além do allsystem**, vindos das pules da banca |
@@ -126,17 +126,18 @@ Campos allsystem: `serial`, `tipo` (PC/SMART/POS/MOBILE), `area`, `vendedor`, `m
 Zooloo: `TerminalForm`/`TerminalList` no menu (commit 22d80b1) com `serial`, `vendedor_id`, `tipo`,
 `multi_usuario` e `ativo`. Não tem `area_id`; a área vem do vendedor.
 
-#### 1.7 Grade Comissão — Implementado (fora do menu)
+#### 1.7 Grade Comissão — Removido (2026-12-09)
 
-- Grade: `descricao`; Itens: grade + modalidade + comissão (0–100%, unicidade).
-- Não listada em `menu.xml`. O legado também a esconde (`new-menu.component.html:210-218`,
-  comentado) e nenhuma trigger de comissão lê a grade, então não tem efeito: apagar em vez de pôr
-  no menu.
+O legado esconde a tela (`new-menu.component.html:210-218`, comentado) e nenhuma trigger de
+comissão lê a grade. Telas e models apagados; `cfg_grade_comissao`/`_itens` ficam até conferir
+produção (`tech-debt.md`).
 
-#### 1.8 Vendedor Comissão Modalidade — Não implementado
+#### 1.8 Vendedor Comissão Modalidade — Implementado (2026-12-09)
 
-Tabela `CFG_VENDEDOR_MOD_COMISSAO` (modalidade, área, vendedor opcional = TODOS, comissão).  
-Não confundir com **Área Comissão Modalidade** (já existe).
+Configurações › Vendedor Comissão Modalidade grava `cfg_vendedor_mod_comissao` (área, modalidade e
+vendedor opcionais, comissão), que `func_trg_mv_jb_sorteio_comissao` lê na venda. Ordem de
+precedência em [dominio.md](../product-specs/dominio.md). Não confundir com **Área Comissão
+Modalidade**, que não tem efeito.
 
 #### 1.9 Setorista Área — Implementado (2026-12-05)
 
@@ -169,11 +170,11 @@ Model `CadModalidadeBilhetinho.php` existe; sem Form/List. PK composta modalidad
 | Tela | Zooloo | Status | Lógica |
 |---|---|---|---|
 | **Área Extração** | `AreaExtracaoList` | **Implementado** | Toggle criar/apagar vínculo. Gap: setorista multi-área (só 1 área do gerente) |
-| **Área Cotação** | `AreaCotacao*` | **Implementado** | area + modalidade + extração opcional (“TODAS”) + multiplicador; valida duplicata |
-| **Área Limite** | `AreaLimite*` | **Implementado** | CRUD + bloqueio de duplicata |
+| **Área Cotação** | `AreaCotacao*` | **Implementado** | area + modalidade + extração opcional (“TODAS”) + multiplicador; valida duplicata. Combo só com as modalidades em que a trigger aplica a cotação |
+| **Área Limite** | `AreaLimite*` | **Implementado** | CRUD + bloqueio de duplicata na criação e na edição, índice único `(area_id, modalidade_id)`; combo só JB |
 | **Área Comissão Modalidade** | `AreaComissaoModalidade*` | **Implementado** | CRUD + validação 0–100% |
-| **Palpite Cotado** | `PalpiteCotado*` | **Implementado** | Cotação especial por palpite. Exige 4 dígitos, então não cota centena, dezena nem grupo |
-| **Extração Descarga** | `ExtracaoDescarga*` | **Implementado** | Limite por extração×modalidade |
+| **Palpite Cotado** | `PalpiteCotado*` | **Implementado** | Cotação especial por palpite, com o tamanho do jogo da modalidade (milhar 4, centena 3, dezena 2, grupo 01–25) |
+| **Extração Descarga** | `ExtracaoDescarga*` | **Implementado** | Limite por extração×modalidade; combo só JB |
 | **Parâmetros** | `Parametros*` | **Parcial** | Muitos flags expostos (legado esconde). Cascata sena→quadra / quina→terno do Angular **não portada** |
 
 ### Detalhamento — Configurações
@@ -378,12 +379,12 @@ Local: `app/service/rest/`
 
 5. ~~**Terminal**~~ (Form/List no menu, commit 22d80b1)
 6. ~~**Setorista Área**~~ (feito em 2026-12-05); falta `acesso_web` no Gerente
-7. **Vendedor Comissão Modalidade**
+7. ~~**Vendedor Comissão Modalidade**~~ (feito em 2026-12-09)
 8. **Geral Financeiro** — prêmio de terceiros / pagador real
 
 ### Médio
 
-9. Grade Comissão: apagar (sem efeito em cálculo; o legado também esconde)
+9. ~~Grade Comissão: apagar~~ (feito em 2026-12-09)
 10. Extração/Modalidade — campos e validações faltantes
 11. ~~Apuração~~ (já é a mesma query do legado)
 12. ~~Mapa de Apostas com coluna Bicho~~ (feito)
@@ -446,6 +447,7 @@ Configurações
 ├── Área Cotação
 ├── Área Limite
 ├── Área Comissão Modalidade
+├── Vendedor Comissão Modalidade
 ├── Palpite Cotado
 ├── Extração Descarga
 └── Parâmetros
@@ -460,7 +462,7 @@ Relatórios
 └── Vendas por Extração
 ```
 
-**Fora do menu (código existe):** Grade Comissão (`grade-comissao/`).
+Grade Comissão foi removida em 2026-12-09.
 
 ---
 
@@ -474,8 +476,8 @@ Relatórios
 | Extração | register log; trigger sorteios | store + trigger DB; sem audit log app |
 | Modalidade | ordem / jogo único | ordem auto; jogo único |
 | Terminal | CRUD | CRUD |
-| Grade comissão | CRUD | CRUD (+ validações) |
-| Vend. com. mod. | CRUD | — |
+| Grade comissão | CRUD | — (removido) |
+| Vend. com. mod. | CRUD | CRUD (área do vendedor, combinação única) |
 | Setorista área | INSERT/DELETE `cfg_coletor_area` | `Gerente::gravarAreas` (via `GerenteForm`) |
 | Mod. bilhetinho | update multiplicador | — |
 

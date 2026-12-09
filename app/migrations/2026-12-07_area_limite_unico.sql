@@ -1,5 +1,5 @@
 -- Um limite por área e modalidade em cfg_area_limite.
--- Plano: docs/exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md (tarefa 4)
+-- Plano: docs/exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md (tarefa 4)
 --
 -- - Aborta listando as combinações repetidas se já houver duplicata; resolva à mão e rode de novo.
 -- - O AreaLimiteForm recusa a duplicidade na criação e na edição; o índice garante a regra no banco

@@ -33,7 +33,7 @@
 | 5 ✔ | **`GeralCaixaJbList` dá `column reference "area_id" is ambiguous`** quando há filtro de área, e sempre para o Gerente. | `GeralCaixaJbList.php:127,131` | `GeralCaixaJbService.java:57` (`p.area_id`) | Qualificar com `p.` (também `cancelado` e `data_hora`) |
 | 6 | **`GeralFinanceiroList` ("Movimento Geral Caixa") usa outra fórmula.** Ele copia o Geral Caixa JB. O legado faz um UNION entre as vendas por data e os prêmios pagos pela data do pagamento e pelo pagador, separando "pagos" de "terceiros". A diferença é líquido − (pagos + terceiros). | `GeralFinanceiroList.php:192-212` | `GeralFinanceiroService.java:38-82` | Reescrever com `mov_jb_sorteio.pago_em` e `pago_usuario_id` |
 | 7 ✔ | **"Área Comissão Modalidade" está no menu e não tem efeito.** Nenhuma trigger, view ou PHP lê `cfg_area_comissao_modalidade`, e o legado escondeu a tela. | `menu.xml:147` | `new-menu.component.html:185-191` (comentado) | Remover do menu e do `system_program` |
-| 8 | **Não existe tela para `cfg_vendedor_mod_comissao`**, a única configuração de comissão que `func_trg_mv_jb_sorteio_comissao` lê. Na prática a comissão é sempre `cad_vendedor.comissao`. | — | `new-menu.component.html:193-200` | Criar a tela "Vendedor Comissão Modalidade" |
+| 8 ✔ | **Não existe tela para `cfg_vendedor_mod_comissao`**, a única configuração de comissão que `func_trg_mv_jb_sorteio_comissao` lê. Na prática a comissão é sempre `cad_vendedor.comissao`. | — | `new-menu.component.html:193-200` | Criar a tela "Vendedor Comissão Modalidade" |
 | 9 ✔ | **Palpite Cotado exige exatamente 4 dígitos.** Não dá para cotar centena, dezena ou grupo, que são pagos com prêmio cheio. | `PalpiteCotadoForm.php:61-63,103-106` | `papilte-cotado-update.component.html:22-23` | Validar pelo `int_jogo.tamanho_max` da modalidade |
 | 10 ✔ | **O resultado de Quininha, Seninha e Lotinha aceita dezena repetida e fora da faixa.** Com `05,05,10,20,30`, uma cartela com 4 acertos ganha a quina, porque `@>` ignora duplicatas. O legado tem o mesmo defeito. | `QuininhaResultadoForm.php:90-103` (idem Sen/Lot) | Só a máscara | Recusar repetidas e exigir valores entre 01 e `qtd_dezenas_grade` |
 | 11 | **Sorteio encerrado não pode ser corrigido por ninguém**, em nenhum jogo. Um resultado errado e encerrado deixa ganhadores errados, que só se corrigem por SQL. | `ResultadoForm.php:378,453`; `QuininhaResultadoForm.php:185,223` | `PERM_ALTERAR_SORTEIO_FECHADO` (`resultadojb.componet.ts:139-147`); tela "Avançado" de Qui/Sen/Lot | Ação de correção só para Master e Administrador, com log (decisão de 2026-12-07) |
@@ -63,9 +63,9 @@
 - (incerto) `limite_palpite` da extração está comentado e o parâmetro `limite_extracao` não tem efeito (`ExtracaoForm.php:58,118`).
 
 ### Configurações por área
-- O REST `/modalidades/disponiveis` duplica a modalidade quando há uma cotação TODAS e outra específica, e não segue a precedência da trigger (`ModalidadeRestService.php:268-274`). Correção: `LATERAL ... ORDER BY extracao_id NULLS FIRST LIMIT 1`.
-- Área Limite e Área Comissão checam duplicidade só no insert, e não há índice único (`AreaLimiteForm.php:81`, `AreaComissaoModalidadeForm.php:83`).
-- O combo de Área Cotação oferece modalidades em que a trigger ignora a cotação: Qui, Sen, Lot, Bilhetinho e modalidades sem multiplicador (`AreaCotacaoForm.php:53-56`).
+- O REST `/modalidades/disponiveis` duplica a modalidade quando há uma cotação TODAS e outra específica, e não segue a precedência da trigger (`ModalidadeRestService.php:268-274`). Correção: `LATERAL ... ORDER BY extracao_id NULLS FIRST LIMIT 1`. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)).
+- Área Limite e Área Comissão checam duplicidade só no insert, e não há índice único (`AreaLimiteForm.php:81`, `AreaComissaoModalidadeForm.php:83`). **Área Limite corrigida em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)): checa também na edição e tem `uq_area_limite`. Área Comissão sai do menu (sem efeito).
+- O combo de Área Cotação oferece modalidades em que a trigger ignora a cotação: Qui, Sen, Lot, Bilhetinho e modalidades sem multiplicador (`AreaCotacaoForm.php:53-56`). **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)); também ficam fora os compostos MI/CI/MC/MCI/MCD/CD, que usam a cotação da Milhar/Centena/Dezena.
 
 ### Cadastros
 - Gerente inativo continua dono das áreas. Um vendedor novo herda esse gerente e a única área dele não pode ser transferida (`Gerente.php:57-71,84-86,129-137`; legado filtra `ativo='S'` em `ColetorService.java:89-91`). **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
@@ -92,7 +92,7 @@
 - A cascata Sena/Quina não foi portada (o campo não tem efeito).
 - Lotinha: o prêmio fica congelado na venda, enquanto o legado usa a cotação vigente na apuração. O valor é o mesmo se a cotação não mudar, mas o desvio não está documentado.
 - `func_trg_mv_sorteio_lotinha` e `func_trg_mv_sorteio_qui_sen` não têm migration versionada; só existem no banco.
-- Os combos de modalidade (ExtracaoDescarga, AreaLimite, PalpiteCotado) e a ordenação de modalidades não filtram `filtro_banca` do JB.
+- Os combos de modalidade (ExtracaoDescarga, AreaLimite, PalpiteCotado) e a ordenação de modalidades não filtram `filtro_banca` do JB. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)).
 - A extração não limita `descricao_mobile` a 6 caracteres e não avisa quando "ativo sem dias" faz a trigger inativá-la.
 
 ## Iguais ao legado, mas suspeitos (confirmar com o negócio)
@@ -126,6 +126,6 @@ Cada passo virou um plano em `docs/exec-plans/active/` (2026-12-07):
 1. Correções rápidas: itens 2, 3, 5 e 7, mais o assert da Quininha ([plano](../exec-plans/active/2026-12-07-auditoria-correcoes-rapidas.md)).
 2. Resultado: hora com data, mínimo de prêmios ao encerrar, validação do texto livre, dezenas repetidas e correção de sorteio encerrado por Master e Administrador ([plano](../exec-plans/active/2026-12-07-auditoria-resultado.md)).
 3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro ([plano](../exec-plans/active/2026-12-07-auditoria-relatorios.md)).
-4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo ([plano](../exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md)).
+4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md), concluído em 2026-12-09).
 5. Cadastros de gerente, vendedor e usuário ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
 6. Extração, modalidade, loterias, triggers versionadas e `tech-debt.md` com as decisões pendentes do negócio ([plano](../exec-plans/active/2026-12-07-auditoria-extracao-modalidade.md)).
