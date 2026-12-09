@@ -39,7 +39,7 @@
   área: índice único parcial `uq_coletor_area_area_ativa`). Fonte do escopo do gerente no painel
   (`EscopoAcesso`) e da carteira da coleta (`Coleta::pontos`). Ver `docs/design-docs/permissoes.md`.
 - `cfg_area_cotacao` — multiplicador de premiação por área/extração/modalidade
-- `cfg_area_limite` — limite de aposta por área/modalidade
+- `cfg_area_limite` — limite de aposta por área/modalidade; uma linha por par (`uq_area_limite`)
 - `cfg_area_comissao_modalidade` — comissão por área/modalidade
 - `cfg_vendedor_mod_comissao` — comissão por área/modalidade/vendedor (vazio = todas/todos), lida
   na venda pela trigger `func_trg_mv_jb_sorteio_comissao` (ordem em `docs/product-specs/dominio.md`).
@@ -243,6 +243,9 @@
   (COALESCE(area_id, 0), COALESCE(modalidade_id, 0), COALESCE(vendedor_id, 0))` (vazio = todas/todos).
   Idempotente; aplicada em `applications` e `teste` em 2026-12-09 (tabela vazia nos dois). Não está
   no seed `applications.sql`.
+- `app/migrations/2026-12-07_area_limite_unico.sql` — índice único `uq_area_limite ON cfg_area_limite
+  (area_id, modalidade_id)`; aborta listando os pares repetidos se houver. Idempotente; aplicada em
+  `applications` e `teste` em 2026-12-09 (sem duplicatas nos dois).
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

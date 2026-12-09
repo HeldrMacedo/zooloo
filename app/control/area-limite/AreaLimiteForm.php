@@ -77,18 +77,19 @@ class AreaLimiteForm extends TPage
             $data = $this->form->getData();
             $this->form->setData($data);
 
-            // Validação de duplicata
-            if (empty($data->area_limite_id))
+            // Validação de duplicata (na criação e na edição, fora o próprio registro)
+            $criteria = new TCriteria;
+            $criteria->add(new TFilter('area_id', '=', $data->area_id));
+            $criteria->add(new TFilter('modalidade_id', '=', $data->modalidade_id));
+            if (!empty($data->area_limite_id))
             {
-                $criteria = new TCriteria;
-                $criteria->add(new TFilter('area_id', '=', $data->area_id));
-                $criteria->add(new TFilter('modalidade_id', '=', $data->modalidade_id));
-                
-                $existing = AreaLimite::getObjects($criteria);
-                if ($existing)
-                {
-                    throw new Exception('Já existe um limite cadastrado para esta área e modalidade.');
-                }
+                $criteria->add(new TFilter('area_limite_id', '!=', $data->area_limite_id));
+            }
+
+            $existing = AreaLimite::getObjects($criteria);
+            if ($existing)
+            {
+                throw new Exception('Já existe um limite cadastrado para esta área e modalidade.');
             }
 
             $object = new AreaLimite;
