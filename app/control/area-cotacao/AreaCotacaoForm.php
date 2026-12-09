@@ -49,8 +49,8 @@ class AreaCotacaoForm extends TPage
         $extracao_id = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao', 'descricao', $criteriaExtracao);
         $extracao_id->enableSearch();
 
-        // Filtrar apenas modalidades ativas
-        $criteriaModalidade = new TCriteria;
+        // Filtrar apenas modalidades ativas em que a trigger aplica a cotação
+        $criteriaModalidade = Modalidade::criteriaCotacao();
         $criteriaModalidade->add(new TFilter('ativo', '=', 'S'));
 
         $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', '{jogo_id} - {apresentacao}', 'apresentacao', $criteriaModalidade);

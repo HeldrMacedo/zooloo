@@ -32,7 +32,7 @@ class AreaLimiteForm extends TPage
         // Campos do formulário
         $id = new TEntry('area_limite_id');
         $area_id = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao');
-        $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', 'apresentacao');
+        $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', 'apresentacao', 'apresentacao', Modalidade::criteriaJb());
         $limite_palpite = new TNumeric('limite_palpite', 2, ',', '.');
 
         // Configurações dos campos

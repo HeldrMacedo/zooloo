@@ -63,8 +63,8 @@ class AreaCotacaoList extends TStandardList
         $criteriaExtracao = new TCriteria;
         $criteriaExtracao->add(new TFilter('ativo', '=', 'S'));
 
-        // Filtrar apenas modalidades ativas
-        $criteriaModalidade = new TCriteria;
+        // Filtrar apenas modalidades ativas em que a trigger aplica a cotação
+        $criteriaModalidade = Modalidade::criteriaCotacao();
         $criteriaModalidade->add(new TFilter('ativo', '=', 'S'));
 
         $id = new TEntry('area_cotacao_id');

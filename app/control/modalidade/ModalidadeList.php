@@ -322,9 +322,9 @@ class ModalidadeList extends TStandardList
             TTransaction::open('permission');
             $modalidade = Modalidade::find($param['modalidade_id']);
             
-            if ($modalidade instanceof Modalidade && $modalidade->ordem > 1) {
-                // Busca a modalidade com ordem anterior
-                $modalidade_anterior = Modalidade::where('ordem', '=', $modalidade->ordem - 1)->first();
+            if ($modalidade instanceof Modalidade) {
+                // Busca a modalidade de JB anterior (Qui/Sen/Lot têm ordem própria)
+                $modalidade_anterior = $modalidade->vizinhaJb('<');
                 
                 if ($modalidade_anterior) {
                     // Troca as ordens
@@ -355,8 +355,8 @@ class ModalidadeList extends TStandardList
             $modalidade = Modalidade::find($param['modalidade_id']);
             
             if ($modalidade instanceof Modalidade) {
-                // Busca a modalidade com ordem posterior
-                $modalidade_posterior = Modalidade::where('ordem', '=', $modalidade->ordem + 1)->first();
+                // Busca a modalidade de JB posterior (Qui/Sen/Lot têm ordem própria)
+                $modalidade_posterior = $modalidade->vizinhaJb('>');
                 
                 if ($modalidade_posterior) {
                     // Troca as ordens

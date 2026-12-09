@@ -54,7 +54,7 @@ class ExtracaoDescargaList extends TStandardList
 
         $id = new TEntry('extracao_descarga_id');
         $extracao_id = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao', 'descricao');
-        $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', '{jogo->descricao}', 'ordem');
+        $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', '{jogo->descricao}', 'ordem', Modalidade::criteriaJb());
         $limite_descarga = new TEntry('limite_descarga');
 
         $this->form->addFields([new TLabel('Id')], [$id]);

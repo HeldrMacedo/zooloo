@@ -34,8 +34,8 @@ class ExtracaoDescargaForm extends TPage
         $criteria_extracao = new TCriteria;
         $criteria_extracao->add(new TFilter('ativo', '=', 'S'));
 
-        // Filtro para modalidades ativas
-        $criteria_modalidade = new TCriteria;
+        // Filtro para modalidades ativas de JB
+        $criteria_modalidade = Modalidade::criteriaJb();
         $criteria_modalidade->add(new TFilter('ativo', '=', 'S'));
 
         $id = new TEntry('extracao_descarga_id');

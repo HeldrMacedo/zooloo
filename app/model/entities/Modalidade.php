@@ -73,6 +73,31 @@ class Modalidade extends TRecord
         return $criteria;
     }
 
+    /**
+     * Critério do combo de Área Cotação: modalidades de JB em que `func_trg_mv_jb_sorteio_atualiza_palpites`
+     * troca o multiplicador pela cotação. Ficam fora o Bilhetinho (prêmio pelos multiplicadores por
+     * colocação), os compostos MI/CI/MC/MCI/MCD/CD (`informar_valores_modalidade = 'N'`: usam a cotação
+     * da Milhar/Centena/Dezena) e modalidades sem multiplicador.
+     */
+    public static function criteriaCotacao(): TCriteria
+    {
+        $criteria = self::criteriaJb();
+        $criteria->add(new TFilter('jogo_id', 'IN', "(SELECT jogo_id FROM int_jogo WHERE informar_valores_modalidade = 'S' AND trim(abreviacao) <> 'BIL')"));
+        $criteria->add(new TFilter('multiplicador', 'IS NOT', NULL));
+        return $criteria;
+    }
+
+    /** Modalidade de JB vizinha na ordenação (anterior com '<', posterior com '>'), ou null. */
+    public function vizinhaJb(string $sentido): ?Modalidade
+    {
+        $criteria = self::criteriaJb();
+        $criteria->add(new TFilter('ordem', $sentido, $this->ordem));
+        $criteria->setProperty('order', 'ordem');
+        $criteria->setProperty('direction', $sentido === '<' ? 'desc' : 'asc');
+        $criteria->setProperty('limit', 1);
+        return self::getObjects($criteria)[0] ?? null;
+    }
+
     public function get_jogo()
     {
         return IntJogo::find($this->jogo_id);
