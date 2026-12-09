@@ -32,9 +32,9 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] **`system_user_area`** (legado, vazia) segue sem uso; não confundir com `cfg_coletor_area`.
       Apagar.
   Criar a tela ou remover a ação.
-- [ ] **`GradeComissaoList`/`GradeComissaoForm`/`GradeComissaoItensForm` órfãs:** existem em
-  `app/control/grade-comissao/`, mas não estão no `menu.xml` nem em `system_program` (ninguém
-  abre). Decidir: cadastrar (grupos 1 e 6) e pôr no menu, ou apagar.
+- [ ] **`cfg_grade_comissao`/`cfg_grade_comissao_itens`** ficaram sem código (telas e models
+  apagados em 2026-12-09; nenhuma trigger lê). Vazias em `jb`, `applications` e `teste`: apagar as
+  tabelas depois de conferir que também estão vazias em produção.
 - [ ] **`SystemUserRestService`/`SystemUserGroupRestService`** e os scripts `rest/*.php` do
   template: fora da allowlist do REST, sem uso. Apagar.
 

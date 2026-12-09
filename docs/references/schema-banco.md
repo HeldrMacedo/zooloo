@@ -52,7 +52,8 @@
   Milhar Brinde, `qtde_num_*`) e `ParametrosSistemaForm::CAMPOS` (Administração › Parâmetros do
   Sistema, só Master: o resto). Coluna nova: incluir em uma das duas listas (teste
   `parametros-form` falha se ficar fora).
-- `cfg_grade_comissao` / `cfg_grade_comissao_itens` — grade de comissão
+- `cfg_grade_comissao` / `cfg_grade_comissao_itens` — grade de comissão do legado; nenhuma trigger
+  lê e não há tela nem model (apagados em 2026-12-09). A apagar (`tech-debt.md`).
 
 **Movimento:**
 - `mov_sorteio` — sorteios (situacao: A=Aberto, F=Fechado; numeros_sorteados)
