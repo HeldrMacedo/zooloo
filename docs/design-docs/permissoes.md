@@ -57,6 +57,15 @@ O Adianti não sabe de quem é cada registro. O escopo do Gerente é:
   `uq_coletor_area_area_ativa` e `Gerente::gravarAreas`).
 - **Vendedores do gerente** = vendedores dessas áreas. `cad_vendedor.coletor_id` segue o gerente
   da área.
+- **Desativar gerente solta as áreas** (`Gerente::desativar`, como o legado): os vínculos ficam
+  inativos, a área pode ir para outro gerente e vendedor novo nela não herda o inativo. Reativar
+  (`Gerente::reativar`) devolve só as áreas que continuam livres; as outras são informadas na
+  mensagem. O usuário do sistema copia o estado do cadastro.
+- **Excluir gerente** (`Gerente::excluir`) só sem vendedor nem movimento; com vínculo a mensagem
+  manda desativar. Apaga áreas e usuário; usuário com outro grupo (ex.: Administrador) fica e
+  perde só o grupo Gerente.
+- **Vendedor não é excluído**, nem pelo Administrador: o histórico alimenta os relatórios.
+  `VendedorList` bloqueia `onDelete` e os `Delete` herdados; para tirar o acesso, desativar.
 - Usuário no grupo Gerente sem `cad_coletor` ativo vê nada, nunca tudo.
 - Recalculado a cada requisição (cache só da requisição): mudar as áreas vale na hora, sem relogin.
 - A carteira da coleta no app (`Coleta::pontos`) usa a mesma regra.
@@ -107,6 +116,9 @@ Tela do Administrador (o Master também abre). Regras em `GestaoUsuarios`
   fora da lista no POST é recusado.
 - Troca só esses grupos; os outros grupos, unidades, programas e roles ficam como estão.
 - Sem excluir e sem edição inline; desativar tira o acesso.
+- Login único sem diferenciar maiúsculas e gravado em minúsculas (`GestaoUsuarios::normalizarLogin`
+  e `exigirLoginLivre`, índice `uq_system_users_login`), aqui e em `GerenteForm`/`VendedorForm`.
+  O login do painel e do app também não diferencia maiúsculas (`SystemUser::newFromLogin`).
 - Gerente e vendedor com área e carteira continuam nascendo em `GerenteForm`/`VendedorForm`.
 
 A tela do template (Administração › Usuários, `SystemUserList`) é só do Master: ela atribui

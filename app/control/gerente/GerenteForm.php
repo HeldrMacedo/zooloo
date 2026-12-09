@@ -172,7 +172,14 @@ class GerenteForm extends TPage
         $gerente->usuario_id = $user->id;
         $gerente->store();
 
-        Gerente::gravarAreas((int) $gerente->coletor_id, (array) ($data->areas ?? []));
+        // Gerente inativo não segura área: pode ficar sem nenhuma, e as marcadas ficam soltas.
+        $areas = (array) ($data->areas ?? []);
+        if ($gerente->ativo === 'S' || array_filter($areas)) {
+            Gerente::gravarAreas((int) $gerente->coletor_id, $areas);
+        }
+        if ($gerente->ativo !== 'S') {
+            Gerente::desativar((int) $gerente->coletor_id);
+        }
 
         // Garante o grupo Gerente sem tirar os outros grupos do usuário.
         if (!in_array(SystemGroup::GERENTE_GROUP_ID, $user->getSystemUserGroupIds(), false)) {
@@ -210,19 +217,19 @@ class GerenteForm extends TPage
     /** Copia login e senha (texto puro em $user->password; hashSenha cifra). */
     private function aplicarLoginSenha(SystemUser $user, stdClass $data, array $param): void
     {
-        $login = trim((string) ($data->login ?? ''));
+        $login = GestaoUsuarios::normalizarLogin($data->login ?? '');
         if ($login === '') {
             throw new Exception(TAdiantiCoreTranslator::translate('The field ^1 is required', _t('Login')));
         }
-        $outro = SystemUser::where('login', '=', $login)->first();
-        if ($outro && (int) $outro->id !== (int) $user->id) {
-            throw new Exception(_t('An user with this login is already registered'));
-        }
-        $user->login = $login;
+        GestaoUsuarios::exigirLoginLivre($login, $user->id ? (int) $user->id : null);
+        $user->login = $data->login = $login;
 
         $senha = (string) ($data->password ?? '');
         if ($senha === '' && empty($user->id)) {
             throw new Exception(TAdiantiCoreTranslator::translate('The field ^1 is required', _t('Password')));
+        }
+        if ($senha !== '') {
+            GestaoUsuarios::exigirTamanhoSenha($senha);
         }
         if ($senha !== '' && $senha !== (string) ($param['repassword'] ?? '')) {
             throw new Exception(_t('The passwords do not match'));

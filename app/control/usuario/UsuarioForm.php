@@ -94,11 +94,8 @@ class UsuarioForm extends TPage
                 $user = new SystemUser($data->id);
             }
 
-            $login = trim((string) $data->login);
-            $outro = SystemUser::where('login', '=', $login)->first();
-            if ($outro && (int) $outro->id !== (int) $user->id) {
-                throw new Exception(_t('An user with this login is already registered'));
-            }
+            $login = GestaoUsuarios::normalizarLogin($data->login);
+            GestaoUsuarios::exigirLoginLivre($login, $user->id ? (int) $user->id : null);
 
             $email = trim((string) $data->email) ?: $login . '@zooloo.com';
             $outro = SystemUser::where('email', '=', $email)->first();

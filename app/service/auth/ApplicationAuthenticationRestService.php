@@ -210,7 +210,8 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
      */
     public static function login($param)
     {
-        $login_raw = trim((string)($param['data']['login']    ?? ''));
+        // Login não diferencia maiúsculas (SystemUser::newFromLogin); o rate limit também não.
+        $login_raw = mb_strtolower(trim((string)($param['data']['login']    ?? '')));
         $password  = (string)($param['data']['password'] ?? '');
         $serial    = trim((string)($param['data']['serial']   ?? ''));
         $ip        = self::clientIp();

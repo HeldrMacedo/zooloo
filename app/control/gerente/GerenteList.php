@@ -4,6 +4,7 @@ use Adianti\Base\TStandardList;
 use Adianti\Control\TAction;
 use Adianti\Control\TPage;
 use Adianti\Core\AdiantiCoreApplication;
+use Adianti\Core\AdiantiCoreTranslator;
 use Adianti\Database\TCriteria;
 use Adianti\Database\TFilter;
 use Adianti\Database\TTransaction;
@@ -266,29 +267,63 @@ class GerenteList extends TStandardList
         }
     }
 
+    /**
+     * Desativar solta as áreas do gerente; reativar devolve só as que continuam livres
+     * (Gerente::desativar/reativar). O usuário copia o estado do cadastro.
+     */
     public function onTurnOnOff($param)
     {
         try
         {
             TTransaction::open('permission');
-            $gerente = Gerente::find($param['coletor_id']); // Corrigido de 'id' para 'coletor_id'
+            $coletor_id = (int) ($param['coletor_id'] ?? 0);
+            $gerente = Gerente::find($coletor_id);
+            $perdidas = [];
             if ($gerente instanceof Gerente) {
-                $gerente->ativo = $gerente->ativo == 'S' ? 'N' : 'S';
-                $gerente->store();
+                if ($gerente->ativo == 'S') {
+                    Gerente::desativar($coletor_id);
+                } else {
+                    $perdidas = Gerente::reativar($coletor_id);
+                }
+                $gerente = Gerente::find($coletor_id);
 
-                $user = SystemUser::find($gerente->usuario_id);
-                $user->active = $user->active == 'Y' ? 'N' : 'Y';
-                $user->store();
+                $user = $gerente->usuario_id ? SystemUser::find($gerente->usuario_id) : null;
+                if ($user) {
+                    $user->active = $gerente->ativo === 'S' ? 'Y' : 'N';
+                    $user->store();
+                }
             }
 
             TTransaction::close();
 
-            $this->onReload($param); // Adicionado parâmetro $param
+            $this->onReload($param);
+            if ($perdidas) {
+                new TMessage('info', 'Gerente reativado sem as áreas que já têm outro gerente: ' . implode(', ', $perdidas) . '.');
+            }
         }
-        catch(exception $e)
+        catch (Exception $e)
         {
             new TMessage('error', $e->getMessage());
             TTransaction::rollback();
+        }
+    }
+
+    /** Exclusão própria (Gerente::excluir): vínculo vira mensagem de negócio, nunca erro de FK. */
+    public function Delete($param)
+    {
+        try
+        {
+            TTransaction::open('permission');
+            Gerente::excluir((int) ($param['key'] ?? $param['coletor_id'] ?? 0));
+            TTransaction::close();
+
+            $this->onReload($param);
+            new TMessage('info', AdiantiCoreTranslator::translate('Record deleted'));
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            new TMessage('error', $e->getMessage());
         }
     }
 }

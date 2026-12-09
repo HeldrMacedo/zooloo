@@ -9,7 +9,13 @@ class Gerente extends TRecord
     const TABLENAME = 'cad_coletor';
     const PRIMARYKEY = 'coletor_id';
     const IDPOLICY = 'max';
-    
+
+    /** Tabelas que saem junto com o usuário do gerente (SystemUser::delete ou cascata). */
+    private const TABELAS_DO_USUARIO = [
+        'system_user_group', 'system_user_unit', 'system_user_program', 'system_user_role',
+        'system_user_old_password', 'system_user_area',
+    ];
+
 
     public function __construct($id = NULL, $callObjectLoad = TRUE)
     {
@@ -123,6 +129,122 @@ class Gerente extends TRecord
              ->execute([':aid' => min($areas), ':cid' => $coletor_id]);
         $conn->prepare("UPDATE cad_vendedor SET coletor_id = :cid WHERE area_id IN ({$in}) AND coletor_id <> :cid2")
              ->execute([':cid' => $coletor_id, ':cid2' => $coletor_id]);
+    }
+
+    /**
+     * Desativa o gerente e solta as áreas dele (cfg_coletor_area.ativo = false), como o legado,
+     * que só considera gerente ativo dono da área. Exige transação aberta.
+     */
+    public static function desativar(int $coletor_id): void
+    {
+        $conn = TTransaction::get();
+        $conn->prepare("UPDATE cad_coletor SET ativo = 'N' WHERE coletor_id = ?")->execute([$coletor_id]);
+        $conn->prepare('UPDATE cfg_coletor_area SET ativo = false WHERE coletor_id = ?')->execute([$coletor_id]);
+    }
+
+    /**
+     * Reativa o gerente e devolve só as áreas dele que continuam sem outro gerente ativo (mesma
+     * regra de areasDisponiveis). A área principal passa para a menor área recuperada.
+     * Exige transação aberta.
+     *
+     * @return string[] descrição das áreas que ficaram com outro gerente
+     */
+    public static function reativar(int $coletor_id): array
+    {
+        $conn = TTransaction::get();
+        $conn->prepare("UPDATE cad_coletor SET ativo = 'S' WHERE coletor_id = ?")->execute([$coletor_id]);
+        $conn->prepare(
+            'UPDATE cfg_coletor_area ca SET ativo = true
+             WHERE ca.coletor_id = :cid
+               AND NOT EXISTS (SELECT 1 FROM cfg_coletor_area o
+                               WHERE o.area_id = ca.area_id AND o.ativo AND o.coletor_id <> :cid2)'
+        )->execute([':cid' => $coletor_id, ':cid2' => $coletor_id]);
+
+        if ($areas = self::areaIds($coletor_id)) {
+            $conn->prepare('UPDATE cad_coletor SET area_id = :aid WHERE coletor_id = :cid')
+                 ->execute([':aid' => min($areas), ':cid' => $coletor_id]);
+        }
+
+        $stmt = $conn->prepare(
+            'SELECT a.descricao FROM cfg_coletor_area ca JOIN cad_area a ON a.area_id = ca.area_id
+             WHERE ca.coletor_id = :cid AND NOT ca.ativo ORDER BY a.descricao'
+        );
+        $stmt->execute([':cid' => $coletor_id]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /**
+     * Exclui o gerente, as áreas dele e o usuário, como o legado (ColetorService.delete), mas sem
+     * chegar ao erro de FK: gerente com vendedor ou movimento é recusado com mensagem de negócio.
+     * Usuário com outros grupos (ex.: Administrador) fica; perde só o grupo Gerente.
+     * Exige transação aberta.
+     */
+    public static function excluir(int $coletor_id): void
+    {
+        $conn = TTransaction::get();
+        $gerente = self::find($coletor_id);
+        if (!$gerente) {
+            throw new BusinessException('Gerente não encontrado.');
+        }
+        $usuario_id = $gerente->usuario_id ? (int) $gerente->usuario_id : null;
+        if ($usuario_id) {
+            GestaoUsuarios::exigirVisivel($usuario_id);
+        }
+
+        $tabelas = self::referencias($conn, 'cad_coletor', $coletor_id, ['cfg_coletor_area']);
+        if (in_array('cad_vendedor', $tabelas, true)) {
+            throw new BusinessException('Gerente tem vendedores; desative em vez de excluir.');
+        }
+        if ($tabelas) {
+            throw new BusinessException('Gerente tem movimento; desative em vez de excluir.');
+        }
+
+        $conn->prepare('DELETE FROM cfg_coletor_area WHERE coletor_id = ?')->execute([$coletor_id]);
+        $conn->prepare('DELETE FROM cad_coletor WHERE coletor_id = ?')->execute([$coletor_id]);
+        if (!$usuario_id) {
+            return;
+        }
+
+        $outros_grupos = $conn->prepare('SELECT 1 FROM system_user_group WHERE system_user_id = ? AND system_group_id <> ? LIMIT 1');
+        $outros_grupos->execute([$usuario_id, SystemGroup::GERENTE_GROUP_ID]);
+        if ($outros_grupos->fetchColumn()) {
+            $conn->prepare('DELETE FROM system_user_group WHERE system_user_id = ? AND system_group_id = ?')
+                 ->execute([$usuario_id, SystemGroup::GERENTE_GROUP_ID]);
+            return;
+        }
+        // Vendedor, outro gerente, pagamento ou lançamento com este usuário: o chamador desfaz a transação.
+        if (self::referencias($conn, 'system_users', $usuario_id, self::TABELAS_DO_USUARIO)) {
+            throw new BusinessException('O usuário do gerente está em uso em outro cadastro ou movimento; desative em vez de excluir.');
+        }
+        (new SystemUser($usuario_id))->delete();
+    }
+
+    /**
+     * Tabelas (fora de $ignorar) com linha apontando para o registro $id de $tabela, por FK.
+     * Lê as FKs do catálogo para não esquecer tabela nova. @return string[]
+     */
+    private static function referencias(PDO $conn, string $tabela, int $id, array $ignorar): array
+    {
+        $fks = $conn->prepare(
+            "SELECT c.conrelid::regclass::text AS tabela, quote_ident(a.attname) AS coluna
+             FROM pg_constraint c
+             JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+             WHERE c.contype = 'f' AND c.confrelid = ?::regclass AND array_length(c.conkey, 1) = 1"
+        );
+        $fks->execute([$tabela]);
+
+        $achadas = [];
+        foreach ($fks->fetchAll(PDO::FETCH_ASSOC) as $fk) {
+            if (in_array($fk['tabela'], $ignorar, true) || in_array($fk['tabela'], $achadas, true)) {
+                continue;
+            }
+            $existe = $conn->prepare("SELECT 1 FROM {$fk['tabela']} WHERE {$fk['coluna']} = ? LIMIT 1");
+            $existe->execute([$id]);
+            if ($existe->fetchColumn()) {
+                $achadas[] = $fk['tabela'];
+            }
+        }
+        return $achadas;
     }
 
     /** Gerente ativo da área, se houver. Exige transação aberta. */

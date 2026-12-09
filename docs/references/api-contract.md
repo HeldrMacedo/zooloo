@@ -28,7 +28,9 @@ Tokens:
 - Login resolve `system_users.id -> cad_vendedor.usuario_id` e devolve as flags do vendedor.
 - Login também devolve `coletor` (`{ coletor_id, nome, area_id, outras_areas }`, de `cad_coletor.usuario_id` com `ativo = 'S'`) ou `null`. É o perfil que habilita a Coleta. Coletor sem `cad_vendedor` loga em terminal `multi_usuario = 'S'` e não recebe `warning`.
 - Erro de login é genérico (evita enumeração de usuário).
-- Rate limit (`AuthRateLimiter`, arquivos em `tmp/ratelimit/`): por login 5/5 min com bloqueio
+- `login` não diferencia maiúsculas (desde 2026-12-09): `Fulano` e `fulano` são o mesmo usuário.
+  O backend grava o login em minúsculas e devolve `user`/`login` como está gravado.
+- Rate limit (`AuthRateLimiter`, arquivos em `tmp/ratelimit/`): por login (em minúsculas) 5/5 min com bloqueio
   de 15 min; por IP 20/5 min. Config em `application.php -> rate_limit`.
 - `_auth` (injetado pelo `rest.php`) = `{ id, login, name, email }` + `terminal_id`/`serial`
   quando o access veio de login mobile.

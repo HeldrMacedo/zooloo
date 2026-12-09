@@ -68,10 +68,10 @@
 - O combo de Área Cotação oferece modalidades em que a trigger ignora a cotação: Qui, Sen, Lot, Bilhetinho e modalidades sem multiplicador (`AreaCotacaoForm.php:53-56`).
 
 ### Cadastros
-- Gerente inativo continua dono das áreas. Um vendedor novo herda esse gerente e a única área dele não pode ser transferida (`Gerente.php:57-71,84-86,129-137`; legado filtra `ativo='S'` em `ColetorService.java:89-91`).
-- Excluir gerente sempre dá erro de FK cru e não remove o usuário (`GerenteList.php:140-145`; legado `ColetorService.java:77-81`).
-- Trocar o login do vendedor não checa duplicidade, e `system_users.login` não tem índice único (`VendedorForm.php:294-301`).
-- `VendedorList::onDelete` está sem botão, mas continua público e o Gerente alcança pela URL (`VendedorList.php:218,405`; `EscopoAcesso.php:52`).
+- Gerente inativo continua dono das áreas. Um vendedor novo herda esse gerente e a única área dele não pode ser transferida (`Gerente.php:57-71,84-86,129-137`; legado filtra `ativo='S'` em `ColetorService.java:89-91`). **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
+- Excluir gerente sempre dá erro de FK cru e não remove o usuário (`GerenteList.php:140-145`; legado `ColetorService.java:77-81`). **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
+- Trocar o login do vendedor não checa duplicidade, e `system_users.login` não tem índice único (`VendedorForm.php:294-301`). **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
+- `VendedorList::onDelete` está sem botão, mas continua público e o Gerente alcança pela URL (`VendedorList.php:218,405`; `EscopoAcesso.php:52`). **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)): exclusão bloqueada para todos os perfis; vendedor só é desativado.
 - O usuário administrativo não tem restrição por área (já registrado em `tech-debt.md`).
 
 ### Relatórios
@@ -86,9 +86,9 @@
 - As telas de Qui/Sen/Lot abrem mesmo com `ativo_*` desligado.
 - O botão Excluir da extração chama um `onDelete` vazio.
 - O rótulo de `'U'` em `exibe_premiacao` é "Último"; no legado é "NSU".
-- Salvar vendedor executa `clearParts()` e remove os outros grupos do usuário.
-- Ativar/desativar gerente e vendedor inverte `user->active` em vez de copiar o estado, e quebra se `usuario_id` for nulo.
-- Login não é convertido para minúsculas e a senha não tem o limite de 3 a 16 caracteres.
+- Salvar vendedor executa `clearParts()` e remove os outros grupos do usuário. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
+- Ativar/desativar gerente e vendedor inverte `user->active` em vez de copiar o estado, e quebra se `usuario_id` for nulo. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
+- Login não é convertido para minúsculas e a senha não tem o limite de 3 a 16 caracteres. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
 - A cascata Sena/Quina não foi portada (o campo não tem efeito).
 - Lotinha: o prêmio fica congelado na venda, enquanto o legado usa a cotação vigente na apuração. O valor é o mesmo se a cotação não mudar, mas o desvio não está documentado.
 - `func_trg_mv_sorteio_lotinha` e `func_trg_mv_sorteio_qui_sen` não têm migration versionada; só existem no banco.
@@ -127,5 +127,5 @@ Cada passo virou um plano em `docs/exec-plans/active/` (2026-12-07):
 2. Resultado: hora com data, mínimo de prêmios ao encerrar, validação do texto livre, dezenas repetidas e correção de sorteio encerrado por Master e Administrador ([plano](../exec-plans/active/2026-12-07-auditoria-resultado.md)).
 3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro ([plano](../exec-plans/active/2026-12-07-auditoria-relatorios.md)).
 4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo ([plano](../exec-plans/active/2026-12-07-auditoria-comissao-cotacao.md)).
-5. Cadastros de gerente, vendedor e usuário ([plano](../exec-plans/active/2026-12-07-auditoria-cadastros.md)).
+5. Cadastros de gerente, vendedor e usuário ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
 6. Extração, modalidade, loterias, triggers versionadas e `tech-debt.md` com as decisões pendentes do negócio ([plano](../exec-plans/active/2026-12-07-auditoria-extracao-modalidade.md)).

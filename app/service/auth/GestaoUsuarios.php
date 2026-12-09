@@ -23,6 +23,36 @@ class GestaoUsuarios
         SystemGroup::VENDEDOR_GROUP_ID,
     ];
 
+    /** Tamanho da senha nos cadastros de gerente e vendedor (legado: minlength 3, maxlength 16). */
+    public const SENHA_MIN = 3;
+    public const SENHA_MAX = 16;
+
+    /**
+     * Login como o legado (UserService): sem espaços nas pontas e em minúsculas. O login é único
+     * sem diferenciar maiúsculas (índice uq_system_users_login).
+     */
+    public static function normalizarLogin($login): string
+    {
+        return mb_strtolower(trim((string) $login));
+    }
+
+    /** Lança se outro usuário já usa o login, em qualquer caixa. Exige transação. */
+    public static function exigirLoginLivre(string $login, ?int $user_id): void
+    {
+        $outro = SystemUser::newFromLogin($login);
+        if ($outro && (int) $outro->id !== (int) $user_id) {
+            throw new BusinessException('Já existe um usuário com este login.');
+        }
+    }
+
+    public static function exigirTamanhoSenha(string $senha): void
+    {
+        $tamanho = mb_strlen($senha);
+        if ($tamanho < self::SENHA_MIN || $tamanho > self::SENHA_MAX) {
+            throw new BusinessException('A senha deve ter de ' . self::SENHA_MIN . ' a ' . self::SENHA_MAX . ' caracteres.');
+        }
+    }
+
     /** Grupos que o usuário logado pode atribuir. @return int[] */
     public static function gruposAtribuiveis(): array
     {

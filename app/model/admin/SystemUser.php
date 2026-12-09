@@ -442,7 +442,8 @@ class SystemUser extends TRecord
      */
     static public function newFromLogin($login)
     {
-        return SystemUser::where('login', '=', $login)->first();
+        // Login único sem diferenciar maiúsculas (uq_system_users_login), como o legado.
+        return SystemUser::where('lower(login)', '=', mb_strtolower(trim((string) $login)))->first();
     }
     
     /**

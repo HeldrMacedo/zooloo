@@ -24,9 +24,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   `rest.php` (`RestEndpoints`): responde 404 até ser escopado.
 
 - [ ] **`VendedorList::onAdvanced` abre `VendedorAdvancedForm`, que não existe.** O botão dá erro.
-- [ ] **`VendedorForm::onSave` chama `clearParts()` no usuário** e recoloca só o grupo Vendedor:
-      um vendedor que também tinha outro perfil perde os outros grupos ao ser salvo. O
-      `GerenteForm` já foi corrigido (só acrescenta o grupo).
 - [ ] **Filtro "Área" do `GerenteList`** compara com `cad_coletor.area_id` (área principal), não
       com todas as áreas de `cfg_coletor_area`. A coluna da lista já mostra todas.
 - [ ] **`cad_coletor.outras_areas`** não tem mais efeito (desde 2026-12-05 as áreas do gerente vêm
@@ -166,7 +163,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       data, extração, modalidade e palpite, sem olhar `mov_jb.cancelado` nem `jogou_colocacao_NN`,
       e o histórico (`data_jb_sort_palpite`) ganha linha para essas apostas. Não muda o valor
       descarregado (a consulta ignora canceladas). Decidir com o negócio se restringe.
-- [ ] Ao deixar um Gerente inativo, deixar também o usuário do sistema inativo (parcial na list).
 - [ ] `ResultadoForm`: verificar o horário limite da extração (data + hora) antes de salvar.
 - [ ] **`ParametrosForm::onSave` (campos de versão do app):** `ctype_digit` não dá `trim` antes
       de validar (`" 123"` é recusado), aceita `"0"` como versão mínima/atual válida, e uma

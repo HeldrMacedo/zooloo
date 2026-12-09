@@ -45,8 +45,6 @@ em ordem sugerida (independentes entre si, exceto onde o plano aponta outro):
 - [2026-12-07-auditoria-comissao-cotacao](active/2026-12-07-auditoria-comissao-cotacao.md) — tela
   Vendedor Comissão Modalidade, Palpite Cotado por tamanho, cotação sem duplicar, combos de JB,
   remoção da Grade Comissão
-- [2026-12-07-auditoria-cadastros](active/2026-12-07-auditoria-cadastros.md) — gerente inativo,
-  excluir gerente, login único, grupos e ativo do usuário
 - [2026-12-07-auditoria-extracao-modalidade](active/2026-12-07-auditoria-extracao-modalidade.md) —
   cartela, descarga 0, último sorteio, loterias desligadas, triggers versionadas, decisões pendentes
 
@@ -67,6 +65,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-07-auditoria-cadastros](completed/2026-12-07-auditoria-cadastros.md) — gerente inativo
+  solta as áreas, excluir gerente sem erro de FK, login único sem caixa e senha de 3 a 16, grupos e
+  ativo do usuário, vendedor só desativado
 - [2026-12-05-descarrego-paridade-legado](completed/2026-12-05-descarrego-paridade-legado.md) —
   Descarrego igual ao legado: botões só com sorteio aberto, Processar em todas as áreas, total
   geral, "Erro ao processar!" sem linhas, PDF, contagem até a hora limite, log e usuário logado

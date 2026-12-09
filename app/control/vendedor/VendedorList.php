@@ -215,13 +215,6 @@ class VendedorList extends TStandardList
         $action_edit->setField('vendedor_id');
         $this->datagrid->addAction($action_edit);
 
-        // $action_del = new TDataGridAction(array($this, 'onDelete'));
-        // $action_del->setButtonClass('btn btn-default');
-        // $action_del->setLabel(_t('Delete'));
-        // $action_del->setImage('far:trash-alt red');
-        // $action_del->setField('vendedor_id');
-        // $this->datagrid->addAction($action_del);
-
         $action_onoff = new TDataGridAction(array($this, 'onTurnOnOff'));
         $action_onoff->setButtonClass('btn btn-default');
         $action_onoff->setLabel(_t('Activate/Deactivate'));
@@ -361,11 +354,11 @@ class VendedorList extends TStandardList
                 $vendedor->ativo = $vendedor->ativo == 'S' ? 'N' : 'S';
                 $vendedor->store();
 
-                // Ativar/desativar usuário associado
+                // O usuário copia o estado do cadastro (inverter desalinha se já estavam divergentes).
                 if ($vendedor->usuario_id) {
                     $user = SystemUser::find($vendedor->usuario_id);
                     if ($user) {
-                        $user->active = $user->active == 'Y' ? 'N' : 'Y';
+                        $user->active = $vendedor->ativo === 'S' ? 'Y' : 'N';
                         $user->store();
                     }
                 }
@@ -402,36 +395,25 @@ class VendedorList extends TStandardList
         }
     }
 
+    /** Sem exclusão: o histórico do vendedor alimenta os relatórios. */
     public function onDelete($param)
     {
-        try
-        {
-            TTransaction::open('permission');
-            $vendedor = Vendedor::find($param['vendedor_id']);
-            EscopoAcesso::exigirVendedor($param['vendedor_id'] ?? 0);
-            
-            if ($vendedor) {
-                // Verificar se pode deletar (baseado na lógica Java)
-                // Deletar usuário associado primeiro
-                if ($vendedor->usuario_id) {
-                    $user = SystemUser::find($vendedor->usuario_id);
-                    if ($user) {
-                        $user->delete();
-                    }
-                }
-                
-                $vendedor->delete();
-                
-                new TMessage('info', 'Vendedor excluído com sucesso');
-            }
-            
-            TTransaction::close();
-            $this->onReload($param);
-        }
-        catch (Exception $e)
-        {
-            new TMessage('error', $e->getMessage());
-            TTransaction::rollback();
-        }
+        new TMessage('error', 'Vendedor não é excluído; desative o vendedor.');
+    }
+
+    /** Exclusão herdada de TStandardList (chamável pela URL): bloqueada nesta tela. */
+    public function Delete($param)
+    {
+        new TMessage('error', 'Vendedor não é excluído; desative o vendedor.');
+    }
+
+    public function onDeleteCollection($param)
+    {
+        $this->Delete($param);
+    }
+
+    public function deleteCollection($param)
+    {
+        $this->Delete($param);
     }
 }

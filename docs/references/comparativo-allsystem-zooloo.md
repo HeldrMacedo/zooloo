@@ -76,11 +76,23 @@ Sem side effects relevantes.
 
 **Side effects:** allsystem cria User JHipster (`lastName=SETORISTA`); zooloo cria `SystemUser` + grupo GERENTE.
 
+**Desativar/excluir (2026-12-09):** desativar solta as áreas (o legado só considera gerente
+ativo, `ColetorService.java:89-91`) e reativar devolve só as livres. Excluir apaga gerente, áreas e
+usuário como o legado (`ColetorService.java:77-81`), mas gerente com vendedor ou movimento recebe
+mensagem para desativar em vez do erro de FK. Login em minúsculas e único sem diferenciar
+maiúsculas; senha de 3 a 16 caracteres, como no form do legado.
+
 **Gaps:** `acesso_web` sem UI. `outras_areas` saiu de uso com o vínculo `cfg_coletor_area` (1.9).
 
 #### 1.3 Vendedor — Parcial
 
-- Criação de usuário + grupo VENDEDOR: ok.
+- Criação de usuário + grupo VENDEDOR: ok. Salvar só acrescenta o grupo, sem tirar os outros
+  (2026-12-09).
+- Login em minúsculas, único sem diferenciar maiúsculas na criação e na edição; senha de 3 a 16
+  caracteres (legado `vendedor-update.component.html`). Ativar/desativar copia o estado para o
+  usuário (2026-12-09).
+- Exclusão: o legado exclui (`VendedorService.java:78-81`); o zooloo não, por decisão, para
+  preservar o histórico dos relatórios. Só desativar (2026-12-09).
 - Cascade área → coletores ativos: ok.
 - `observacao` instanciado e **não adicionado ao layout**.
 - Flags avançadas de reimpressão no model/domain, sem UI nos dois (allsystem também parcial).

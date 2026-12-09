@@ -228,6 +228,11 @@
   **Aplicar antes de publicar o código**: `jogos` lê a coluna. Não está no seed
   `applications.sql` (dump de 2026-12-07): banco novo precisa rodar esta migration.
 
+- `app/migrations/2026-12-07_system_users_login_unico.sql` — índice único
+  `uq_system_users_login ON system_users (lower(login))`: login único sem diferenciar maiúsculas,
+  como o legado. Aborta listando os logins repetidos se houver duplicata. Idempotente; aplicada em
+  `applications` e `teste` em 2026-12-09 (nenhuma duplicata). Não está no seed `applications.sql`.
+
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
 falha (`relation "mov_fechamento_dia" does not exist`).

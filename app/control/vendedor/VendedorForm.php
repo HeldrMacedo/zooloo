@@ -273,6 +273,7 @@ class VendedorForm extends TPage
 
             if (!empty($data->password))
             {
+                GestaoUsuarios::exigirTamanhoSenha($data->password);
                 if ($data->password !== $param['repassword'])
                 {
                     throw new Exception('As senhas não conferem.');
@@ -291,14 +292,10 @@ class VendedorForm extends TPage
                     $user = new SystemUser($vendedor_existente->usuario_id);
                 }
             }
-            else
-            {
-                // Verificar se login já existe
-                if (SystemUser::newFromLogin($data->login) instanceof SystemUser)
-                {
-                    throw new Exception('Já existe um usuário com este login.');
-                }
-            }
+
+            // Login único sem diferenciar maiúsculas, gravado em minúsculas (criação e edição).
+            $data->login = GestaoUsuarios::normalizarLogin($data->login);
+            GestaoUsuarios::exigirLoginLivre($data->login, $user->id ? (int) $user->id : null);
 
             $user->name = $data->nome;
             $user->login = $data->login;
@@ -333,9 +330,11 @@ class VendedorForm extends TPage
 
             $object->store();
 
-            // Adicionar grupo de vendedor ao usuário
-            $user->clearParts();
-            $user->addSystemUserGroup(new SystemGroup(SystemGroup::VENDEDOR_GROUP_ID));
+            // Garante o grupo Vendedor sem tirar os outros grupos do usuário.
+            if (!in_array(SystemGroup::VENDEDOR_GROUP_ID, $user->getSystemUserGroupIds(), false))
+            {
+                $user->addSystemUserGroup(new SystemGroup(SystemGroup::VENDEDOR_GROUP_ID));
+            }
 
             $data = new stdClass;
             $data->vendedor_id = $object->vendedor_id;
