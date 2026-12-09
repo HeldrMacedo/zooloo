@@ -51,7 +51,11 @@ function ji_com_modalidade(int $jogoId, callable $fn, array $campos = []): void
         $modalidadeId = (int) $stmt->fetchColumn();
         $fn($pdo, $modalidadeId, $extracaoId);
     } finally {
-        $sorteios = "SELECT sorteio_id FROM mov_jb_sorteio WHERE modalidade_id = {$modalidadeId}";
+        // Todos os sorteios instantâneos dos bilhetes: o DELETE de mov_jb leva os itens das outras
+        // modalidades do bilhete, e o ji_com_modalidade de fora não acharia mais o sorteio deles.
+        $sorteios = "SELECT DISTINCT js.sorteio_id FROM mov_jb_sorteio js JOIN mov_sorteio s USING (sorteio_id)
+                      WHERE s.extracao_id = {$extracaoId}
+                        AND js.jb_id IN (SELECT jb_id FROM mov_jb_sorteio WHERE modalidade_id = {$modalidadeId})";
         $jbs = $pdo->query("SELECT DISTINCT jb_id FROM mov_jb_sorteio WHERE modalidade_id = {$modalidadeId}")
             ->fetchAll(PDO::FETCH_COLUMN);
         $ids = $pdo->query($sorteios)->fetchAll(PDO::FETCH_COLUMN);
