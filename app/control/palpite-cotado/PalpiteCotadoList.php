@@ -54,7 +54,7 @@ class PalpiteCotadoList extends TStandardList
         $this->form->setFormTitle('Palpite Cotado');
 
         $id = new TEntry('palpite_cotado_id');
-        $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', '{jogo->descricao}', 'ordem');
+        $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', '{jogo->descricao}', 'ordem', Modalidade::criteriaJb());
         $palpite = new TEntry('palpite');
         $ativo = new TCombo('ativo');
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);
@@ -67,7 +67,6 @@ class PalpiteCotadoList extends TStandardList
         $id->setSize('30%');
         $modalidade_id->setSize('100%');
         $palpite->setSize('100%');
-        $palpite->setMask('9999');
         $ativo->setSize('100%');
         
         $this->form->setData(TSession::getValue(__CLASS__.'_filter_data'));

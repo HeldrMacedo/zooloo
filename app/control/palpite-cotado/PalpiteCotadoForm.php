@@ -8,7 +8,6 @@ use Adianti\Database\TFilter;
 use Adianti\Database\TRepository;
 use Adianti\Validator\TRequiredValidator;
 use Adianti\Validator\TNumericValidator;
-use Adianti\Validator\TMaxLengthValidator;
 use Adianti\Widget\Base\TScript;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Dialog\TMessage;
@@ -33,11 +32,8 @@ class PalpiteCotadoForm extends TPage
         $this->form->setFormTitle('Palpite Cotado');
         $this->form->enableClientValidation();
 
-         // Filtro para modalidades ativas com multiplicador
-        $criteria = new TCriteria;
-        $criteria->add(new TFilter('ativo', '=', 'S'));
-        $criteria->add(new TFilter('multiplicador', 'IS NOT', NULL));
-
+        // Só modalidades de JB em que a trigger compara o palpite (PalpiteCotado::JOGOS)
+        $criteria = PalpiteCotado::criteriaModalidades();
 
         $id = new TEntry('palpite_cotado_id');
         $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', '{jogo->descricao}', 'ordem', $criteria);
@@ -58,9 +54,8 @@ class PalpiteCotadoForm extends TPage
         $modalidade_id->setSize('100%');
         $modalidade_id->addValidation('modalidade_id', new TRequiredValidator);
         $palpite->setSize('100%');
-        $palpite->setMask('9999');
         $palpite->addValidation('palpite', new TRequiredValidator);
-        $palpite->addValidation('palpite', new TMaxLengthValidator, array(4));
+        $palpite->setTip('Milhar 4 dígitos, centena 3, dezena 2, grupo de 01 a 25');
         $cotacao->setSize('100%');
         $cotacao->setMask('99,99');
         $cotacao->setNumericMask(2, ',', '.', true);
@@ -100,16 +95,9 @@ class PalpiteCotadoForm extends TPage
                 throw new Exception('Palpite é obrigatório');
             }
             
-            if (strlen($data->palpite) != 4)
-            {
-                throw new Exception('Palpite deve ter exatamente 4 dígitos');
-            }
-            
-            if (!is_numeric($data->palpite))
-            {
-                throw new Exception('Palpite deve conter apenas números');
-            }
-            
+            $data->palpite = trim($data->palpite);
+            PalpiteCotado::validarPalpite(new Modalidade($data->modalidade_id), $data->palpite);
+
             if (empty($data->cotacao))
             {
                 throw new Exception('Cotação é obrigatória');
