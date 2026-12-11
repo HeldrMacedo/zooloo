@@ -54,7 +54,6 @@ class ModalidadeForm extends TPage
 
         $jogo->addValidation('Jogo', new TRequiredValidator);
         $apresentacao->addValidation('Apresentação', new TRequiredValidator);
-        $multiplicador->addValidation('Multiplicador', new TRequiredValidator);
 
         $id->setEditable(false);
         $id->setSize('50%');
@@ -76,7 +75,7 @@ class ModalidadeForm extends TPage
         $this->form->addFields([new TLabel('Id')], [$id]);
         $this->form->addFields([new TLabel('Modalidade <span class="text-danger">*</span>')], [$jogo]);
         $this->form->addFields([new TLabel('Apresentação <span class="text-danger">*</span>')], [$apresentacao]);
-        $this->form->addFields([new TLabel('Multiplicador <span class="text-danger">*</span>')], [$multiplicador]);
+        $this->form->addFields([new TLabel('Multiplicador')], [$multiplicador]);
         $this->form->addFields([new TLabel('Valor Palpite')], [$valor_palpite]);
 
         $this->form->addFields([new TLabel('Limite Descarga')], [$limite_descarga]);
@@ -161,6 +160,16 @@ class ModalidadeForm extends TPage
             $jogo_conferido = $isNew ? (int) $data->jogo_id : (int) (Modalidade::find($data->modalidade_id)->jogo_id ?? 0);
             if (in_array($jogo_conferido, Modalidade::INSTANTANEOS, true)) {
                 throw new BusinessException('Modalidade instantânea é cadastrada em JB > Instantânea.');
+            }
+
+            // Jogos 'N' (MI, MC, CI...) não têm valores próprios: o legado grava os campos vazios.
+            $jogo = IntJogo::find($jogo_conferido);
+            if ($jogo->informar_valores_modalidade === 'N') {
+                $data->multiplicador = null;
+                $data->limite_descarga = null;
+                $data->limite_palpite = null;
+            } elseif ($data->multiplicador === null || $data->multiplicador === '') {
+                throw new BusinessException('Multiplicador é obrigatório.');
             }
 
             if ($isNew) {

@@ -264,3 +264,43 @@ test('modalidade: cadastro normal recusa jogo instantâneo forjado no envio', fu
         assertSameValue(null, imf_modalidade($pdo, 22));
     });
 });
+
+/** Jogo de JB sem modalidade com o informar_valores_modalidade pedido; apaga o que o teste criar. */
+function mf_com_jogo_livre(string $informar, callable $fn): void
+{
+    $pdo = fx_pdo();
+    $instantaneos = implode(',', Modalidade::INSTANTANEOS);
+    $jogo = (int) $pdo->query("SELECT jogo_id FROM int_jogo
+                                WHERE filtro_banca = 1 AND ativo = 'S' AND informar_valores_modalidade = '{$informar}'
+                                  AND jogo_id NOT IN ({$instantaneos})
+                                  AND jogo_id NOT IN (SELECT jogo_id FROM cad_modalidade)
+                                ORDER BY jogo_id LIMIT 1")->fetchColumn();
+    if (!$jogo) {
+        throw new RuntimeException("banco teste sem jogo livre com informar_valores_modalidade = '{$informar}'");
+    }
+    try {
+        $fn($pdo, $jogo);
+    } finally {
+        $pdo->exec("DELETE FROM cad_modalidade WHERE jogo_id = {$jogo}");
+    }
+}
+
+test('modalidade: jogo sem valores próprios salva sem multiplicador', function () {
+    mf_com_jogo_livre('N', function (PDO $pdo, int $jogo) {
+        $saida = mf_salvar(['modalidade_id' => '', 'jogo_id' => $jogo, 'apresentacao' => 'SEM MULTIPLICADOR',
+                            'multiplicador' => '', 'ativo' => 'S']);
+        assertContainsText('Modalidade salva com sucesso!', $saida);
+        $linha = $pdo->query("SELECT multiplicador FROM cad_modalidade WHERE jogo_id = {$jogo}")->fetch(PDO::FETCH_ASSOC);
+        assertTrue($linha !== false, 'modalidade não gravada');
+        assertSameValue(null, $linha['multiplicador']);
+    });
+});
+
+test('modalidade: jogo com valores próprios recusa multiplicador vazio', function () {
+    mf_com_jogo_livre('S', function (PDO $pdo, int $jogo) {
+        $saida = mf_salvar(['modalidade_id' => '', 'jogo_id' => $jogo, 'apresentacao' => 'SEM MULTIPLICADOR',
+                            'multiplicador' => '', 'ativo' => 'S']);
+        assertContainsText('Multiplicador é obrigatório', $saida);
+        assertSameValue(0, (int) $pdo->query("SELECT COUNT(*) FROM cad_modalidade WHERE jogo_id = {$jogo}")->fetchColumn());
+    });
+});
