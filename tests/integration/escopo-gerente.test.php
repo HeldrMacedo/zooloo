@@ -424,6 +424,23 @@ test('relatórios e operacional: todas as telas do gerente rodam a consulta com 
     });
 });
 
+test('GeralCaixaJbList: filtro de área roda sem coluna ambígua (Gerente e Master)', function () {
+    eg_com_fixture(function (array $f) {
+        foreach ([$f['usuarios'][0], $f['master']] as $uid) {
+            eg_como($uid, function () use ($f) {
+                TSession::setValue('GeralCaixaJbList_filter', ['data_ini' => fx_hoje(), 'data_fim' => fx_hoje(), 'area_id' => $f['areas'][0]]);
+                try {
+                    $saida = eg_saida(fn () => (new GeralCaixaJbList())->onReload());
+                } finally {
+                    TSession::setValue('GeralCaixaJbList_filter', null);
+                }
+                assertTrue(!str_contains($saida, 'ambiguous'), 'coluna ambígua: ' . strip_tags($saida));
+                assertTrue(!str_contains($saida, 'SQLSTATE'), 'erro de SQL: ' . strip_tags($saida));
+            });
+        }
+    });
+});
+
 test('relatórios: toda tela de dados do gerente aplica EscopoAcesso no código', function () {
     $raiz = dirname(__DIR__, 2) . '/app/control/';
     $arquivos = [

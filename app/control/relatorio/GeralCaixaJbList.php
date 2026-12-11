@@ -112,23 +112,23 @@ class GeralCaixaJbList extends TPage
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
-            $where  = ["cancelado = 'N'"];
+            $where  = ["p.cancelado = 'N'"];
             $params = [];
 
             if (!empty($filter['data_ini'])) {
-                $where[] = 'DATE(data_hora) >= :data_ini';
+                $where[] = 'DATE(p.data_hora) >= :data_ini';
                 $params[':data_ini'] = $filter['data_ini'];
             }
             if (!empty($filter['data_fim'])) {
-                $where[] = 'DATE(data_hora) <= :data_fim';
+                $where[] = 'DATE(p.data_hora) <= :data_fim';
                 $params[':data_fim'] = $filter['data_fim'];
             }
             // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado.
-            if ($escopo = EscopoAcesso::condicaoArea('area_id', $params)) {
+            if ($escopo = EscopoAcesso::condicaoArea('p.area_id', $params)) {
                 $where[] = $escopo;
             }
             if (!empty($filter['area_id'])) {
-                $where[] = 'area_id = :area_id';
+                $where[] = 'p.area_id = :area_id';
                 $params[':area_id'] = $filter['area_id'];
             }
 
