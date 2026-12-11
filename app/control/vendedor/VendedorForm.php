@@ -79,7 +79,6 @@ class VendedorForm extends TPage
         $exibe_comissao = new TCombo('exibe_comissao');
         $exibe_premiacao = new TCombo('exibe_premiacao');
         //$tipo_limite = new TCombo('tipo_limite');
-        //$treinamento = new TCombo('treinamento');
         $ativo = new TCombo('ativo');
 
         // Observações
@@ -102,7 +101,6 @@ class VendedorForm extends TPage
         $exibe_comissao->addItems(['S' => 'Sim', 'N' => 'Não']);
         $exibe_premiacao->addItems(['S' => 'Sim', 'N' => 'Não', 'U' => 'Último']);
         //$tipo_limite->addItems(['D' => 'Diário', 'A' => 'Acumulado']);
-        //$treinamento->addItems(['S' => 'Sim', 'N' => 'Não']);
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);
 
         // Valores padrão
@@ -113,7 +111,6 @@ class VendedorForm extends TPage
         $exibe_comissao->setValue('S');
         $exibe_premiacao->setValue('S');
         //$tipo_limite->setValue('D');
-        //$treinamento->setValue('N');
         $ativo->setValue('S');
 
         // Validações
@@ -320,7 +317,11 @@ class VendedorForm extends TPage
 
             $object->fromArray((array) $data);
             $object->usuario_id = $user->id;
-            //$object->treinamento = $data->treinamento == 'S' ? 'S' : 'N';
+            if (empty($data->vendedor_id))
+            {
+                // NOT NULL sem default; o legado cria vendedor fora de treinamento (VendedorService.java).
+                $object->treinamento = 'N';
+            }
 
             // Converter valores padrão
             $object->pode_cancelar_tempo = $data->pode_cancelar_tempo ?: '00:00:00';
