@@ -14,9 +14,9 @@ services:
     restart: always
     container_name: applications_www
     ports:
-      - '80:80'
-      - "443:443"
-      - "8000:8000"
+      - '8080:80'
+      - "8443:443"
+      - "8090:8000"
     volumes:
       - .:/var/www/html
     links:
@@ -30,7 +30,7 @@ services:
     restart: always
     container_name: applications_db
     ports:
-        - '5432:5432'
+        - '5433:5432'
     environment:
         POSTGRES_DB: applications
         POSTGRES_USER: postgres
