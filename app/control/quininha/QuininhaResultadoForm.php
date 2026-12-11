@@ -181,6 +181,7 @@ class QuininhaResultadoForm extends TPage
 
             TTransaction::open('permission');
             $sorteio = new MovSorteio($data->sorteio_id);
+            self::assertExtracaoQuininha($sorteio->extracao_id);
 
             if ($sorteio->situacao !== 'A') {
                 throw new Exception('Este sorteio já foi encerrado.');
