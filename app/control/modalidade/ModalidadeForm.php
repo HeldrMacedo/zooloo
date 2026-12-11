@@ -47,7 +47,7 @@ class ModalidadeForm extends TPage
         $multiplicador = new TNumeric('multiplicador', 2, ',', '.', true);
         $limite_descarga = new TNumeric('limite_descarga', 2, ',', '.', true);
         $limite_palpite = new TNumeric('limite_palpite', 2, ',', '.', true);
-        $valor_palpite = new TNumeric('multiplicadorColocacao01', 2, ',', '.', true);
+        $valor_palpite = new TNumeric('multiplicador_colocacao_01', 2, ',', '.', true);
         $ativo = new TCombo('ativo');
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);
         $ativo->setValue('S');
@@ -121,34 +121,30 @@ class ModalidadeForm extends TPage
 
     public static function onChangeJogo($param = null)
     {
+        $moto = in_array((int) ($param['jogo_id'] ?? 0),
+            [Modalidade::MILHAR_MOTO_01, Modalidade::MILHAR_MOTO_02, Modalidade::MILHAR_MOTO_03], true);
+        $moto ? TQuickForm::showField('form_modalidade', 'multiplicador_colocacao_01')
+              : TQuickForm::hideField('form_modalidade', 'multiplicador_colocacao_01');
+        if (empty($param['jogo_id'])) {
+            return;
+        }
 
-        if (!empty($param)) {
-            if (
-                $param['jogo_id'] == Modalidade::MILHAR_MOTO_01 ||
-                $param['jogo_id'] == Modalidade::MILHAR_MOTO_02 ||
-                $param['jogo_id'] == Modalidade::MILHAR_MOTO_03
-            ) {
-                TQuickForm::showField('form_modalidade', 'multiplicadorColocacao01');
-            }
-            TTransaction::open('permission');
-            $jogo = IntJogo::find($param['jogo_id']);
-            TTransaction::close();
+        TTransaction::open('permission');
+        $jogo = IntJogo::find($param['jogo_id']);
+        TTransaction::close();
 
-            if ($jogo->informar_valores_modalidade == 'N') {
-                TField::disableField('form_modalidade', 'multiplicador');
-                TField::disableField('form_modalidade', 'limite_descarga');
-                TField::disableField('form_modalidade', 'limite_palpite');
+        if ($jogo->informar_valores_modalidade == 'N') {
+            TField::disableField('form_modalidade', 'multiplicador');
+            TField::disableField('form_modalidade', 'limite_descarga');
+            TField::disableField('form_modalidade', 'limite_palpite');
 
-                TScript::create("atualizarAlerta(" . json_encode($jogo->orientacao) . ");");
-            } else {
-                TField::enableField('form_modalidade', 'multiplicador');
-                TField::enableField('form_modalidade', 'limite_descarga');
-                TField::enableField('form_modalidade', 'limite_palpite');
-
-                TScript::create("atualizarAlerta(null);");
-            }
+            TScript::create("atualizarAlerta(" . json_encode($jogo->orientacao) . ");");
         } else {
-            TQuickForm::hideField('form_modalidade', 'multiplicadorColocacao01');
+            TField::enableField('form_modalidade', 'multiplicador');
+            TField::enableField('form_modalidade', 'limite_descarga');
+            TField::enableField('form_modalidade', 'limite_palpite');
+
+            TScript::create("atualizarAlerta(null);");
         }
     }
 
@@ -222,6 +218,7 @@ class ModalidadeForm extends TPage
                 $combo->setEditable(false);
 
                 $this->form->setData((object) $object->toArray());
+                self::onChangeJogo(['jogo_id' => $object->jogo_id]);
             } else {
                 $this->form->clear();
             }

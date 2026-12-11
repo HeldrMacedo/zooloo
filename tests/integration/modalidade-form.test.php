@@ -12,7 +12,7 @@ use Adianti\Registry\TSession;
 /** Uma modalidade existente do banco `teste` e um jogo diferente do dela. */
 function mf_modalidade(PDO $pdo): array
 {
-    $mod = $pdo->query('SELECT modalidade_id, jogo_id, apresentacao, multiplicador, ativo
+    $mod = $pdo->query('SELECT modalidade_id, jogo_id, apresentacao, multiplicador, ativo, multiplicador_colocacao_01
                           FROM cad_modalidade ORDER BY modalidade_id LIMIT 1')->fetch(PDO::FETCH_ASSOC);
     if (!$mod) {
         throw new RuntimeException('banco teste sem cad_modalidade');
@@ -60,10 +60,11 @@ function mf_com_modalidade(callable $fn): void
     try {
         $fn($pdo, $mod, $outroJogo);
     } finally {
-        $st = $pdo->prepare('UPDATE cad_modalidade SET jogo_id = :j, apresentacao = :a, multiplicador = :m, ativo = :at
+        $st = $pdo->prepare('UPDATE cad_modalidade SET jogo_id = :j, apresentacao = :a, multiplicador = :m, ativo = :at,
+                                     multiplicador_colocacao_01 = :mc1
                               WHERE modalidade_id = :id');
         $st->execute([':j' => $mod['jogo_id'], ':a' => $mod['apresentacao'], ':m' => $mod['multiplicador'],
-                      ':at' => $mod['ativo'], ':id' => $mod['modalidade_id']]);
+                      ':at' => $mod['ativo'], ':mc1' => $mod['multiplicador_colocacao_01'], ':id' => $mod['modalidade_id']]);
     }
 }
 
@@ -101,6 +102,26 @@ test('modalidade: salvar edição mantendo o jogo grava os dados', function () {
         $linha = mf_linha($pdo, (int) $mod['modalidade_id']);
         assertSameValue('Editada pelo teste', $linha['apresentacao']);
         assertSameValue((int) $mod['jogo_id'], (int) $linha['jogo_id']);
+    });
+});
+
+test('modalidade: Milhar Moto grava e reabre o Valor Palpite', function () {
+    mf_com_modalidade(function (PDO $pdo, array $mod) {
+        $pdo->exec("UPDATE cad_modalidade SET jogo_id = 34 WHERE modalidade_id = {$mod['modalidade_id']}");
+        $saida = mf_salvar([
+            'modalidade_id' => $mod['modalidade_id'],
+            'jogo_id' => 34,
+            'apresentacao' => $mod['apresentacao'],
+            'multiplicador' => '10,00',
+            'multiplicador_colocacao_01' => '2,50',
+            'ativo' => 'S',
+        ]);
+        assertContainsText('Modalidade salva com sucesso!', $saida);
+        $valor = $pdo->query("SELECT multiplicador_colocacao_01 FROM cad_modalidade WHERE modalidade_id = {$mod['modalidade_id']}")->fetchColumn();
+        assertSameValue('2.50', $valor);
+
+        [$form] = mf_editar((int) $mod['modalidade_id']);
+        assertSameValue('2,50', (string) $form->getField('multiplicador_colocacao_01')->getValue());
     });
 });
 
