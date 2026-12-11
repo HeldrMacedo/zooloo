@@ -71,6 +71,8 @@ aceita só 13 dezenas. Lotinha tem modalidades de 17 a 23 dezenas.
 
 - "Qtd Números" vai no máximo a 67: a cartela é gravada como `01,02,...` (3n−1 caracteres) em
   `mov_jb_sort_palpite.palpite varchar(200)` (`Modalidade::validarCartela`).
+- "Qtd Números" fica abaixo dos números da cartela (marcar todos sempre ganha) e não fica abaixo
+  do menor acerto premiado (`CartelaDezenas::minimoDezenas`: Quininha 3, Seninha 4, Lotinha 15).
 - Sorteadas por concurso: Quininha 5, Seninha 6, Lotinha 15 (`*ResultadoForm::DEZENAS`).
 - Prêmios (`func_trg_mv_sorteio_qui_sen`): 1º = todas as sorteadas na cartela, 2º = todas menos 1,
   3º = todas menos 2 (só com `multiplicador_colocacao_0N > 0`). Lotinha
@@ -78,6 +80,11 @@ aceita só 13 dezenas. Lotinha tem modalidades de 17 a 23 dezenas.
   (QUI/SEN) ou 1..1 (LOT), senão a trigger não marca `jogou_colocacao_02/03`.
 - Prêmio = `multiplicador_colocacao_0N × valor` (ignora `cfg_area_cotacao`). O "possível retorno"
   que o app mostra é o 1º prêmio: `multiplicador_colocacao_01 × valor`.
+- O prêmio fica congelado na venda (`mov_jb_sort_palpite.premio_colocacao_0N`). Na Lotinha o
+  legado usa a cotação vigente na apuração: o valor só difere se a cotação mudar entre a venda e o
+  sorteio.
+- Com `cfg_parametros.ativo_quininha|ativo_seninha|ativo_lotinha = 'N'` o app não oferece o jogo e
+  as telas do painel avisam e não gravam (`Parametros::exigirJogoLigado`).
 - Dezenas com 2 dígitos: a apuração compara texto (`05` ≠ `5`).
 - Validação: `app/service/jb/CartelaDezenas.php`. Contrato: [api-contract.md](../references/api-contract.md).
 

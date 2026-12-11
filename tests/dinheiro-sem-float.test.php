@@ -13,6 +13,7 @@ const DINHEIRO_SEM_FLOAT = [
     'app/service/jb/Coleta.php',
     'app/service/jb/CaixaResumo.php',
     'app/service/jb/PagamentoPremio.php',
+    'app/control/ExtracaoDescarga/ExtracaoDescargaForm.php',
 ];
 
 test('Dinheiro: arquivos migrados não usam (float), floatval nem round', function () {

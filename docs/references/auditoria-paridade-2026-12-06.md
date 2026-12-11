@@ -57,10 +57,10 @@
 
 ### Modalidade, extração e descarga
 - O multiplicador é obrigatório também nos jogos com `informar_valores_modalidade='N'` (MI, MC, MCI, CI, MCD, CD). Como o campo fica readonly e vazio, essas modalidades não podem ser cadastradas (`ModalidadeForm.php:57,137-140,160`). **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)): a obrigatoriedade depende do jogo e os jogos 'N' gravam NULL, como o legado.
-- `Modalidade::validarCartela` aceita uma quantidade maior ou igual à grade (sempre ganha) ou menor que as dezenas sorteadas (nunca ganha) (`Modalidade.php:48-64`).
-- ExtracaoDescarga recusa limite 0. No legado, 0 desliga o descarrego daquela extração (`ExtracaoDescargaForm.php:100-104`; `DescarregojbService.java:53,85`).
-- Falta o campo "Número do Último Sorteio" na criação da extração, então uma extração migrada recomeça a numeração em 1 (`ExtracaoForm.php`; legado `extracao-update.component.html:119-123`).
-- (incerto) `limite_palpite` da extração está comentado e o parâmetro `limite_extracao` não tem efeito (`ExtracaoForm.php:58,118`).
+- `Modalidade::validarCartela` aceita uma quantidade maior ou igual à grade (sempre ganha) ou menor que as dezenas sorteadas (nunca ganha) (`Modalidade.php:48-64`). **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)): recusa a cartela inteira e menos dezenas que o menor acerto premiado (QUI 3, SEN 4, LOT 15).
+- ExtracaoDescarga recusa limite 0. No legado, 0 desliga o descarrego daquela extração (`ExtracaoDescargaForm.php:100-104`; `DescarregojbService.java:53,85`). **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)): o form aceita 0 e grava com `Dinheiro`; o `DescarregoList` já ignorava 0.
+- Falta o campo "Número do Último Sorteio" na criação da extração, então uma extração migrada recomeça a numeração em 1 (`ExtracaoForm.php`; legado `extracao-update.component.html:119-123`). **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)).
+- (incerto) `limite_palpite` da extração está comentado e o parâmetro `limite_extracao` não tem efeito (`ExtracaoForm.php:58,118`). **Verificado em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)): ninguém lê nos dois sistemas (só a tela do legado grava); remoção em `tech-debt.md`.
 
 ### Configurações por área
 - O REST `/modalidades/disponiveis` duplica a modalidade quando há uma cotação TODAS e outra específica, e não segue a precedência da trigger (`ModalidadeRestService.php:268-274`). Correção: `LATERAL ... ORDER BY extracao_id NULLS FIRST LIMIT 1`. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)).
@@ -83,19 +83,21 @@
 ## BAIXA
 
 - Não há log de auditoria de lançar, limpar e encerrar resultado, em nenhum jogo.
-- As telas de Qui/Sen/Lot abrem mesmo com `ativo_*` desligado.
-- O botão Excluir da extração chama um `onDelete` vazio.
-- O rótulo de `'U'` em `exibe_premiacao` é "Último"; no legado é "NSU".
+- As telas de Qui/Sen/Lot abrem mesmo com `ativo_*` desligado. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)): avisam ao abrir e o `onSave` recusa.
+- O botão Excluir da extração chama um `onDelete` vazio. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)): botão e método removidos (a FK de `mov_sorteio` impede excluir extração com sorteio, também no legado).
+- O rótulo de `'U'` em `exibe_premiacao` é "Último"; no legado é "NSU". **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)); o filtro da `VendedorList` usava valores inexistentes e passou a S/N/U.
 - Salvar vendedor executa `clearParts()` e remove os outros grupos do usuário. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
 - Ativar/desativar gerente e vendedor inverte `user->active` em vez de copiar o estado, e quebra se `usuario_id` for nulo. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
 - Login não é convertido para minúsculas e a senha não tem o limite de 3 a 16 caracteres. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
 - A cascata Sena/Quina não foi portada (o campo não tem efeito).
-- Lotinha: o prêmio fica congelado na venda, enquanto o legado usa a cotação vigente na apuração. O valor é o mesmo se a cotação não mudar, mas o desvio não está documentado.
-- `func_trg_mv_sorteio_lotinha` e `func_trg_mv_sorteio_qui_sen` não têm migration versionada; só existem no banco.
+- Lotinha: o prêmio fica congelado na venda, enquanto o legado usa a cotação vigente na apuração. O valor é o mesmo se a cotação não mudar, mas o desvio não está documentado. **Documentado em 2026-12-11** em `dominio.md`.
+- `func_trg_mv_sorteio_lotinha` e `func_trg_mv_sorteio_qui_sen` não têm migration versionada; só existem no banco. **Corrigido em 2026-12-11**: `2026-12-07_triggers_loterias.sql`.
 - Os combos de modalidade (ExtracaoDescarga, AreaLimite, PalpiteCotado) e a ordenação de modalidades não filtram `filtro_banca` do JB. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)).
-- A extração não limita `descricao_mobile` a 6 caracteres e não avisa quando "ativo sem dias" faz a trigger inativá-la.
+- A extração não limita `descricao_mobile` a 6 caracteres e não avisa quando "ativo sem dias" faz a trigger inativá-la. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)).
 
 ## Iguais ao legado, mas suspeitos (confirmar com o negócio)
+
+Cotação, comissão e calc 2 a 6 estão em `tech-debt.md` ("Decisões pendentes do negócio").
 
 - **Cotação:** com `nulls first`, a cotação TODAS vence a cotação da extração específica.
 - **Comissão:** a configuração por vendedor só vale se não houver nenhuma configuração por área.
@@ -128,4 +130,4 @@ Cada passo virou um plano em `docs/exec-plans/active/` (2026-12-07):
 3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro ([plano](../exec-plans/active/2026-12-07-auditoria-relatorios.md)).
 4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md), concluído em 2026-12-09).
 5. Cadastros de gerente, vendedor e usuário ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
-6. Extração, modalidade, loterias, triggers versionadas e `tech-debt.md` com as decisões pendentes do negócio ([plano](../exec-plans/active/2026-12-07-auditoria-extracao-modalidade.md)).
+6. Extração, modalidade, loterias, triggers versionadas e `tech-debt.md` com as decisões pendentes do negócio ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)).

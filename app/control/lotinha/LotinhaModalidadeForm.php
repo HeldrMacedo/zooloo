@@ -21,6 +21,7 @@ class LotinhaModalidadeForm extends TPage
     public function __construct()
     {
         parent::__construct();
+        Parametros::avisarJogoDesligado(IntJogo::FILTRO_BANCA_LOTINHA);
         parent::setTargetContainer('adianti_right_panel');
 
         $this->form = new BootstrapFormBuilder('form_lotinha_modalidade_edit');
@@ -95,10 +96,11 @@ class LotinhaModalidadeForm extends TPage
     {
         try {
             TTransaction::open('permission');
+            Parametros::exigirJogoLigado(IntJogo::FILTRO_BANCA_LOTINHA);
             $data = $this->form->getData();
             $this->form->validate();
             $this->form->setData($data);
-            Modalidade::validarCartela($data->multiplicador, $data->qtd_dezenas_grade);
+            Modalidade::validarCartela($data->multiplicador, $data->qtd_dezenas_grade, CartelaDezenas::minimoDezenas('LOT'));
 
             $modalidade = new Modalidade($data->modalidade_id);
             $modalidade->apresentacao               = strtoupper($data->apresentacao);

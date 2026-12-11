@@ -26,6 +26,7 @@ class LotinhaResultadoForm extends TPage
     public function __construct()
     {
         parent::__construct();
+        Parametros::avisarJogoDesligado(IntJogo::FILTRO_BANCA_LOTINHA);
         parent::setTargetContainer('adianti_right_panel');
 
         $this->form = new BootstrapFormBuilder('form_lotinha_resultado');
@@ -178,6 +179,7 @@ class LotinhaResultadoForm extends TPage
             }
 
             TTransaction::open('permission');
+            Parametros::exigirJogoLigado(IntJogo::FILTRO_BANCA_LOTINHA);
             $sorteio = new MovSorteio($data->sorteio_id);
             self::assertExtracaoLotinha($sorteio->extracao_id);
 

@@ -200,10 +200,32 @@ test('modalidade dezenas: salvar grava os números na cartela', function () {
 test('modalidade dezenas: recusa Qtd Números maior que a cartela', function () {
     mf_com_quininha(function (PDO $pdo, array $mod) {
         $saida = mf_salvar_quininha($mod, ['multiplicador' => '15', 'qtd_dezenas_grade' => '10']);
-        assertContainsText('Qtd Números (15) maior que os números da cartela (10)', $saida);
+        assertContainsText('Qtd Números (15) precisa ser menor que os números da cartela (10)', $saida);
         $grade = (int) $pdo->query("SELECT qtd_dezenas_grade FROM cad_modalidade WHERE modalidade_id = {$mod['modalidade_id']}")->fetchColumn();
         assertSameValue((int) $mod['qtd_dezenas_grade'], $grade);
     });
+});
+
+test('modalidade dezenas: recusa marcar a cartela inteira (sempre ganha)', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        $saida = mf_salvar_quininha($mod, ['multiplicador' => '60', 'qtd_dezenas_grade' => '60']);
+        assertContainsText('Qtd Números (60) precisa ser menor que os números da cartela (60)', $saida);
+        $qtd = (int) $pdo->query("SELECT multiplicador FROM cad_modalidade WHERE modalidade_id = {$mod['modalidade_id']}")->fetchColumn();
+        assertSameValue((int) $mod['multiplicador'], $qtd);
+    });
+});
+
+test('modalidade dezenas: validarCartela usa o menor acerto premiado de cada jogo', function () {
+    $qui = CartelaDezenas::minimoDezenas('QUI');
+    Modalidade::validarCartela(59, 60, $qui);
+    Modalidade::validarCartela(3, 80, $qui);
+    assertThrows(fn () => Modalidade::validarCartela(80, 80, $qui), 'precisa ser menor que os números da cartela (80)');
+    assertThrows(fn () => Modalidade::validarCartela(2, 80, $qui), 'abaixo do mínimo de 3');
+    assertThrows(fn () => Modalidade::validarCartela(3, 80, CartelaDezenas::minimoDezenas('SEN')), 'abaixo do mínimo de 4');
+    $lot = CartelaDezenas::minimoDezenas('LOT');
+    Modalidade::validarCartela(15, 25, $lot);
+    assertThrows(fn () => Modalidade::validarCartela(25, 25, $lot), 'precisa ser menor que os números da cartela (25)');
+    assertThrows(fn () => Modalidade::validarCartela(14, 25, $lot), 'abaixo do mínimo de 15');
 });
 
 test('modalidade dezenas: editar mostra os números na cartela', function () {

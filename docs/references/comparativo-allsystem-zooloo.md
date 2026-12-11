@@ -42,7 +42,7 @@
 | **Área** | `AreaList` / `AreaForm` | **Implementado** | CRUD completo; paridade de campos (`descricao`, `ativo`) |
 | **Setorista/Coletor** | `GerenteList` / `GerenteForm` | **Parcial** | Cria `SystemUser` + grupo GERENTE. **Falta no form:** `acesso_web`. Multi-área: feito (campo Áreas) |
 | **Vendedor** | `VendedorList` / `VendedorForm` | **Parcial** | Cria usuário + grupo VENDEDOR; cascade área→coletor. `observacao` existe mas **não vai pro layout**. Flags de reimpressão avançadas sem UI |
-| **Extração** | `ExtracaoList` / `ExtracaoForm` | **Parcial** | Dias da semana, hora, calc_sorteio. **Faltam:** `ultimo_sorteio_numero`, `gerar_restante`, `limite_palpite` condicional, validação “ativo ⇒ ≥1 dia”, auto `premiacao_maxima` pelo calc |
+| **Extração** | `ExtracaoList` / `ExtracaoForm` | **Parcial** | Dias da semana, hora, calc_sorteio. **Faltam:** `gerar_restante`, auto `premiacao_maxima` pelo calc. Avisa quando a extração ativa não tem dia |
 | **Modalidade** | `ModalidadeList` / `ModalidadeForm` | **Parcial** | Multiplicador e limites ok. "Valor Palpite" da Milhar Moto e jogos `informar_valores_modalidade = N` sem multiplicador corrigidos (2026-12-11). **Faltam:** max prêmio diário/poule |
 | **Terminal** | `TerminalList` / `TerminalForm` | **Implementado** | No menu (commit 22d80b1). Vincula terminal a vendedor; model sem `area_id` |
 | **Grade Comissão + Itens** | — | **Removido** (2026-12-09) | O legado esconde a tela e nenhuma trigger lê a grade. Tabelas ficam até conferir produção |
@@ -103,12 +103,12 @@ maiúsculas; senha de 3 a 16 caracteres, como no form do legado.
 
 | Campo | allsystem | zooloo |
 |---|---|---|
-| descricao, descricao_mobile, hora_limite | sim | sim (mobile sem maxLength 6) |
+| descricao, descricao_mobile, hora_limite | sim | sim (mobile até 6 caracteres) |
 | premiacao_maxima | auto do CalcSorteio | manual, sem auto |
 | calc_sorteio / dias da semana | sim | sim |
 | dia_sorteio_inicial | só na criação | sempre required |
-| ultimo_sorteio_numero | só na criação | **ausente** |
-| gerar_restante / limite_palpite | sim (condicional) | **ausente** |
+| ultimo_sorteio_numero | só na criação | só na criação |
+| gerar_restante / limite_palpite | sim (condicional) | **ausente** (`limite_palpite` ninguém lê: remoção em `tech-debt.md`) |
 
 Trigger DB `trg_mv_cad_extracao_cria_sorteios` compartilhada (schema).
 

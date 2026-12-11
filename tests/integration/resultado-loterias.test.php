@@ -37,3 +37,30 @@ test('QuininhaResultadoForm: onSave recusa sorteio de extração que não é Qui
         fx_limpar_extracao($pdo, $extracao);
     }
 });
+
+test('loterias: com ativo_<jogo> = N as telas avisam e o onSave recusa', function () {
+    bd_com_parametros(['ativo_quininha' => 'N', 'ativo_seninha' => 'S'], function () {
+        $post = ['sorteio_id' => '999999999', 'numeros_sorteados' => '01,02,03,04,05'];
+        $antes = $_POST;
+        $_POST = $post;
+        ob_start();
+        try {
+            $page = new QuininhaResultadoForm();
+            $aviso = (string) ob_get_contents();
+            $page->onSave($post);
+        } finally {
+            $saida = (string) ob_get_clean();
+            $_POST = $antes;
+        }
+        assertContainsText('Quininha está desligada em Parâmetros do Sistema.', $aviso);
+        assertTrue(substr_count($saida, 'está desligada') >= 2, 'onSave também recusa');
+
+        ob_start();
+        try {
+            new SeninhaModalidadeForm();
+        } finally {
+            $seninha = (string) ob_get_clean();
+        }
+        assertTrue(!str_contains($seninha, 'desligada'), 'só o jogo desligado avisa');
+    });
+});

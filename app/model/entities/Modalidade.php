@@ -45,9 +45,10 @@ class Modalidade extends TRecord
 
     /**
      * Quininha/Seninha/Lotinha: o vendedor marca "Qtd Números" (multiplicador) dezenas numa
-     * cartela de 01 a qtd_dezenas_grade.
+     * cartela de 01 a qtd_dezenas_grade. Marcar a cartela inteira sempre ganha e marcar menos que
+     * $minimo (CartelaDezenas::minimoDezenas) nunca ganha.
      */
-    public static function validarCartela($qtdNumeros, $qtdDezenasGrade): void
+    public static function validarCartela($qtdNumeros, $qtdDezenasGrade, int $minimo): void
     {
         $qtd   = (int) $qtdNumeros;
         $grade = (int) $qtdDezenasGrade;
@@ -57,8 +58,11 @@ class Modalidade extends TRecord
         if ($qtd < 1) {
             throw new Exception('Informe a Qtd Números da modalidade.');
         }
-        if ($qtd > $grade) {
-            throw new Exception("Qtd Números ({$qtd}) maior que os números da cartela ({$grade}).");
+        if ($qtd >= $grade) {
+            throw new Exception("Qtd Números ({$qtd}) precisa ser menor que os números da cartela ({$grade}).");
+        }
+        if ($qtd < $minimo) {
+            throw new Exception("Qtd Números ({$qtd}) abaixo do mínimo de {$minimo}: a cartela nunca ganharia.");
         }
         if ($qtd > CartelaDezenas::MAX_DEZENAS) {
             throw new Exception("Qtd Números ({$qtd}) passa do máximo de " . CartelaDezenas::MAX_DEZENAS . ' dezenas por cartela.');

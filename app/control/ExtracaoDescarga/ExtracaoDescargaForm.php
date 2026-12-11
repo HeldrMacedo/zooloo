@@ -92,15 +92,11 @@ class ExtracaoDescargaForm extends TPage
                 throw new Exception('Modalidade é obrigatória');
             }
             
-            if (empty($data->limite_descarga))
+            // 0 desliga o descarrego da extração (DescarregoList ignora limite_descarga = 0), como no legado
+            $limite = Dinheiro::exato($data->limite_descarga);
+            if ($limite === null || $limite->comparar(Dinheiro::zero()) < 0)
             {
-                throw new Exception('Limite Descarga é obrigatório');
-            }
-            
-            $limite_num = (float) str_replace(',', '.', $data->limite_descarga);
-            if ($limite_num <= 0)
-            {
-                throw new Exception('Limite Descarga deve ser maior que zero');
+                throw new Exception('Limite Descarga deve ser zero ou maior');
             }
 
             // Verificar duplicidade
@@ -123,7 +119,7 @@ class ExtracaoDescargaForm extends TPage
 
             $object = new ExtracaoDescarga();
             $object->fromArray((array) $data);
-            $object->limite_descarga = $limite_num;
+            $object->limite_descarga = $limite->paraBanco();
             $object->store();
 
             $data = new stdClass;

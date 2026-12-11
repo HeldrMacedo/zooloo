@@ -46,3 +46,9 @@ test('CartelaDezenas: colocações apuradas pela trigger', function () {
     assertSameValue(3, CartelaDezenas::colocacaoFinal('SEN'));
     assertSameValue(1, CartelaDezenas::colocacaoFinal('LOT'));
 });
+
+test('CartelaDezenas: mínimo de dezenas é o menor acerto premiado', function () {
+    assertSameValue(3, CartelaDezenas::minimoDezenas('QUI'));
+    assertSameValue(4, CartelaDezenas::minimoDezenas(' sen '));
+    assertSameValue(15, CartelaDezenas::minimoDezenas('LOT'));
+});

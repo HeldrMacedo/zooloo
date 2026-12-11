@@ -39,8 +39,6 @@ em ordem sugerida (independentes entre si, exceto onde o plano aponta outro):
   Administrador
 - [2026-12-07-auditoria-relatorios](active/2026-12-07-auditoria-relatorios.md) — total da consulta
   inteira, Movimento Geral Caixa igual ao legado, filtros que faltam
-- [2026-12-07-auditoria-extracao-modalidade](active/2026-12-07-auditoria-extracao-modalidade.md) —
-  cartela, descarga 0, último sorteio, loterias desligadas, triggers versionadas, decisões pendentes
 
 Correções da auditoria de paridade app-zooloo × app-base de 2026-12-07
 (`../app-zooloo/docs/references/auditoria-paridade-app-base-2026-12-07.md`)
@@ -59,6 +57,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-07-auditoria-extracao-modalidade](completed/2026-12-07-auditoria-extracao-modalidade.md) —
+  cartela sem quantidade que sempre ou nunca ganha, descarga 0, último sorteio, loterias desligadas,
+  rótulo NSU, triggers de loteria versionadas, decisões pendentes no `tech-debt.md`
 - [2026-12-07-auditoria-correcoes-rapidas](completed/2026-12-07-auditoria-correcoes-rapidas.md) — Valor
   Palpite da Milhar Moto, multiplicador nos jogos `'N'`, `treinamento` do vendedor, área ambígua no
   Geral Caixa JB, remoção da Área Comissão Modalidade, assert da Quininha

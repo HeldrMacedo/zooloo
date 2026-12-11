@@ -26,6 +26,7 @@ class SeninhaResultadoForm extends TPage
     public function __construct()
     {
         parent::__construct();
+        Parametros::avisarJogoDesligado(IntJogo::FILTRO_BANCA_SENINA);
         parent::setTargetContainer('adianti_right_panel');
 
         $this->form = new BootstrapFormBuilder('form_seninha_resultado');
@@ -179,6 +180,7 @@ class SeninhaResultadoForm extends TPage
             }
 
             TTransaction::open('permission');
+            Parametros::exigirJogoLigado(IntJogo::FILTRO_BANCA_SENINA);
             $sorteio = new MovSorteio($data->sorteio_id);
             self::assertExtracaoSeninha($sorteio->extracao_id);
 

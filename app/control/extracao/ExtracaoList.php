@@ -186,13 +186,6 @@ class ExtracaoList extends TStandardList
         $action_edit->setField('extracao_id');
         $this->datagrid->addAction($action_edit);
 
-        $action_delete = new TDataGridAction(['ExtracaoForm', 'onDelete'], ['register_state' => 'false']);
-        $action_delete->setButtonClass('btn btn-default');
-        $action_delete->setLabel(_t('Delete'));
-        $action_delete->setImage('far:trash-alt red');
-        $action_delete->setField('extracao_id');
-        $this->datagrid->addAction($action_delete);
-
         $action_onoff = new TDataGridAction(array($this, 'onTurnOnOff'));
         $action_onoff->setButtonClass('btn btn-default');
         $action_onoff->setLabel(_t('Activate/Deactivate'));

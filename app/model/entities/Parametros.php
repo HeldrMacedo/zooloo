@@ -1,6 +1,8 @@
 <?php
 
 use Adianti\Database\TRecord;
+use Adianti\Database\TTransaction;
+use Adianti\Widget\Dialog\TMessage;
 
 class Parametros extends TRecord
 {
@@ -55,6 +57,34 @@ class Parametros extends TRecord
     {
         $linha = self::where('parametros_id', '>', 0)->orderBy('parametros_id')->first();
         return $linha ?: null;
+    }
+
+    /**
+     * Telas de Quininha/Seninha/Lotinha não cadastram nem lançam com cfg_parametros.ativo_<jogo> = 'N'
+     * (o legado bloqueia a rota: AuthQuininhaGuard). Exige transação aberta.
+     */
+    public static function exigirJogoLigado(int $filtroBanca): void
+    {
+        if (ModalidadeRestService::jogoDesligado(TTransaction::get(), $filtroBanca))
+        {
+            throw new BusinessException(ModalidadeRestService::nomeDoJogo($filtroBanca) . ' está desligada em Parâmetros do Sistema.');
+        }
+    }
+
+    /** Aviso ao abrir a tela, com transação própria (construtor das telas). */
+    public static function avisarJogoDesligado(int $filtroBanca): void
+    {
+        try
+        {
+            TTransaction::open('permission');
+            self::exigirJogoLigado($filtroBanca);
+            TTransaction::close();
+        }
+        catch (BusinessException $e)
+        {
+            TTransaction::rollback();
+            new TMessage('warning', $e->getMessage());
+        }
     }
 
     /**

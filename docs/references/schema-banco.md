@@ -253,6 +253,9 @@
 - `app/migrations/2026-12-07_area_limite_unico.sql` — índice único `uq_area_limite ON cfg_area_limite
   (area_id, modalidade_id)`; aborta listando os pares repetidos se houver. Idempotente; aplicada em
   `applications` e `teste` em 2026-12-09 (sem duplicatas nos dois).
+- `app/migrations/2026-12-07_triggers_loterias.sql` — versiona `func_trg_mv_sorteio_qui_sen` e
+  `func_trg_mv_sorteio_lotinha` (`CREATE OR REPLACE`, cópia do `pg_get_functiondef`, sem mudar a
+  apuração). Aplicada em `applications` e `teste` em 2026-12-11; os dois já tinham o mesmo texto.
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

@@ -143,6 +143,18 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] `.claude/skills/` duplica as skills `reversa-*` de `.agents/skills/` e não tem a
       `adianti-expert`. Escolher uma fonte só.
 
+## Decisões pendentes do negócio
+
+Iguais ao legado, mas suspeitos ([auditoria](../references/auditoria-paridade-2026-12-06.md)).
+Não mudam sem resposta do negócio.
+
+- [ ] **Cotação TODAS vence a da extração:** a trigger ordena `cfg_area_cotacao.extracao_id` com
+      `NULLS FIRST`, então a cotação sem extração vale mesmo havendo uma específica. É a regra?
+- [ ] **Comissão por vendedor só sem comissão de área:** com qualquer linha por área em
+      `cfg_vendedor_mod_comissao`, a do vendedor é ignorada. É a regra ou o vendedor deveria vencer?
+- [ ] **`int_calculo_sorteio` 2 a 6:** os dois bancos só têm o calc 1. Produção usa outro cálculo?
+      Se usar, portar os gaps de apuração desses cálculos.
+
 ## Limpeza de repo
 
 - [ ] Configs sobra do template: `unit_a.php`, `unit_b.php`, `sample.php`, `unit_database.php`
@@ -150,6 +162,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] Scripts manuais na raiz: `test-login-api.php`, `test-vendasjb-api.php` — virar teste ou
       `scripts/`.
 - [ ] `.idea/` versionado.
+- [ ] **`cad_extracao.limite_palpite` e `cfg_parametros.limite_extracao` sem leitor:** nenhuma
+      trigger (`applications`, `jb`) nem serviço lê; no legado só a tela da extração grava
+      (`extracao-update.component.html:255-258`). Migration para apagar as colunas e tirar
+      `limite_extracao` do `ParametrosSistemaForm` e o campo comentado do `ExtracaoForm`.
 
 ## TODOs de produto
 

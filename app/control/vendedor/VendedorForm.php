@@ -99,7 +99,7 @@ class VendedorForm extends TPage
         $pode_pagar_outro->addItems(['S' => 'Sim', 'N' => 'Não']);
         $pode_reimprimir->addItems(['S' => 'Sim', 'N' => 'Não']);
         $exibe_comissao->addItems(['S' => 'Sim', 'N' => 'Não']);
-        $exibe_premiacao->addItems(['S' => 'Sim', 'N' => 'Não', 'U' => 'Último']);
+        $exibe_premiacao->addItems(['S' => 'Sim', 'N' => 'Não', 'U' => 'NSU']);
         //$tipo_limite->addItems(['D' => 'Diário', 'A' => 'Acumulado']);
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);
 

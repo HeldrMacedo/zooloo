@@ -153,3 +153,36 @@ test('extracaoForm: a edição não liga nem desliga a extração instantânea',
         assertSameValue('23:59:00', $depois['hora_limite']);
     });
 });
+
+const EF_TODOS_DIAS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
+
+test('extracaoForm: Número do Último Sorteio na criação numera o primeiro sorteio; a edição não muda', function () {
+    ef_sem_instantanea(function (PDO $pdo) {
+        $post = ef_post(['ultimo_sorteio_numero' => '120', 'semanas' => EF_TODOS_DIAS, 'hora_limite' => '23:59']);
+        assertContainsText('Extração salva com sucesso!', ef_salvar($post));
+        $e = ef_extracao($pdo, $post['descricao']);
+        $primeiro = $pdo->query("SELECT MIN(sorteio_numero) FROM mov_sorteio WHERE extracao_id = {$e['extracao_id']}")->fetchColumn();
+        assertSameValue(121, (int) $primeiro);
+
+        ef_salvar(ef_post(['extracao_id' => (string) $e['extracao_id'], 'descricao' => $post['descricao'],
+                           'ultimo_sorteio_numero' => '5', 'semanas' => EF_TODOS_DIAS, 'hora_limite' => '23:59']));
+        assertTrue((int) ef_extracao($pdo, $post['descricao'])['ultimo_sorteio_numero'] >= 120, 'edição não troca o número');
+    });
+});
+
+test('extracaoForm: abreviação com mais de 6 caracteres é recusada', function () {
+    ef_sem_instantanea(function (PDO $pdo) {
+        $post = ef_post(['descricao_mobile' => 'ABCDEFG']);
+        assertContainsText('Abreviação com no máximo 6 caracteres.', ef_salvar($post));
+        assertSameValue(null, ef_extracao($pdo, $post['descricao']));
+    });
+});
+
+test('extracaoForm: ativa sem nenhum dia avisa que ficará inativa', function () {
+    ef_sem_instantanea(function (PDO $pdo) {
+        $post = ef_post(['semanas' => []]);
+        assertContainsText('A extração ficará inativa: marque ao menos um dia.', ef_salvar($post));
+        assertSameValue('N', ef_extracao($pdo, $post['descricao'])['ativo']);
+        assertTrue(!str_contains(ef_salvar(ef_post()), 'ficará inativa'), 'com dia marcado não avisa');
+    });
+});

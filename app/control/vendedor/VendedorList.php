@@ -88,7 +88,7 @@ class VendedorList extends TStandardList
         $exibe_comissao->addItems(['S' => 'Sim', 'N' => 'Não']);
         
         $exibe_premiacao = new TCombo('exibe_premiacao');
-        $exibe_premiacao->addItems(['NENHUMA' => 'Nenhuma', 'TODAS' => 'Todas', 'SOMENTE_GANHADORES' => 'Somente Ganhadores']);
+        $exibe_premiacao->addItems(['S' => 'Sim', 'N' => 'Não', 'U' => 'NSU']);
       
 
         $this->form->addFields([new TLabel('Id')], [$id]);
@@ -163,7 +163,7 @@ class VendedorList extends TStandardList
             $label = match($value)
             {
                 'S' => 'SIM',
-                'U' => 'ÚLTIMO',
+                'U' => 'NSU',
                 default => 'NÃO',
             };
             $div = new TElement('span');

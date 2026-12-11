@@ -25,6 +25,9 @@ class ExtracaoForm extends TPage
     /** Dias da semana (colunas S/N de cad_extracao). */
     private const DIAS = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
 
+    /** O app mostra a abreviação em espaço curto (legado: maxlength 6). */
+    private const MAX_DESCRICAO_MOBILE = 6;
+
     /**
      * Valores fixos da extração instantânea (iguais aos do legado, trigger
      * func_trg_cad_modalidade_mist): sorteio feito na venda, todo dia, até 23:59.
@@ -49,11 +52,14 @@ class ExtracaoForm extends TPage
         $instantanea->setChangeAction(new TAction([$this, 'onChangeInstantanea']));
         $descricao = new TEntry('descricao');
         $abreviacao = new TEntry('descricao_mobile');
+        $abreviacao->setMaxLength(self::MAX_DESCRICAO_MOBILE);
         $horaLimite = new TTime('hora_limite');
         $premiacao_maxima = new TEntry('premiacao_maxima');
         $premiacao_maxima->setMask('999');
         $semanas =  new  TCheckGroup('semanas');
         $dataPrimeiroSorteio = new TDate('dia_sorteio_inicial');
+        $ultimoSorteio = new TEntry('ultimo_sorteio_numero');
+        $ultimoSorteio->setMask('9999999');
         $calculoSorteio = new  TDBCombo('calculo_id', 'permission', 'IntCalculoSorteio', 'calculo_id', 'descricao', 'descricao');
         //$limitePalpite = new TNumeric('limite_palpite', 2,',','.', true);
         $ativo = new TCombo('ativo');
@@ -100,6 +106,7 @@ class ExtracaoForm extends TPage
         $horaLimite->setSize('100%');
         $premiacao_maxima->setSize('100%');
         $dataPrimeiroSorteio->setSize('100%');
+        $ultimoSorteio->setSize('100%');
         $calculoSorteio->setSize('100%');
         //$limitePalpite->setSize('100%');
         $ativo->setSize('100%');
@@ -114,6 +121,7 @@ class ExtracaoForm extends TPage
         $this->form->addFields([new TLabel('Hora Limite')], [$horaLimite]);
         $this->form->addFields([new TLabel('Premiacao Maxima')], [$premiacao_maxima]);
         $this->form->addFields([new TLabel('Data Primeiro Sorteio')], [$dataPrimeiroSorteio]);
+        $this->form->addFields([new TLabel('Número do Último Sorteio')], [$ultimoSorteio]);
         $this->form->addFields([new TLabel('Calculo Sorteio')], [$calculoSorteio]);
         //$this->form->addFields([new TLabel('Limite Palpite')], [$limitePalpite]);
         $this->form->addFields([new TLabel('Semanas')], [$semanas]);
@@ -149,6 +157,21 @@ class ExtracaoForm extends TPage
                 : (($data->extracao_instantanea ?? 'N') === 'S' ? 'S' : 'N');
             unset($data->extracao_instantanea);
 
+            if (mb_strlen((string) ($data->descricao_mobile ?? '')) > self::MAX_DESCRICAO_MOBILE)
+            {
+                throw new BusinessException('Abreviação com no máximo ' . self::MAX_DESCRICAO_MOBILE . ' caracteres.');
+            }
+
+            // Número do último sorteio só na criação, como no legado; vazio deixa a trigger calcular.
+            if ($existente || ($data->ultimo_sorteio_numero ?? '') === '')
+            {
+                unset($data->ultimo_sorteio_numero);
+            }
+            elseif (!ctype_digit((string) $data->ultimo_sorteio_numero))
+            {
+                throw new BusinessException('Número do Último Sorteio inválido.');
+            }
+
             $extracao = new Extracao();
             $extracao->fromArray((array) $data);
             foreach (self::DIAS as $dia)
@@ -178,7 +201,15 @@ class ExtracaoForm extends TPage
             TTransaction::close();
 
             $pos_action = new TAction(['ExtracaoList', 'onReload']);
-            new TMessage('info', 'Extração salva com sucesso!', $pos_action);
+            // A trigger func_trg_cad_extracao_validacao inativa a extração sem nenhum dia.
+            if ($extracao->ativo === 'S' && !in_array('S', array_map(fn ($dia) => $extracao->{$dia}, self::DIAS), true))
+            {
+                new TMessage('warning', 'Extração salva com sucesso! A extração ficará inativa: marque ao menos um dia.', $pos_action);
+            }
+            else
+            {
+                new TMessage('info', 'Extração salva com sucesso!', $pos_action);
+            }
         }
         catch (Exception $e) 
         {
@@ -235,6 +266,7 @@ class ExtracaoForm extends TPage
 
                 $this->form->setData((object) $data);
                 $this->form->getField('extracao_instantanea')->setEditable(false);
+                $this->form->getField('ultimo_sorteio_numero')->setEditable(false);
 
             }else {
                 $this->form->clear();
@@ -268,11 +300,6 @@ class ExtracaoForm extends TPage
     public function onClose()
     {
         TScript::create("Template.closeRightPanel()");
-    }
-
-    public function onDelete($param = null)
-    {
-
     }
 }
 

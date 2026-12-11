@@ -20,6 +20,7 @@ class QuininhaExtracaoForm extends TPage
     public function __construct()
     {
         parent::__construct();
+        Parametros::avisarJogoDesligado(IntJogo::FILTRO_BANCA_QUINHA);
         parent::setTargetContainer('adianti_right_panel');
 
         $this->form = new BootstrapFormBuilder('form_quininha_extracao_form');
@@ -78,6 +79,7 @@ class QuininhaExtracaoForm extends TPage
         try
         {
             TTransaction::open('permission');
+            Parametros::exigirJogoLigado(IntJogo::FILTRO_BANCA_QUINHA);
             $data = $this->form->getData();
             $this->form->validate();
             $this->form->setData($data);

@@ -24,6 +24,16 @@ final class CartelaDezenas
         return strtoupper(trim($sigla)) === 'LOT' ? 1 : 3;
     }
 
+    /** Dezenas sorteadas por jogo (máscara dos *ResultadoForm). */
+    public const SORTEADAS = ['QUI' => 5, 'SEN' => 6, 'LOT' => 15];
+
+    /** Menor acerto premiado pela trigger: abaixo disso a cartela nunca ganha (QUI 3, SEN 4, LOT 15). */
+    public static function minimoDezenas(string $sigla): int
+    {
+        $sigla = strtoupper(trim($sigla));
+        return self::SORTEADAS[$sigla] - self::colocacaoFinal($sigla) + 1;
+    }
+
     /** Devolve as dezenas em ordem crescente; lança BusinessException se a cartela não vale. */
     public static function validar(array $palpites, int $qtdDezenas, int $tamanhoGrade): array
     {
