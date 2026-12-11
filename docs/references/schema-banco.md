@@ -40,7 +40,8 @@
   (`EscopoAcesso`) e da carteira da coleta (`Coleta::pontos`). Ver `docs/design-docs/permissoes.md`.
 - `cfg_area_cotacao` — multiplicador de premiação por área/extração/modalidade
 - `cfg_area_limite` — limite de aposta por área/modalidade; uma linha por par (`uq_area_limite`)
-- `cfg_area_comissao_modalidade` — comissão por área/modalidade
+- `cfg_area_comissao_modalidade` — comissão por área/modalidade do legado; nenhuma trigger lê e
+  não há tela nem model (apagados em 2026-12-11). A apagar (`tech-debt.md`).
 - `cfg_vendedor_mod_comissao` — comissão por área/modalidade/vendedor (vazio = todas/todos), lida
   na venda pela trigger `func_trg_mv_jb_sorteio_comissao` (ordem em `docs/product-specs/dominio.md`).
   Uma linha por combinação (`uq_vendedor_mod_comissao`). Tela: Configurações › Vendedor Comissão
@@ -244,6 +245,11 @@
   (COALESCE(area_id, 0), COALESCE(modalidade_id, 0), COALESCE(vendedor_id, 0))` (vazio = todas/todos).
   Idempotente; aplicada em `applications` e `teste` em 2026-12-09 (tabela vazia nos dois). Não está
   no seed `applications.sql`.
+- `app/migrations/2026-12-07_remove_area_comissao_modalidade.sql` — apaga os `system_program`
+  `AreaComissaoModalidadeList`/`AreaComissaoModalidadeForm` e as permissões deles
+  (`system_group_program`, `system_user_program`, `system_program_method_role`); a tabela fica.
+  Idempotente; aplicada em `applications` e `teste` em 2026-12-11. O seed `applications.sql` ainda
+  traz os dois programas.
 - `app/migrations/2026-12-07_area_limite_unico.sql` — índice único `uq_area_limite ON cfg_area_limite
   (area_id, modalidade_id)`; aborta listando os pares repetidos se houver. Idempotente; aplicada em
   `applications` e `teste` em 2026-12-09 (sem duplicatas nos dois).

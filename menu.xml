@@ -142,10 +142,6 @@
                 <icon>fas:user-cog fa-fw</icon>
                 <action>AreaLimiteList</action>
             </menuitem>
-            <menuitem label="Área Comissão Modalidade">
-                <icon>fas:user-cog fa-fw</icon>
-                <action>AreaComissaoModalidadeList</action>
-            </menuitem>
             <menuitem label="Vendedor Comissão Modalidade">
                 <icon>fas:user-cog fa-fw</icon>
                 <action>VendedorModComissaoList</action>

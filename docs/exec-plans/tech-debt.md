@@ -35,6 +35,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] **`cfg_grade_comissao`/`cfg_grade_comissao_itens`** ficaram sem código (telas e models
   apagados em 2026-12-09; nenhuma trigger lê). Vazias em `jb`, `applications` e `teste`: apagar as
   tabelas depois de conferir que também estão vazias em produção.
+- [ ] **`cfg_area_comissao_modalidade`** ficou sem código (tela, model e `system_program` apagados
+  em 2026-12-11; nenhuma trigger lê). Vazia em `jb`, `applications` e `teste`: apagar a tabela
+  depois de conferir que também está vazia em produção. O seed `applications.sql` ainda traz os
+  `system_program` 80 e 81 (`AreaComissaoModalidade*`); tirar no próximo dump.
 - [ ] **`SystemUserRestService`/`SystemUserGroupRestService`** e os scripts `rest/*.php` do
   template: fora da allowlist do REST, sem uso. Apagar.
 
