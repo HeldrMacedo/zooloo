@@ -15,7 +15,7 @@ Configurações por área e os combos sem `filtro_banca` (BAIXA). Inclui apagar 
 (prioridade 9 do comparativo).
 
 A remoção de "Área Comissão Modalidade" está no plano
-[2026-12-07-auditoria-correcoes-rapidas](../active/2026-12-07-auditoria-correcoes-rapidas.md) (tarefa 5).
+[2026-12-07-auditoria-correcoes-rapidas](2026-12-07-auditoria-correcoes-rapidas.md) (tarefa 5).
 
 ## Decisões
 

@@ -34,9 +34,6 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 Correções da [auditoria de paridade de 2026-12-06](../references/auditoria-paridade-2026-12-06.md),
 em ordem sugerida (independentes entre si, exceto onde o plano aponta outro):
 
-- [2026-12-07-auditoria-correcoes-rapidas](active/2026-12-07-auditoria-correcoes-rapidas.md) — Valor
-  Palpite da Milhar Moto, multiplicador nos jogos `'N'`, `treinamento` do vendedor, área ambígua no
-  Geral Caixa JB, remoção da Área Comissão Modalidade, assert da Quininha
 - [2026-12-07-auditoria-resultado](active/2026-12-07-auditoria-resultado.md) — resultado com data +
   hora, todos os prêmios ao encerrar, texto livre, dezenas repetidas, log e correção por Master e
   Administrador
@@ -62,6 +59,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-07-auditoria-correcoes-rapidas](completed/2026-12-07-auditoria-correcoes-rapidas.md) — Valor
+  Palpite da Milhar Moto, multiplicador nos jogos `'N'`, `treinamento` do vendedor, área ambígua no
+  Geral Caixa JB, remoção da Área Comissão Modalidade, assert da Quininha
 - [2026-12-07-auditoria-comissao-cotacao](completed/2026-12-07-auditoria-comissao-cotacao.md) — tela
   Vendedor Comissão Modalidade, Palpite Cotado pelo tamanho do jogo, `/modalidades/disponiveis` sem
   duplicar, Área Limite única, combos só de JB, remoção da Grade Comissão

@@ -27,12 +27,12 @@
 | # | Problema | Evidência zooloo | Legado | Correção |
 |---|---|---|---|---|
 | 1 ✔ | **Resultado JB compara só a hora, sem a data.** Às 15h de hoje é possível lançar o sorteio de amanhã das 14h. O sorteio continua vendável e as apostas feitas depois do lançamento nunca são apuradas. A mesma falha existe em Quininha, Seninha e Lotinha (`*ResultadoForm.php:108-114`). | `ResultadoForm.php:384` | `resultadojb.componet.ts:213-230` | Comparar `data_sorteio + hora_sorteio` com o horário atual de America/Sao_Paulo |
-| 2 ✔ | **O "Valor Palpite" da Milhar Moto (jogos 34/35/36) nunca é gravado nem carregado.** O campo se chama `multiplicadorColocacao01` e o atributo é `multiplicador_colocacao_01`, então o `fromArray` descarta o valor. O app recebe 0. | `ModalidadeForm.php:50,131,151`; `Modalidade.php:32` | `modalidade-cadastro.component.html:33-36` | Renomear o campo e chamar o show/hide no `onReload` |
-| 3 ✔ | **Criar vendedor pelo painel provavelmente falha.** `cad_vendedor.treinamento` é NOT NULL sem default, o campo está comentado no form e nenhum teste cobre a criação com sucesso. | `VendedorForm.php:82,326` | `VendedorService.java:46` (`setTreinamento(false)`) | Gravar `'N'` na criação e criar teste de criação |
+| 2 ✔ | **O "Valor Palpite" da Milhar Moto (jogos 34/35/36) nunca é gravado nem carregado.** O campo se chama `multiplicadorColocacao01` e o atributo é `multiplicador_colocacao_01`, então o `fromArray` descarta o valor. O app recebe 0. | `ModalidadeForm.php:50,131,151`; `Modalidade.php:32` | `modalidade-cadastro.component.html:33-36` | Renomear o campo e chamar o show/hide no `onReload`. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)) |
+| 3 ✔ | **Criar vendedor pelo painel provavelmente falha.** `cad_vendedor.treinamento` é NOT NULL sem default, o campo está comentado no form e nenhum teste cobre a criação com sucesso. | `VendedorForm.php:82,326` | `VendedorService.java:46` (`setTreinamento(false)`) | Gravar `'N'` na criação e criar teste de criação. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)) |
 | 4 ✔ | **O total do rodapé soma só a página (10 linhas)** em 11 relatórios: Apuração, Bilhete, ConsultaVendas, GeralComissão, GeralFinanceiro, MapaApostas, MovimentoExtração, MovimentoVendas Extração/Modalidade/Vendedor e VendasPorSorteio. Só o Descarrego foi corrigido. | `RelatorioPaginacaoHelper.php:11` e o `setTotalFunction` de cada List | Os componentes do legado somam a consulta inteira | `SUM` da consulta sem LIMIT, como no `DescarregoList` |
-| 5 ✔ | **`GeralCaixaJbList` dá `column reference "area_id" is ambiguous`** quando há filtro de área, e sempre para o Gerente. | `GeralCaixaJbList.php:127,131` | `GeralCaixaJbService.java:57` (`p.area_id`) | Qualificar com `p.` (também `cancelado` e `data_hora`) |
+| 5 ✔ | **`GeralCaixaJbList` dá `column reference "area_id" is ambiguous`** quando há filtro de área, e sempre para o Gerente. | `GeralCaixaJbList.php:127,131` | `GeralCaixaJbService.java:57` (`p.area_id`) | Qualificar com `p.` (também `cancelado` e `data_hora`). **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)) |
 | 6 | **`GeralFinanceiroList` ("Movimento Geral Caixa") usa outra fórmula.** Ele copia o Geral Caixa JB. O legado faz um UNION entre as vendas por data e os prêmios pagos pela data do pagamento e pelo pagador, separando "pagos" de "terceiros". A diferença é líquido − (pagos + terceiros). | `GeralFinanceiroList.php:192-212` | `GeralFinanceiroService.java:38-82` | Reescrever com `mov_jb_sorteio.pago_em` e `pago_usuario_id` |
-| 7 ✔ | **"Área Comissão Modalidade" está no menu e não tem efeito.** Nenhuma trigger, view ou PHP lê `cfg_area_comissao_modalidade`, e o legado escondeu a tela. | `menu.xml:147` | `new-menu.component.html:185-191` (comentado) | Remover do menu e do `system_program` |
+| 7 ✔ | **"Área Comissão Modalidade" está no menu e não tem efeito.** Nenhuma trigger, view ou PHP lê `cfg_area_comissao_modalidade`, e o legado escondeu a tela. | `menu.xml:147` | `new-menu.component.html:185-191` (comentado) | Remover do menu e do `system_program`. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)): tela, model e programas apagados; a tabela fica (`tech-debt.md`). |
 | 8 ✔ | **Não existe tela para `cfg_vendedor_mod_comissao`**, a única configuração de comissão que `func_trg_mv_jb_sorteio_comissao` lê. Na prática a comissão é sempre `cad_vendedor.comissao`. | — | `new-menu.component.html:193-200` | Criar a tela "Vendedor Comissão Modalidade" |
 | 9 ✔ | **Palpite Cotado exige exatamente 4 dígitos.** Não dá para cotar centena, dezena ou grupo, que são pagos com prêmio cheio. | `PalpiteCotadoForm.php:61-63,103-106` | `papilte-cotado-update.component.html:22-23` | Validar pelo `int_jogo.tamanho_max` da modalidade |
 | 10 ✔ | **O resultado de Quininha, Seninha e Lotinha aceita dezena repetida e fora da faixa.** Com `05,05,10,20,30`, uma cartela com 4 acertos ganha a quina, porque `@>` ignora duplicatas. O legado tem o mesmo defeito. | `QuininhaResultadoForm.php:90-103` (idem Sen/Lot) | Só a máscara | Recusar repetidas e exigir valores entre 01 e `qtd_dezenas_grade` |
@@ -53,10 +53,10 @@
   - letras geram erro SQL cru.
 
   Evidência: `ResultadoForm.php:85-87,389`. Correção: `^\d{4}$` por item.
-- `QuininhaResultadoForm::onSave` não chama `assertExtracaoQuininha`, enquanto Seninha chama em `:183`. Um POST forjado grava dezenas num sorteio de JB.
+- `QuininhaResultadoForm::onSave` não chama `assertExtracaoQuininha`, enquanto Seninha chama em `:183`. Um POST forjado grava dezenas num sorteio de JB. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)).
 
 ### Modalidade, extração e descarga
-- O multiplicador é obrigatório também nos jogos com `informar_valores_modalidade='N'` (MI, MC, MCI, CI, MCD, CD). Como o campo fica readonly e vazio, essas modalidades não podem ser cadastradas (`ModalidadeForm.php:57,137-140,160`).
+- O multiplicador é obrigatório também nos jogos com `informar_valores_modalidade='N'` (MI, MC, MCI, CI, MCD, CD). Como o campo fica readonly e vazio, essas modalidades não podem ser cadastradas (`ModalidadeForm.php:57,137-140,160`). **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)): a obrigatoriedade depende do jogo e os jogos 'N' gravam NULL, como o legado.
 - `Modalidade::validarCartela` aceita uma quantidade maior ou igual à grade (sempre ganha) ou menor que as dezenas sorteadas (nunca ganha) (`Modalidade.php:48-64`).
 - ExtracaoDescarga recusa limite 0. No legado, 0 desliga o descarrego daquela extração (`ExtracaoDescargaForm.php:100-104`; `DescarregojbService.java:53,85`).
 - Falta o campo "Número do Último Sorteio" na criação da extração, então uma extração migrada recomeça a numeração em 1 (`ExtracaoForm.php`; legado `extracao-update.component.html:119-123`).
@@ -64,7 +64,7 @@
 
 ### Configurações por área
 - O REST `/modalidades/disponiveis` duplica a modalidade quando há uma cotação TODAS e outra específica, e não segue a precedência da trigger (`ModalidadeRestService.php:268-274`). Correção: `LATERAL ... ORDER BY extracao_id NULLS FIRST LIMIT 1`. **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)).
-- Área Limite e Área Comissão checam duplicidade só no insert, e não há índice único (`AreaLimiteForm.php:81`, `AreaComissaoModalidadeForm.php:83`). **Área Limite corrigida em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)): checa também na edição e tem `uq_area_limite`. Área Comissão sai do menu (sem efeito).
+- Área Limite e Área Comissão checam duplicidade só no insert, e não há índice único (`AreaLimiteForm.php:81`, `AreaComissaoModalidadeForm.php:83`). **Área Limite corrigida em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)): checa também na edição e tem `uq_area_limite`. Área Comissão saiu do sistema em 2026-12-11.
 - O combo de Área Cotação oferece modalidades em que a trigger ignora a cotação: Qui, Sen, Lot, Bilhetinho e modalidades sem multiplicador (`AreaCotacaoForm.php:53-56`). **Corrigido em 2026-12-09** ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md)); também ficam fora os compostos MI/CI/MC/MCI/MCD/CD, que usam a cotação da Milhar/Centena/Dezena.
 
 ### Cadastros
@@ -123,7 +123,7 @@
 
 Cada passo virou um plano em `docs/exec-plans/active/` (2026-12-07):
 
-1. Correções rápidas: itens 2, 3, 5 e 7, mais o assert da Quininha ([plano](../exec-plans/active/2026-12-07-auditoria-correcoes-rapidas.md)).
+1. Correções rápidas: itens 2, 3, 5 e 7, mais o assert da Quininha ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)).
 2. Resultado: hora com data, mínimo de prêmios ao encerrar, validação do texto livre, dezenas repetidas e correção de sorteio encerrado por Master e Administrador ([plano](../exec-plans/active/2026-12-07-auditoria-resultado.md)).
 3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro ([plano](../exec-plans/active/2026-12-07-auditoria-relatorios.md)).
 4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md), concluído em 2026-12-09).

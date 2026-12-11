@@ -15,7 +15,7 @@ continua dono das áreas, exclusão de gerente, login duplicado, `VendedorList::
 do legado.
 
 A criação de vendedor (`treinamento`) está no plano
-[2026-12-07-auditoria-correcoes-rapidas](../active/2026-12-07-auditoria-correcoes-rapidas.md). O usuário
+[2026-12-07-auditoria-correcoes-rapidas](2026-12-07-auditoria-correcoes-rapidas.md). O usuário
 administrativo sem restrição por área continua em `tech-debt.md`.
 
 ## Decisões

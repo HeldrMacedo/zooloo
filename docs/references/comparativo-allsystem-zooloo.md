@@ -43,7 +43,7 @@
 | **Setorista/Coletor** | `GerenteList` / `GerenteForm` | **Parcial** | Cria `SystemUser` + grupo GERENTE. **Falta no form:** `acesso_web`. Multi-área: feito (campo Áreas) |
 | **Vendedor** | `VendedorList` / `VendedorForm` | **Parcial** | Cria usuário + grupo VENDEDOR; cascade área→coletor. `observacao` existe mas **não vai pro layout**. Flags de reimpressão avançadas sem UI |
 | **Extração** | `ExtracaoList` / `ExtracaoForm` | **Parcial** | Dias da semana, hora, calc_sorteio. **Faltam:** `ultimo_sorteio_numero`, `gerar_restante`, `limite_palpite` condicional, validação “ativo ⇒ ≥1 dia”, auto `premiacao_maxima` pelo calc |
-| **Modalidade** | `ModalidadeList` / `ModalidadeForm` | **Parcial** | Multiplicador e limites ok. **Faltam:** max prêmio diário/poule. **Bugs:** o "Valor Palpite" (`multiplicadorColocacao01`) não grava em `multiplicador_colocacao_01`; o multiplicador é obrigatório também com `informar_valores_modalidade = N`, o que impede cadastrar essas modalidades |
+| **Modalidade** | `ModalidadeList` / `ModalidadeForm` | **Parcial** | Multiplicador e limites ok. "Valor Palpite" da Milhar Moto e jogos `informar_valores_modalidade = N` sem multiplicador corrigidos (2026-12-11). **Faltam:** max prêmio diário/poule |
 | **Terminal** | `TerminalList` / `TerminalForm` | **Implementado** | No menu (commit 22d80b1). Vincula terminal a vendedor; model sem `area_id` |
 | **Grade Comissão + Itens** | — | **Removido** (2026-12-09) | O legado esconde a tela e nenhuma trigger lê a grade. Tabelas ficam até conferir produção |
 | **Vendedor Comissão Modalidade** | `VendedorModComissao*` | **Implementado** (2026-12-09) | Área/modalidade/vendedor opcionais (exige área ou modalidade), comissão 0–100%, uma linha por combinação. É a comissão que a venda usa |
@@ -87,7 +87,8 @@ maiúsculas; senha de 3 a 16 caracteres, como no form do legado.
 #### 1.3 Vendedor — Parcial
 
 - Criação de usuário + grupo VENDEDOR: ok. Salvar só acrescenta o grupo, sem tirar os outros
-  (2026-12-09).
+  (2026-12-09). Criar grava `treinamento = 'N'`, como o legado (antes dava erro de NOT NULL;
+  2026-12-11).
 - Login em minúsculas, único sem diferenciar maiúsculas na criação e na edição; senha de 3 a 16
   caracteres (legado `vendedor-update.component.html`). Ativar/desativar copia o estado para o
   usuário (2026-12-09).
@@ -113,12 +114,13 @@ Trigger DB `trg_mv_cad_extracao_cria_sorteios` compartilhada (schema).
 
 #### 1.5 Modalidade — Parcial
 
-- Desabilitar multi/limites se `informar_valores_modalidade = N`: o campo fica readonly, mas o
-  multiplicador continua obrigatório, então essas modalidades (MI, MC, MCI, CI, MCD, CD) não salvam.
+- Desabilitar multi/limites se `informar_valores_modalidade = N`: ok. Esses jogos (MI, MC, MCI,
+  CI, MCD, CD) salvam sem multiplicador e gravam os três campos NULL, como o legado; nos demais o
+  multiplicador é obrigatório (2026-12-11).
 - Jogo só uma vez (`NOT IN` modalidades já criadas): ok.
 - Max prêmio diário/poule e colocações 02–05: sem UI no zooloo.
-- Bug de bind confirmado: o campo `multiplicadorColocacao01` não casa com o atributo
-  `multiplicador_colocacao_01`, então o "Valor Palpite" da Milhar Moto nunca grava.
+- "Valor Palpite" da Milhar Moto (jogos 34/35/36) grava em `multiplicador_colocacao_01`, volta na
+  edição e só aparece nesses jogos (2026-12-11).
 
 #### 1.6 Terminal — Implementado
 
@@ -172,7 +174,7 @@ Model `CadModalidadeBilhetinho.php` existe; sem Form/List. PK composta modalidad
 | **Área Extração** | `AreaExtracaoList` | **Implementado** | Toggle criar/apagar vínculo. Gap: setorista multi-área (só 1 área do gerente) |
 | **Área Cotação** | `AreaCotacao*` | **Implementado** | area + modalidade + extração opcional (“TODAS”) + multiplicador; valida duplicata. Combo só com as modalidades em que a trigger aplica a cotação |
 | **Área Limite** | `AreaLimite*` | **Implementado** | CRUD + bloqueio de duplicata na criação e na edição, índice único `(area_id, modalidade_id)`; combo só JB |
-| **Área Comissão Modalidade** | `AreaComissaoModalidade*` | **Implementado** | CRUD + validação 0–100% |
+| **Área Comissão Modalidade** | — | **Removido** (2026-12-11) | Sem efeito: nenhuma trigger lê `cfg_area_comissao_modalidade` e o legado esconde a tela. Tela, model e `system_program` apagados; a tabela fica até conferir produção (`tech-debt.md`) |
 | **Palpite Cotado** | `PalpiteCotado*` | **Implementado** | Cotação especial por palpite, com o tamanho do jogo da modalidade (milhar 4, centena 3, dezena 2, grupo 01–25) |
 | **Extração Descarga** | `ExtracaoDescarga*` | **Implementado** | Limite por extração×modalidade; combo só JB |
 | **Parâmetros** | `Parametros*` | **Parcial** | Muitos flags expostos (legado esconde). Cascata sena→quadra / quina→terno do Angular **não portada** |
@@ -280,7 +282,7 @@ extração, palpites e valor. O total do rodapé ainda soma só a página (veja 
 | Tela allsystem | Zooloo | Status | Observação |
 |---|---|---|---|
 | Geral Extração JB | `MovimentoExtracaoList` | **Parcial** | Quebra **área** vs legado **vendedor** |
-| Geral Caixa JB | `GeralCaixaJbList` | **Parcial** | Sem `filtro_banca`; menu rotulado de forma confusa (“Movimento Geral Financeiro”) |
+| Geral Caixa JB | `GeralCaixaJbList` | **Parcial** | Filtro de área e Gerente sem erro de coluna ambígua (2026-12-11). Sem `filtro_banca`; menu rotulado de forma confusa (“Movimento Geral Financeiro”) |
 | Geral Financeiro | `GeralFinanceiroList` | **Parcial** | **Prêmio pago de terceiros = 0 fixo**; ainda não usa `mov_jb_sorteio.pago_usuario_id` (gravado desde 2026-12-04) |
 | Geral Comissão | `GeralComissaoList` | **Implementado** | Modos vendedor/área; gaps de perfil |
 | Vendas por Modalidade | `MovimentoVendasModalidadeList` | **Parcial** | Agrupamento **invertido** vs service Java |
@@ -390,7 +392,7 @@ Local: `app/service/rest/`
 12. ~~Mapa de Apostas com coluna Bicho~~ (feito)
 13. Parâmetros (cascatas sena/quina)
 14. ~~Senha do Gerente~~ (campo `password` corrigido)
-15. Corrigir bind `multiplicador_colocacao_01` na Modalidade
+15. ~~Corrigir bind `multiplicador_colocacao_01` na Modalidade~~ (feito em 2026-12-11)
 
 ### Stack Bilhetinho (quando for prioridade)
 
@@ -446,7 +448,6 @@ Configurações
 ├── Área Extração
 ├── Área Cotação
 ├── Área Limite
-├── Área Comissão Modalidade
 ├── Vendedor Comissão Modalidade
 ├── Palpite Cotado
 ├── Extração Descarga
@@ -472,7 +473,7 @@ Grade Comissão foi removida em 2026-12-09.
 |---|---|---|
 | Área | nenhum | nenhum |
 | Coletor/Gerente | cria/atualiza/deleta User | cria/atualiza SystemUser + grupo GERENTE |
-| Vendedor | cria/atualiza/deleta User; treinamento=false | cria/atualiza SystemUser + grupo VENDEDOR |
+| Vendedor | cria/atualiza/deleta User; treinamento=false | cria/atualiza SystemUser + grupo VENDEDOR; treinamento = N na criação |
 | Extração | register log; trigger sorteios | store + trigger DB; sem audit log app |
 | Modalidade | ordem / jogo único | ordem auto; jogo único |
 | Terminal | CRUD | CRUD |

@@ -15,7 +15,7 @@ encerrar (BAIXA). Vale para JB (`ResultadoForm`) e para Quininha, Seninha e Loti
 (`*ResultadoForm` em `app/control/quininha|seninha|lotinha/`).
 
 O assert de extração da Quininha está no plano
-[2026-12-07-auditoria-correcoes-rapidas](2026-12-07-auditoria-correcoes-rapidas.md).
+[2026-12-07-auditoria-correcoes-rapidas](../completed/2026-12-07-auditoria-correcoes-rapidas.md).
 
 ## Decisões
 
