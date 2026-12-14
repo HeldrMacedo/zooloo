@@ -273,6 +273,22 @@ mesma chave. `mov_jb.sorteios_ids` lista os sorteios de todos os itens.
   `ResultadoRestService::recentes`; `[]` enquanto o sorteio não sai) e `sorteado_colocacao`
   (texto gravado pela apuração; `'0'` = nenhuma);
 - no bilhete: `premio_total` (soma de `sorteado_valor` dos itens).
+- no bilhete: `pule`, os textos do comprovante lidos de `cfg_parametros` na hora da chamada (a
+  reimpressão mostra o parâmetro vigente, não o da venda; `app/service/jb/PuleParametros.php`):
+
+  ```json
+  "pule": {
+    "nome_banca": "Zooloo",
+    "dias_reclamacao": 6,
+    "milhar_brinde": { "valor_minimo": "5.00", "valor_premio": "300.00" }
+  }
+  ```
+
+  `dias_reclamacao` = `dias_prazo_premio`, o mesmo prazo do pagamento (`PagamentoPremio::prazoDias`,
+  6 sem parâmetro). `milhar_brinde` traz `valor_milhar_brinde` ("a partir de") e
+  `valor_milharpremiada` ("no valor de") em string decimal; é `null` com
+  `ativo_milharpremiada <> 'S'`, com um dos valores nulo, com prêmio zero e em bilhete instantâneo.
+  `mensagem_01..05` não vão no pule (o legado não as imprimia).
 
 **Idempotência.** `chave_idempotencia` (string opcional, `[A-Za-z0-9-]{8,64}`; o app manda um
 UUID por tentativa de venda) vai no body ao lado de `terminal_id`. Se o vendedor já tem bilhete

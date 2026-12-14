@@ -560,6 +560,9 @@ class BilheteRestService
             $sorteios = $stmtSorteios->fetchAll(\PDO::FETCH_ASSOC);
 
             $area = Area::find($vendedor->area_id);
+            // Instantâneo não se mistura com Jogo do Bicho: um item basta.
+            $instantaneo = in_array('S', array_map(fn ($s) => trim((string) $s['extracao_instantanea']), $sorteios), true);
+            $pule = PuleParametros::montar($conn, $instantaneo);
 
             TTransaction::close();
 
@@ -605,6 +608,7 @@ class BilheteRestService
                     fn (Dinheiro $soma, $s) => $soma->somar(Dinheiro::de($s['sorteado_valor'])),
                     Dinheiro::zero()
                 )->paraFloat(),
+                'pule'               => $pule,
             ];
         }
         catch (Exception $e)

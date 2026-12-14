@@ -197,8 +197,10 @@ function bd_com_parametros(array $campos, callable $fn): void
     $existente = $pdo->query('SELECT parametros_id FROM cfg_parametros ORDER BY parametros_id LIMIT 1')->fetchColumn();
     $colunas = array_keys($campos);
     if ($existente === false) {
+        $campos += ['nome_banca' => 'TESTE']; // NOT NULL
+        $colunas = array_keys($campos);
         $sql = sprintf(
-            "INSERT INTO cfg_parametros (nome_banca, %s) VALUES ('TESTE', %s) RETURNING parametros_id",
+            'INSERT INTO cfg_parametros (%s) VALUES (%s) RETURNING parametros_id',
             implode(', ', $colunas),
             implode(', ', array_map(fn ($c) => ':' . $c, $colunas))
         );

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-status: em-andamento
+status: concluido
 branch: feat/app-pule-parametros
 ---
 
@@ -50,10 +50,10 @@ Plano do app que consome este: `../app-zooloo/docs/exec-plans/active/2026-12-07-
 
 ## Critérios de aceite
 
-- [ ] `detalhe` (e com ele `registrar`, `porChave` e a reimpressão) devolve `pule` conforme a decisão 2.
-- [ ] Teste de integração cobre milhar brinde desligada, valores nulos e o instantâneo.
-- [ ] `api-contract.md` e `../app-zooloo/docs/references/backend-zooloo.md` atualizados.
-- [ ] `composer check` verde.
+- [x] `detalhe` (e com ele `registrar`, `porChave` e a reimpressão) devolve `pule` conforme a decisão 2.
+- [x] Teste de integração cobre milhar brinde desligada, valores nulos e o instantâneo.
+- [x] `api-contract.md` e `../app-zooloo/docs/references/backend-zooloo.md` atualizados.
+- [x] `composer check` verde.
 
 ## Tarefas
 
@@ -63,23 +63,34 @@ Plano do app que consome este: `../app-zooloo/docs/exec-plans/active/2026-12-07-
 `public static function montar(PDO $conn, bool $instantaneo): array`; chamar no `detalhe`;
 testes em `tests/integration/bilhete-pule-parametros.test.php`.
 
-- [ ] Integração:
+- [x] Integração:
   - com `nome_banca = 'Banca X'`, `dias_prazo_premio = 3`, `ativo_milharpremiada = 'S'`,
     `valor_milhar_brinde = 5` e `valor_milharpremiada = 300`, o `detalhe` traz exatamente o JSON
     da decisão 2;
   - com `ativo_milharpremiada = 'N'`, ou com um dos valores nulos, traz `milhar_brinde: null`;
   - bilhete instantâneo traz `milhar_brinde: null`;
   - `registrar` traz o mesmo bloco.
-- [ ] Implementar (uma consulta em `cfg_parametros ORDER BY parametros_id LIMIT 1`, como
+- [x] Implementar (uma consulta em `cfg_parametros ORDER BY parametros_id LIMIT 1`, como
       `prazoDias`; valores com `Dinheiro::de(...)->paraBanco()`).
-- [ ] Conferir no `ParametrosForm` que os três campos estão editáveis e salvam (há teste em
+- [x] Conferir no `ParametrosForm` que os três campos estão editáveis e salvam (há teste em
       `tests/integration/parametros-form.test.php`).
 
 ### 2. Docs
 
-- [ ] `api-contract.md` (`detalhe`, `registrar`, reimpressão) e `../app-zooloo/docs/references/backend-zooloo.md`.
-- [ ] `composer check`; mover para `completed/`.
+- [x] `api-contract.md` (`detalhe`, `registrar`, reimpressão) e `../app-zooloo/docs/references/backend-zooloo.md`.
+- [x] `composer check`; mover para `completed/`.
 
 ## Log de progresso
 
 - 2026-12-07: plano criado a partir da auditoria app-zooloo × app-base.
+- 2026-12-14: decisão 3 — `mensagens` fora do contrato. No allsystem, `mensagem_01..05` só
+  aparecem na entidade e na tela de parâmetros, sem consumidor; no app-base o rodapé do pule vinha da
+  `ConfiguracaoLocalidade` (`vchMensagem`, `strMensagemImpressaoPule`). Se o negócio quiser, entra
+  depois como campo novo no bloco.
+- 2026-12-14: `milhar_brinde` também é `null` com `valor_milharpremiada` zero (a tela de sistema
+  grava `0,00` por padrão; imprimir "no valor de 0,00" não faz sentido).
+- 2026-12-14: `PuleParametros::montar` no `detalhe`; teste de integração; docs do contrato nos dois
+  repos. `ParametrosForm`/`ParametrosSistemaForm` já editam e salvam os campos (teste existente).
+- 2026-12-14: revisão Codex (gpt-6.3-astra, medium): um P3, leitura dupla de `cfg_parametros`
+  (prazo e demais campos podiam vir de versões diferentes). Corrigido: uma consulta só.
+  `composer check` verde (lint, 211 unitários, 351 integração, cobertura ≥ 90%).
