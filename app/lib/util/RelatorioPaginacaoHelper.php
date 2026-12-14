@@ -90,6 +90,26 @@ class RelatorioPaginacaoHelper
     }
 
     /**
+     * Totais do rodapé sobre a consulta inteira (sem LIMIT). Devolve string numérica do banco
+     * por coluna; a soma é do SQL (ADR-001).
+     *
+     * @param array<string, string> $colunas alias => expressão SQL sobre as colunas da consulta
+     * @return array<string, string>
+     */
+    public static function fetchTotais(\PDO $conn, string $sql, array $params, array $colunas): array
+    {
+        $select = [];
+        foreach ($colunas as $alias => $expr) {
+            $select[] = "COALESCE(SUM({$expr}), 0) AS {$alias}";
+        }
+        $stmt = $conn->prepare('SELECT ' . implode(', ', $select) . " FROM ({$sql}) AS _totais");
+        self::bindParams($stmt, $params);
+        $stmt->execute();
+
+        return array_map('strval', (array) $stmt->fetch(\PDO::FETCH_ASSOC));
+    }
+
+    /**
      * Vincula parâmetros nomeados preservando inteiros e booleanos no PDO.
      */
     public static function bindParams(\PDOStatement $stmt, array $params): void

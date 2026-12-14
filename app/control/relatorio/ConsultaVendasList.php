@@ -28,6 +28,7 @@ class ConsultaVendasList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -42,6 +43,7 @@ class ConsultaVendasList extends TPage
         $extracao_id = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
         $vendedor_id = new TDBCombo('vendedor_id', 'permission', 'Vendedor', 'vendedor_id', 'nome', 'nome', EscopoAcesso::criteriaVendedor());
         $situacao   = new TCombo('situacao');
+        $tipo       = new TCombo('tipo');
         $nsu        = new TEntry('nsu');
 
         $data_ini->setMask('dd/mm/yyyy'); $data_ini->setDatabaseMask('yyyy-mm-dd');
@@ -54,6 +56,11 @@ class ConsultaVendasList extends TPage
         $situacao->setSize('100%');
         $situacao->setValue('');
 
+        $tipo->addItems(GeralFinanceiroList::TIPOS);
+        $tipo->setDefaultOption(false);
+        $tipo->setSize('100%');
+        $tipo->setValue(0);
+
         foreach ([$area_id, $extracao_id, $vendedor_id] as $f) {
             $f->setSize('100%');
             $f->setDefaultOption(true);
@@ -63,7 +70,7 @@ class ConsultaVendasList extends TPage
         $this->form->addFields([new TLabel('Data Ini:')], [$data_ini], [new TLabel('Data Fim:')], [$data_fim]);
         $this->form->addFields([new TLabel('Área:')], [$area_id], [new TLabel('Extração:')], [$extracao_id]);
         $this->form->addFields([new TLabel('Vendedor:')], [$vendedor_id], [new TLabel('Situação:')], [$situacao]);
-        $this->form->addFields([new TLabel('NSU (exclusivo):')], [$nsu]);
+        $this->form->addFields([new TLabel('Tipo:')], [$tipo], [new TLabel('NSU (exclusivo):')], [$nsu]);
 
         $this->form->addAction('Buscar', new TAction([$this, 'onSearch']), 'fa:search blue');
         $this->form->addAction('Limpar', new TAction([$this, 'onClear']), 'fa:eraser red');
@@ -86,23 +93,13 @@ class ConsultaVendasList extends TPage
         $col_previsto  = new TDataGridColumn('previsao_premio', 'Prev. Prêmio', 'right', '9%');
 
         $fmt_brl   = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $sumAtivos = function(string $campo) {
-            return function($values, $objects) use ($campo) {
-                $soma = 0.0;
-                foreach ($objects as $obj) {
-                    if (($obj->situacao ?? '') !== 'CANCELADO') {
-                        $soma += (float) ($obj->{$campo} ?? 0);
-                    }
-                }
-                return $soma;
-            };
-        };
         $col_comissao->setTransformer($fmt_brl);
         $col_total->setTransformer($fmt_brl);
         $col_previsto->setTransformer($fmt_brl);
-        $col_comissao->setTotalFunction($sumAtivos('comissao_sorteio'));
-        $col_total->setTotalFunction($sumAtivos('total_sorteio'));
-        $col_previsto->setTotalFunction($sumAtivos('previsao_premio'));
+        // Total exclui cancelados (fetchTotais no onReload).
+        $col_comissao->setTotalFunction(fn() => $this->totais['comissao_sorteio'] ?? '0');
+        $col_total->setTotalFunction(fn() => $this->totais['total_sorteio'] ?? '0');
+        $col_previsto->setTotalFunction(fn() => $this->totais['previsao_premio'] ?? '0');
 
         $col_data->setTransformer(fn($v) => $v ? date('d/m/Y H:i:s', strtotime($v)) : '');
 
@@ -214,6 +211,10 @@ class ConsultaVendasList extends TPage
                     $where[] = 'vendedor_id = :vendedor_id';
                     $params[':vendedor_id'] = $filter['vendedor_id'];
                 }
+                if (!empty($filter['tipo'])) {
+                    $where[] = 'filtro_banca = :filtro';
+                    $params[':filtro'] = (int) $filter['tipo'];
+                }
                 if (!empty($filter['situacao'])) {
                     $where[] = 'situacao ILIKE :situacao';
                     $params[':situacao'] = '%' . $filter['situacao'] . '%';
@@ -222,6 +223,12 @@ class ConsultaVendasList extends TPage
 
             $sql = 'SELECT * FROM vw_vendajb WHERE ' . implode(' AND ', $where) . ' ORDER BY data_hora DESC';
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $ativo = fn(string $c) => "CASE WHEN situacao <> 'CANCELADO' THEN {$c} ELSE 0 END";
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'comissao_sorteio' => $ativo('comissao_sorteio'),
+                'total_sorteio'    => $ativo('total_sorteio'),
+                'previsao_premio'  => $ativo('previsao_premio'),
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 

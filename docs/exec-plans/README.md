@@ -37,13 +37,14 @@ em ordem sugerida (independentes entre si, exceto onde o plano aponta outro):
 - [2026-12-07-auditoria-resultado](active/2026-12-07-auditoria-resultado.md) — resultado com data +
   hora, todos os prêmios ao encerrar, texto livre, dezenas repetidas, log e correção por Master e
   Administrador
-- [2026-12-07-auditoria-relatorios](active/2026-12-07-auditoria-relatorios.md) — total da consulta
-  inteira, Movimento Geral Caixa igual ao legado, filtros que faltam
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-07-auditoria-relatorios](completed/2026-12-07-auditoria-relatorios.md) — rodapé com o
+  total da consulta inteira (SQL), Movimento Geral Caixa com a fórmula do legado, filtros de tipo e
+  vendedor
 - [2026-12-07-app-venda-validacoes](completed/2026-12-07-app-venda-validacoes.md) — formato do
   palpite do JB no servidor (`PalpiteJb`), colocação × `premiacao_maxima`, `qtd_max_palpites`,
   cotação 0, `cfg_extracao_modalidade` ("sem linha = todas") e `premiacao_maxima` no `abertos`

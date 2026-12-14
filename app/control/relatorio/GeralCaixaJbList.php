@@ -12,6 +12,7 @@ use Adianti\Widget\Dialog\TMessage;
 use Adianti\Widget\Form\TDate;
 use Adianti\Widget\Form\TLabel;
 use Adianti\Widget\Util\TXMLBreadCrumb;
+use Adianti\Widget\Form\TCombo;
 use Adianti\Widget\Wrapper\TDBCombo;
 use Adianti\Wrapper\BootstrapDatagridWrapper;
 use Adianti\Wrapper\BootstrapFormBuilder;
@@ -21,6 +22,7 @@ class GeralCaixaJbList extends TPage
     protected $form;
     protected $datagrid;
     protected $pageNavigation;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -31,6 +33,7 @@ class GeralCaixaJbList extends TPage
 
         $data_ini = new TDate('data_ini');
         $data_fim = new TDate('data_fim');
+        $tipo     = new TCombo('tipo');
         $area_id  = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
 
         $data_ini->setMask('dd/mm/yyyy'); $data_ini->setDatabaseMask('yyyy-mm-dd');
@@ -38,9 +41,13 @@ class GeralCaixaJbList extends TPage
         $data_ini->setValue(date('d/m/Y'));
         $data_fim->setValue(date('d/m/Y'));
         $area_id->setSize('100%'); $area_id->setDefaultOption(true);
+        $tipo->addItems(GeralFinanceiroList::TIPOS);
+        $tipo->setDefaultOption(false);
+        $tipo->setSize('100%');
+        $tipo->setValue(0);
 
         $this->form->addFields([new TLabel('Data Ini:')], [$data_ini], [new TLabel('Data Fim:')], [$data_fim]);
-        $this->form->addFields([new TLabel('Área:')], [$area_id]);
+        $this->form->addFields([new TLabel('Tipo:')], [$tipo], [new TLabel('Área:')], [$area_id]);
 
         $this->form->addAction('Buscar', new TAction([$this, 'onSearch']), 'fa:search blue');
         $this->form->addAction('Limpar', new TAction([$this, 'onClear']), 'fa:eraser red');
@@ -63,6 +70,7 @@ class GeralCaixaJbList extends TPage
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
         foreach ([$col_apurado,$col_comissao,$col_total,$col_premio,$col_tgeral,$col_ppago,$col_diff] as $c) {
             $c->setTransformer($fmt_brl);
+            $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');
         }
 
         foreach ([$col_area,$col_vendedor,$col_apurado,$col_comissao,$col_total,$col_premio,$col_tgeral,$col_ppago,$col_diff] as $c) {
@@ -127,6 +135,10 @@ class GeralCaixaJbList extends TPage
             if ($escopo = EscopoAcesso::condicaoArea('p.area_id', $params)) {
                 $where[] = $escopo;
             }
+            if (!empty($filter['tipo'])) {
+                $where[] = 'p.filtro_banca = :filtro';
+                $params[':filtro'] = (int) $filter['tipo'];
+            }
             if (!empty($filter['area_id'])) {
                 $where[] = 'p.area_id = :area_id';
                 $params[':area_id'] = $filter['area_id'];
@@ -152,6 +164,15 @@ class GeralCaixaJbList extends TPage
             ";
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'apurado'     => 'apurado',
+                'comissao'    => 'comissao',
+                'total'       => 'total',
+                'premio'      => 'premio',
+                'total_geral' => 'total_geral',
+                'premio_pago' => 'premio_pago',
+                'diferenca'   => 'diferenca',
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 

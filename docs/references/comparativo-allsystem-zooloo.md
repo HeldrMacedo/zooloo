@@ -233,8 +233,8 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 
 | Tela allsystem | Zooloo | Status | Gaps de lógica |
 |---|---|---|---|
-| **Consulta Vendas (vendasjb)** | `ConsultaVendasList` | **Parcial** | Lista `vw_vendajb` com detalhe do bilhete (`onView`). **Sem:** **cancelar**, limpar impressão, filtro tipo (`filtro_banca`), valor mínimo |
-| **Vendas por Sorteio** | `VendasPorSorteioList` | **Parcial** | Histórico 7 dias; alterar data do sorteio existe. **Sem:** drill-down |
+| **Consulta Vendas (vendasjb)** | `ConsultaVendasList` | **Parcial** | Lista `vw_vendajb` com detalhe do bilhete (`onView`). Filtro de tipo (`filtro_banca`) desde 2026-12-14. **Sem:** **cancelar**, limpar impressão, valor mínimo |
+| **Vendas por Sorteio** | `VendasPorSorteioList` | **Parcial** | Histórico 7 dias; alterar data do sorteio existe. Exclui bilhetes cancelados de propósito (o legado inclui; decisão de 2026-12-07). **Sem:** drill-down |
 | **Premiação** | `PremiacaoList` | **Parcial** | Paga em nível `MovJbSorteio`. Legado paga **por palpite** + “pagar todos” + flags de colocação. `jogo_id` da Quininha é 25 nos dois |
 | **Apuração** | `ApuracaoList` | **Implementado** | Bilhetes do dia (NSU, poule, vendedor, palpites, valor), mesma query do legado |
 | **Mapa de Apostas** | `MapaApostasList` | **Parcial** | Coluna Bicho existe; filtros diferentes (sorteio vs data+extração+modalidade) |
@@ -273,7 +273,7 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 #### 4.4 Apuração
 
 Mesmo conceito do legado: bilhetes do dia a partir de `mov_jb`, com NSU, poule, vendedor, data,
-extração, palpites e valor. O total do rodapé ainda soma só a página (veja a auditoria).
+extração, palpites e valor. Desde 2026-12-14 o rodapé de todos os relatórios soma a consulta inteira, no SQL (`RelatorioPaginacaoHelper::fetchTotais`).
 
 ---
 
@@ -282,10 +282,10 @@ extração, palpites e valor. O total do rodapé ainda soma só a página (veja 
 | Tela allsystem | Zooloo | Status | Observação |
 |---|---|---|---|
 | Geral Extração JB | `MovimentoExtracaoList` | **Parcial** | Quebra **área** vs legado **vendedor** |
-| Geral Caixa JB | `GeralCaixaJbList` | **Parcial** | Filtro de área e Gerente sem erro de coluna ambígua (2026-12-11). Sem `filtro_banca`; menu rotulado de forma confusa (“Movimento Geral Financeiro”) |
-| Geral Financeiro | `GeralFinanceiroList` | **Parcial** | **Prêmio pago de terceiros = 0 fixo**; ainda não usa `mov_jb_sorteio.pago_usuario_id` (gravado desde 2026-12-04) |
+| Geral Caixa JB | `GeralCaixaJbList` | **Parcial** | Filtro de área e Gerente sem erro de coluna ambígua (2026-12-11). Filtro de tipo (`filtro_banca`) e linha de total desde 2026-12-14. Prêmio pago ainda pela data da venda (`tech-debt.md`); menu rotulado de forma confusa (“Movimento Geral Financeiro”) |
+| Geral Financeiro | `GeralFinanceiroList` | **Implementado** (2026-12-14) | Fórmula do legado: vendas pela data da venda; prêmios pela data do pagamento (`mov_jb_sorteio.pago_em`), na linha de quem pagou (`pago_usuario_id`, “BANCA” se não foi vendedor), separando pagos e de terceiros. Agrupa por vendedor (id), não por nome |
 | Geral Comissão | `GeralComissaoList` | **Implementado** | Modos vendedor/área; gaps de perfil |
-| Vendas por Modalidade | `MovimentoVendasModalidadeList` | **Parcial** | Agrupamento **invertido** vs service Java |
+| Vendas por Modalidade | `MovimentoVendasModalidadeList` | **Parcial** | Agrupamento **invertido** vs service Java. Filtro de vendedor e combos em ordem alfabética desde 2026-12-14 |
 | Vendas por Vendedor | `MovimentoVendasVendedorList` | **Parcial** | Dimensão diferente do legado |
 | Vendas por Extração | `MovimentoVendasExtracaoList` | **Parcial** | Mais métricas; filtro de vendedor existe |
 | Geral Vendas Área | — | **Não implementado** | |
@@ -382,7 +382,7 @@ Local: `app/service/rest/`
 5. ~~**Terminal**~~ (Form/List no menu, commit 22d80b1)
 6. ~~**Setorista Área**~~ (feito em 2026-12-05); falta `acesso_web` no Gerente
 7. ~~**Vendedor Comissão Modalidade**~~ (feito em 2026-12-09)
-8. **Geral Financeiro** — prêmio de terceiros / pagador real
+8. ~~**Geral Financeiro**~~ — prêmio de terceiros / pagador real (feito em 2026-12-14)
 
 ### Médio
 

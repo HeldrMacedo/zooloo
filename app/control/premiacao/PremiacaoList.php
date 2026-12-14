@@ -31,6 +31,7 @@ class PremiacaoList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -90,11 +91,10 @@ class PremiacaoList extends TPage
         $col_pago      = new TDataGridColumn('sorteado_pago', 'Pago', 'center', '7%');
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $sum     = fn($values) => array_sum((array) $values);
         $col_apostado->setTransformer($fmt_brl);
         $col_premio->setTransformer($fmt_brl);
-        $col_apostado->setTotalFunction($sum);
-        $col_premio->setTotalFunction($sum);
+        $col_apostado->setTotalFunction(fn() => $this->totais['total_sorteio'] ?? '0');
+        $col_premio->setTotalFunction(fn() => $this->totais['sorteado_valor'] ?? '0');
         $col_data->setTransformer(fn($v) => $v ? date('d/m/Y H:i', strtotime($v)) : '');
         $col_nsu->setTransformer(fn($v) => str_pad($v, 6, '0', STR_PAD_LEFT));
         $col_pago->setTransformer(function($v) {
@@ -213,6 +213,10 @@ class PremiacaoList extends TPage
                  . ' ORDER BY v.data_hora DESC';
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'total_sorteio' => 'total_sorteio',
+                'sorteado_valor' => 'sorteado_valor',
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 

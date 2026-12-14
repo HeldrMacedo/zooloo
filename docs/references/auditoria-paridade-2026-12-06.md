@@ -29,9 +29,9 @@
 | 1 ✔ | **Resultado JB compara só a hora, sem a data.** Às 15h de hoje é possível lançar o sorteio de amanhã das 14h. O sorteio continua vendável e as apostas feitas depois do lançamento nunca são apuradas. A mesma falha existe em Quininha, Seninha e Lotinha (`*ResultadoForm.php:108-114`). | `ResultadoForm.php:384` | `resultadojb.componet.ts:213-230` | Comparar `data_sorteio + hora_sorteio` com o horário atual de America/Sao_Paulo |
 | 2 ✔ | **O "Valor Palpite" da Milhar Moto (jogos 34/35/36) nunca é gravado nem carregado.** O campo se chama `multiplicadorColocacao01` e o atributo é `multiplicador_colocacao_01`, então o `fromArray` descarta o valor. O app recebe 0. | `ModalidadeForm.php:50,131,151`; `Modalidade.php:32` | `modalidade-cadastro.component.html:33-36` | Renomear o campo e chamar o show/hide no `onReload`. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)) |
 | 3 ✔ | **Criar vendedor pelo painel provavelmente falha.** `cad_vendedor.treinamento` é NOT NULL sem default, o campo está comentado no form e nenhum teste cobre a criação com sucesso. | `VendedorForm.php:82,326` | `VendedorService.java:46` (`setTreinamento(false)`) | Gravar `'N'` na criação e criar teste de criação. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)) |
-| 4 ✔ | **O total do rodapé soma só a página (10 linhas)** em 11 relatórios: Apuração, Bilhete, ConsultaVendas, GeralComissão, GeralFinanceiro, MapaApostas, MovimentoExtração, MovimentoVendas Extração/Modalidade/Vendedor e VendasPorSorteio. Só o Descarrego foi corrigido. | `RelatorioPaginacaoHelper.php:11` e o `setTotalFunction` de cada List | Os componentes do legado somam a consulta inteira | `SUM` da consulta sem LIMIT, como no `DescarregoList` |
+| 4 ✔ | **O total do rodapé soma só a página (10 linhas)** em 11 relatórios: Apuração, Bilhete, ConsultaVendas, GeralComissão, GeralFinanceiro, MapaApostas, MovimentoExtração, MovimentoVendas Extração/Modalidade/Vendedor e VendasPorSorteio. Só o Descarrego foi corrigido. | `RelatorioPaginacaoHelper.php:11` e o `setTotalFunction` de cada List | Os componentes do legado somam a consulta inteira | `SUM` da consulta sem LIMIT, como no `DescarregoList`. **Corrigido em 2026-12-14** (`fetchTotais`; também `PremiacaoList` e `GeralCaixaJbList`) |
 | 5 ✔ | **`GeralCaixaJbList` dá `column reference "area_id" is ambiguous`** quando há filtro de área, e sempre para o Gerente. | `GeralCaixaJbList.php:127,131` | `GeralCaixaJbService.java:57` (`p.area_id`) | Qualificar com `p.` (também `cancelado` e `data_hora`). **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)) |
-| 6 | **`GeralFinanceiroList` ("Movimento Geral Caixa") usa outra fórmula.** Ele copia o Geral Caixa JB. O legado faz um UNION entre as vendas por data e os prêmios pagos pela data do pagamento e pelo pagador, separando "pagos" de "terceiros". A diferença é líquido − (pagos + terceiros). | `GeralFinanceiroList.php:192-212` | `GeralFinanceiroService.java:38-82` | Reescrever com `mov_jb_sorteio.pago_em` e `pago_usuario_id` |
+| 6 ✔ | **`GeralFinanceiroList` ("Movimento Geral Caixa") usa outra fórmula.** Ele copia o Geral Caixa JB. O legado faz um UNION entre as vendas por data e os prêmios pagos pela data do pagamento e pelo pagador, separando "pagos" de "terceiros". A diferença é líquido − (pagos + terceiros). | `GeralFinanceiroList.php:192-212` | `GeralFinanceiroService.java:38-82` | Reescrever com `mov_jb_sorteio.pago_em` e `pago_usuario_id`. **Corrigido em 2026-12-14** ([plano](../exec-plans/completed/2026-12-07-auditoria-relatorios.md)) |
 | 7 ✔ | **"Área Comissão Modalidade" está no menu e não tem efeito.** Nenhuma trigger, view ou PHP lê `cfg_area_comissao_modalidade`, e o legado escondeu a tela. | `menu.xml:147` | `new-menu.component.html:185-191` (comentado) | Remover do menu e do `system_program`. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)): tela, model e programas apagados; a tabela fica (`tech-debt.md`). |
 | 8 ✔ | **Não existe tela para `cfg_vendedor_mod_comissao`**, a única configuração de comissão que `func_trg_mv_jb_sorteio_comissao` lê. Na prática a comissão é sempre `cad_vendedor.comissao`. | — | `new-menu.component.html:193-200` | Criar a tela "Vendedor Comissão Modalidade" |
 | 9 ✔ | **Palpite Cotado exige exatamente 4 dígitos.** Não dá para cotar centena, dezena ou grupo, que são pagos com prêmio cheio. | `PalpiteCotadoForm.php:61-63,103-106` | `papilte-cotado-update.component.html:22-23` | Validar pelo `int_jogo.tamanho_max` da modalidade |
@@ -75,10 +75,11 @@
 - O usuário administrativo não tem restrição por área (já registrado em `tech-debt.md`).
 
 ### Relatórios
-- Falta o filtro de tipo (`filtro_banca`) em ConsultaVendas e GeralCaixaJb.
-- GeralCaixaJb não tem linha de total.
-- Vendas por Modalidade não tem filtro de vendedor nem ordenação.
-- Vendas por Sorteio exclui cancelados e o legado inclui. O zooloo está certo do ponto de vista do negócio, mas a divergência não está documentada.
+Corrigidos em 2026-12-14 ([plano](../exec-plans/completed/2026-12-07-auditoria-relatorios.md)):
+- ~~Falta o filtro de tipo (`filtro_banca`) em ConsultaVendas e GeralCaixaJb.~~
+- ~~GeralCaixaJb não tem linha de total.~~
+- ~~Vendas por Modalidade não tem filtro de vendedor nem ordenação.~~ Ordem alfabética nos combos, como o legado.
+- ~~Vendas por Sorteio exclui cancelados e o legado inclui.~~ Mantido e documentado no comparativo: o zooloo está certo do ponto de vista do negócio.
 
 ## BAIXA
 
@@ -127,7 +128,7 @@ Cada passo virou um plano em `docs/exec-plans/active/` (2026-12-07):
 
 1. Correções rápidas: itens 2, 3, 5 e 7, mais o assert da Quininha ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)).
 2. Resultado: hora com data, mínimo de prêmios ao encerrar, validação do texto livre, dezenas repetidas e correção de sorteio encerrado por Master e Administrador ([plano](../exec-plans/active/2026-12-07-auditoria-resultado.md)).
-3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro ([plano](../exec-plans/active/2026-12-07-auditoria-relatorios.md)).
+3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro ([plano](../exec-plans/completed/2026-12-07-auditoria-relatorios.md)).
 4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md), concluído em 2026-12-09).
 5. Cadastros de gerente, vendedor e usuário ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).
 6. Extração, modalidade, loterias, triggers versionadas e `tech-debt.md` com as decisões pendentes do negócio ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)).

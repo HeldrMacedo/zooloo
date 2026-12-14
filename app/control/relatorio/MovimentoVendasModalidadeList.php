@@ -23,6 +23,7 @@ class MovimentoVendasModalidadeList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -35,7 +36,8 @@ class MovimentoVendasModalidadeList extends TPage
         $data_fim      = new TDate('data_fim');
         $area_id       = new TDBCombo('area_id', 'permission', 'Area', 'area_id', 'descricao', 'descricao', EscopoAcesso::criteriaArea());
         $extracao_id   = new TDBCombo('extracao_id', 'permission', 'Extracao', 'extracao_id', 'descricao');
-        $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', 'apresentacao');
+        $modalidade_id = new TDBCombo('modalidade_id', 'permission', 'Modalidade', 'modalidade_id', 'apresentacao', 'apresentacao');
+        $vendedor_id   = new TDBCombo('vendedor_id', 'permission', 'Vendedor', 'vendedor_id', 'nome', 'nome', EscopoAcesso::criteriaVendedor());
 
         $data_ini->setMask('dd/mm/yyyy');
         $data_ini->setDatabaseMask('yyyy-mm-dd');
@@ -45,7 +47,7 @@ class MovimentoVendasModalidadeList extends TPage
         $data_fim->setDatabaseMask('yyyy-mm-dd');
         $data_fim->setValue(date('Y-m-d'));
 
-        foreach ([$area_id, $extracao_id, $modalidade_id] as $f) {
+        foreach ([$area_id, $extracao_id, $modalidade_id, $vendedor_id] as $f) {
             $f->setSize('100%');
             $f->setDefaultOption(true);
         }
@@ -59,7 +61,8 @@ class MovimentoVendasModalidadeList extends TPage
             [new TLabel('Extração:')], [$extracao_id]
         );
         $this->form->addFields(
-            [new TLabel('Modalidade:')], [$modalidade_id]
+            [new TLabel('Modalidade:')], [$modalidade_id],
+            [new TLabel('Vendedor:')], [$vendedor_id]
         );
 
         $this->form->addAction('Buscar', new TAction([$this, 'onSearch']), 'fa:search blue');
@@ -81,11 +84,10 @@ class MovimentoVendasModalidadeList extends TPage
         $col_total    = new TDataGridColumn('total', 'Total', 'right', '16%');
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $sum     = fn($values) => array_sum((array) $values);
-        $col_qtde->setTotalFunction($sum);
+        $col_qtde->setTotalFunction(fn() => $this->totais['qtde'] ?? '0');
         foreach ([$col_apurado, $col_comissao, $col_liquido, $col_premio, $col_total] as $c) {
             $c->setTransformer($fmt_brl);
-            $c->setTotalFunction($sum);
+            $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');
         }
 
         foreach ([$col_modal, $col_qtde, $col_apurado, $col_comissao, $col_liquido, $col_premio, $col_total] as $c) {
@@ -181,6 +183,11 @@ class MovimentoVendasModalidadeList extends TPage
                 $params[':extracao_id'] = (int) $filter['extracao_id'];
             }
 
+            if (!empty($filter['vendedor_id'])) {
+                $where[] = 'mb.vendedor_id = :vendedor_id';
+                $params[':vendedor_id'] = (int) $filter['vendedor_id'];
+            }
+
             if (!empty($filter['modalidade_id'])) {
                 $where[] = 'p.modalidade_id = :modalidade_id';
                 $params[':modalidade_id'] = (int) $filter['modalidade_id'];
@@ -205,6 +212,14 @@ class MovimentoVendasModalidadeList extends TPage
             ";
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'apurado' => 'apurado',
+                'comissao' => 'comissao',
+                'liquido' => 'liquido',
+                'premio' => 'premio',
+                'total' => 'total',
+                'qtde' => 'qtde',
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 

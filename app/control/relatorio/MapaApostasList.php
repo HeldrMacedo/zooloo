@@ -26,6 +26,7 @@ class MapaApostasList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -93,7 +94,7 @@ class MapaApostasList extends TPage
 
         $col_bicho->setTransformer(fn($v) => $v ?: '<em class="text-muted">—</em>');
         $col_total->setTransformer(fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.'));
-        $col_total->setTotalFunction(fn($values) => array_sum((array) $values));
+        $col_total->setTotalFunction(fn() => $this->totais['total'] ?? '0');
 
         foreach ([$col_bicho, $col_palpite, $col_jogos, $col_total] as $c) {
             $this->datagrid->addColumn($c);
@@ -227,6 +228,9 @@ class MapaApostasList extends TPage
             ";
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'total' => 'total',
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 

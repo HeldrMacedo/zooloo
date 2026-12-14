@@ -75,8 +75,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       quatro jogos. Para desligar um jogo só, desativar a modalidade em JB → Instantânea.
 - [ ] **Relatórios por tipo mostram os instantâneos no tipo 5** ("Mod. Instantânea"), não no
       Jogo do Bicho como no legado (decisão 16 do plano `2026-12-03-milhar-instantanea.md`).
-- [ ] **`GeralFinanceiroList`:** o tipo 4 (`filtro_banca` 4) tem o rótulo "BILHETINHO", mas é a
-      Lotinha. Conferir com o legado e trocar o rótulo.
 
 - [ ] **Validações de negócio viram `Erro interno` em produção.** Só `BusinessException` tem a
       mensagem exposta pelo `rest.php` (hoje: período do caixa e fechamento do dia). As demais
@@ -97,9 +95,9 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   vendas do legado. Conferir com a primeira venda real e com o relatório de vendas do painel.
 - [ ] **`cfg_parametros.sena_inc_quina`/`quina_inc_quadra`/`quina_inc_terno`** existem no admin mas
   nenhuma trigger lê. Descobrir no legado se mudavam a apuração.
-- [ ] **Relatórios do painel ainda contam prêmio pago pela data da venda.** `CaixaResumo` e
-  `Coleta` (app) já contam por `COALESCE(mov_jb_sorteio.pago_em, jb.data_hora)`, mas
-  `GeralCaixaJbList` e `GeralFinanceiroList` filtram pela venda. Com prazo de 6 dias a diferença é
+- [ ] **`GeralCaixaJbList` ainda conta prêmio pago pela data da venda.** `CaixaResumo`,
+  `Coleta` (app) e `GeralFinanceiroList` já contam pela data do pagamento, mas
+  `GeralCaixaJbList` filtra pela venda. Com prazo de 6 dias a diferença é
   pequena; alinhar quando esses relatórios forem revistos. Origem: plano 2026-12-04-pagamento-premio.
 
 ## Verificação mecânica

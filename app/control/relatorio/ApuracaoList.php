@@ -23,6 +23,7 @@ class ApuracaoList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -73,7 +74,7 @@ class ApuracaoList extends TPage
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
         $col_valor->setTransformer($fmt_brl);
-        $col_valor->setTotalFunction(fn($values) => array_sum((array) $values));
+        $col_valor->setTotalFunction(fn() => $this->totais['total_sorteio'] ?? '0');
 
         foreach ([$col_nsu, $col_poule, $col_vendedor, $col_data, $col_extracao, $col_palpites, $col_valor] as $c) {
             $this->datagrid->addColumn($c);
@@ -177,6 +178,7 @@ class ApuracaoList extends TPage
             ";
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, ['total_sorteio' => 'total_sorteio']);
             $rows   = $result['rows'];
             TTransaction::close();
 

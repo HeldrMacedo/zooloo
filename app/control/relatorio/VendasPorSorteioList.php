@@ -24,6 +24,7 @@ class VendasPorSorteioList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -62,10 +63,9 @@ class VendasPorSorteioList extends TPage
         });
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $sum     = fn($values) => array_sum((array) $values);
         foreach ([$col_total, $col_comissao, $col_liquido] as $c) {
             $c->setTransformer($fmt_brl);
-            $c->setTotalFunction($sum);
+            $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');
         }
 
         foreach ([$col_numero, $col_extracao, $col_data, $col_hora, $col_status, $col_total, $col_comissao, $col_liquido] as $c) {
@@ -142,6 +142,11 @@ class VendasPorSorteioList extends TPage
                 // Com escopo há parâmetros: a contagem usa a própria consulta.
                 $params ? null : "SELECT COUNT(*) FROM vw_sorteio WHERE situacao = 'A'"
             );
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'total_sorteio' => 'total_sorteio',
+                'comissao' => 'comissao',
+                'liquido' => 'liquido',
+            ]);
             $rows = $result['rows'];
             TTransaction::close();
 

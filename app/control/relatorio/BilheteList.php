@@ -23,6 +23,7 @@ class BilheteList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -79,11 +80,10 @@ class BilheteList extends TPage
         });
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $sum     = fn($values) => array_sum((array) $values);
         $col_apostado->setTransformer($fmt_brl);
         $col_total_apos->setTransformer($fmt_brl);
-        $col_apostado->setTotalFunction($sum);
-        $col_total_apos->setTotalFunction($sum);
+        $col_apostado->setTotalFunction(fn() => $this->totais['valor_palpites'] ?? '0');
+        $col_total_apos->setTotalFunction(fn() => $this->totais['total_sorteio'] ?? '0');
 
         foreach ([$col_extracao, $col_vendedor, $col_nsu, $col_poule, $col_data, $col_jogo, $col_apostado, $col_total_apos] as $c) {
             $this->datagrid->addColumn($c);
@@ -188,6 +188,10 @@ class BilheteList extends TPage
             ";
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'valor_palpites' => 'valor_palpites',
+                'total_sorteio'  => 'total_sorteio',
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 

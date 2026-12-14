@@ -23,6 +23,7 @@ class MovimentoVendasVendedorList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
 
     public function __construct()
     {
@@ -77,11 +78,10 @@ class MovimentoVendasVendedorList extends TPage
         $col_total    = new TDataGridColumn('total', 'Total', 'right', '16%');
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $sum     = fn($values) => array_sum((array) $values);
-        $col_qtde->setTotalFunction($sum);
+        $col_qtde->setTotalFunction(fn() => $this->totais['qtde'] ?? '0');
         foreach ([$col_apurado, $col_comissao, $col_liquido, $col_premio, $col_total] as $c) {
             $c->setTransformer($fmt_brl);
-            $c->setTotalFunction($sum);
+            $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');
         }
 
         foreach ([$col_vendedor, $col_qtde, $col_apurado, $col_comissao, $col_liquido, $col_premio, $col_total] as $c) {
@@ -194,6 +194,14 @@ class MovimentoVendasVendedorList extends TPage
             ";
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'apurado' => 'apurado',
+                'comissao' => 'comissao',
+                'liquido' => 'liquido',
+                'premio' => 'premio',
+                'total' => 'total',
+                'qtde' => 'qtde',
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 

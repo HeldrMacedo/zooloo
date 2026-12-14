@@ -23,6 +23,7 @@ class GeralComissaoList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
     protected $mode;
 
     public function __construct()
@@ -96,10 +97,9 @@ class GeralComissaoList extends TPage
         $col_liquido     = new TDataGridColumn('liquido', 'Líquido', 'right', '14%');
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $sum     = fn($values) => array_sum((array) $values);
         foreach ([$col_total, $col_comissao, $col_liquido] as $c) {
             $c->setTransformer($fmt_brl);
-            $c->setTotalFunction($sum);
+            $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');
         }
 
         foreach ([$col_agrupador, $col_extracao, $col_modal, $col_total, $col_comissao, $col_liquido] as $c) {
@@ -243,6 +243,11 @@ class GeralComissaoList extends TPage
             ";
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'total' => 'total',
+                'comissao' => 'comissao',
+                'liquido' => 'liquido',
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 

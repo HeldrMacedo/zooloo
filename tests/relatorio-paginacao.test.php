@@ -28,6 +28,7 @@ test('controllers de relatório/listagem não usam footerTotal manual e usam set
         'app/control/relatorio/ApuracaoList.php',
         'app/control/relatorio/BilheteList.php',
         'app/control/relatorio/ConsultaVendasList.php',
+        'app/control/relatorio/GeralCaixaJbList.php',
         'app/control/relatorio/GeralComissaoList.php',
         'app/control/relatorio/GeralFinanceiroList.php',
         'app/control/relatorio/MapaApostasList.php',
@@ -43,14 +44,32 @@ test('controllers de relatório/listagem não usam footerTotal manual e usam set
         assertTrue(strpos($src, 'footerTotal') === false, "{$relPath} ainda possui footerTotal");
         assertTrue(strpos($src, 'setTotalFunction') !== false, "{$relPath} deve usar setTotalFunction");
         assertTrue(strpos($src, 'RelatorioPaginacaoHelper') !== false, "{$relPath} deve usar RelatorioPaginacaoHelper");
+        // Total da consulta inteira, somado no SQL (fetchTotais), nunca a página em PHP.
+        assertTrue(strpos($src, 'array_sum') === false, "{$relPath} soma o total em PHP");
+        assertTrue(strpos($src, 'fetchTotais') !== false || strpos($src, 'totalGeral') !== false, "{$relPath} deve totalizar pela consulta");
     }
 
     $semTotalComPaginacao = [
-        'app/control/relatorio/GeralCaixaJbList.php',
         'app/control/area-extracao/AreaExtracaoList.php',
     ];
     foreach ($semTotalComPaginacao as $relPath) {
         $src = (string) file_get_contents($root . '/' . $relPath);
         assertTrue(strpos($src, 'RelatorioPaginacaoHelper') !== false, "{$relPath} deve usar RelatorioPaginacaoHelper");
     }
+});
+
+test('RelatorioPaginacaoHelper::fetchTotais soma a consulta inteira (sem LIMIT) e devolve string', function () {
+    $pdo = new PDO('sqlite::memory:');
+    $pdo->exec('CREATE TABLE t (v NUMERIC, s TEXT)');
+    for ($i = 1; $i <= 12; $i++) {
+        $pdo->exec("INSERT INTO t VALUES ({$i}, '" . ($i === 12 ? 'CANCELADO' : 'ATIVO') . "')");
+    }
+    $tot = RelatorioPaginacaoHelper::fetchTotais($pdo, 'SELECT v, s FROM t WHERE v > :min ORDER BY v', [':min' => 0], [
+        'v'      => 'v',
+        'ativos' => "CASE WHEN s <> 'CANCELADO' THEN v ELSE 0 END",
+    ]);
+    assertSameValue(['v' => '78', 'ativos' => '66'], $tot);
+
+    $vazio = RelatorioPaginacaoHelper::fetchTotais($pdo, 'SELECT v FROM t WHERE v > :min', [':min' => 99], ['v' => 'v']);
+    assertSameValue(['v' => '0'], $vazio);
 });

@@ -24,6 +24,17 @@ class GeralFinanceiroList extends TPage
     protected $pageNavigation;
     protected $panel;
     protected $loaded;
+    protected $totais = [];
+
+    /** Itens do combo "Tipo" (`int_jogo.filtro_banca`); 0 = todos. */
+    public const TIPOS = [
+        0 => 'TODOS',
+        1 => 'JOGOS',
+        2 => 'QUININHA',
+        3 => 'SENINHA',
+        4 => 'LOTINHA',
+        5 => 'MOD. INSTANTÂNEA',
+    ];
 
     public function __construct()
     {
@@ -45,14 +56,7 @@ class GeralFinanceiroList extends TPage
         $data_fim->setDatabaseMask('yyyy-mm-dd');
         $data_fim->setValue(date('Y-m-d'));
 
-        $tipo->addItems([
-            0 => 'TODOS',
-            1 => 'JOGOS',
-            2 => 'QUININHA',
-            3 => 'SENINHA',
-            4 => 'BILHETINHO',
-            5 => 'MOD. INSTANTÂNEA',
-        ]);
+        $tipo->addItems(self::TIPOS);
         $tipo->setValue(0);
         $tipo->setDefaultOption(false);
         $tipo->setSize('100%');
@@ -79,24 +83,23 @@ class GeralFinanceiroList extends TPage
         $this->datagrid = new BootstrapDatagridWrapper(new TDataGrid);
         $this->datagrid->style = 'width: 100%';
 
-        $col_area        = new TDataGridColumn('area', 'Área', 'left', '14%');
-        $col_vendedor    = new TDataGridColumn('vendedor', 'Vendedor', 'left', '16%');
-        $col_apurado     = new TDataGridColumn('apurado', 'Apurado', 'right', '10%');
-        $col_comissao    = new TDataGridColumn('comissao', 'Comissão', 'right', '10%');
-        $col_total       = new TDataGridColumn('total', 'Total', 'right', '10%');
-        $col_premio      = new TDataGridColumn('premio', 'Valor Prêmio', 'right', '10%');
-        $col_total_geral = new TDataGridColumn('total_geral', 'Total Geral', 'right', '10%');
-        $col_pago        = new TDataGridColumn('premio_pago', 'Prêmio Pago', 'right', '10%');
-        $col_diferenca   = new TDataGridColumn('diferenca', 'Diferença', 'right', '10%');
+        // Colunas e rótulos do legado (geral-financeiro.component.html).
+        $col_vendedor = new TDataGridColumn('vendedor', 'Vendedor', 'left', '20%');
+        $colunas = [
+            new TDataGridColumn('apurado', 'Apurado', 'right', '10%'),
+            new TDataGridColumn('comissao', 'Comissão', 'right', '10%'),
+            new TDataGridColumn('liquido', 'Líquido', 'right', '10%'),
+            new TDataGridColumn('pagos', 'Prêmio Pago', 'right', '10%'),
+            new TDataGridColumn('terceiros', 'P. Pago de Outros', 'right', '10%'),
+            new TDataGridColumn('total_pagos', 'Total de P. Pagos', 'right', '10%'),
+            new TDataGridColumn('diferenca', 'Total', 'right', '10%'),
+        ];
 
         $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
-        $sum     = fn($values) => array_sum((array) $values);
-        foreach ([$col_apurado, $col_comissao, $col_total, $col_premio, $col_total_geral, $col_pago, $col_diferenca] as $c) {
+        $this->datagrid->addColumn($col_vendedor);
+        foreach ($colunas as $c) {
             $c->setTransformer($fmt_brl);
-            $c->setTotalFunction($sum);
-        }
-
-        foreach ([$col_area, $col_vendedor, $col_apurado, $col_comissao, $col_total, $col_premio, $col_total_geral, $col_pago, $col_diferenca] as $c) {
+            $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');
             $this->datagrid->addColumn($c);
         }
         $this->datagrid->createModel();
@@ -162,56 +165,83 @@ class GeralFinanceiroList extends TPage
             $data_ini_val = !empty($filter['data_ini']) ? $filter['data_ini'] : date('Y-m-d');
             $data_fim_val = !empty($filter['data_fim']) ? $filter['data_fim'] : date('Y-m-d');
 
-            $data_inicio = $data_ini_val . ' 00:00:00';
-            $data_fim    = date('Y-m-d 00:00:00', strtotime($data_fim_val . ' +1 day'));
-
-            $where = [
-                "mov_jb.data_hora >= :data_inicio",
-                "mov_jb.data_hora < :data_fim",
-                "mov_jb.cancelado = 'N'"
-            ];
             $params = [
-                ':data_inicio' => $data_inicio,
-                ':data_fim'    => $data_fim,
+                ':data_inicio' => $data_ini_val . ' 00:00:00',
+                ':data_fim'    => date('Y-m-d 00:00:00', strtotime($data_fim_val . ' +1 day')),
             ];
 
-            if (!empty($filter['tipo']) && (int)$filter['tipo'] > 0) {
-                $where[] = "int_jogo.filtro_banca = :filtro";
-                $params[':filtro'] = (int) $filter['tipo'];
-            }
+            // Tipo, área e escopo valem para as duas partes; cada parte tem os próprios parâmetros
+            // (sufixo; o escopo já gera nomes novos a cada chamada).
+            $filtros = function (array &$params, string $s) use ($filter): array {
+                $where = ["jb.cancelado = 'N'"];
+                if (!empty($filter['tipo']) && (int) $filter['tipo'] > 0) {
+                    $where[] = "ij.filtro_banca = :filtro{$s}";
+                    $params[":filtro{$s}"] = (int) $filter['tipo'];
+                }
+                if ($escopo = EscopoAcesso::condicaoArea('jb.area_id', $params)) {
+                    $where[] = $escopo;
+                }
+                if (!empty($filter['area_id'])) {
+                    $where[] = "jb.area_id = :area_id{$s}";
+                    $params[":area_id{$s}"] = (int) $filter['area_id'];
+                }
+                return $where;
+            };
+            $where = implode(' AND ', $filtros($params, ''));
 
-            // Escopo do gerente: só as áreas dele, qualquer que seja o filtro enviado.
-            if ($escopo = EscopoAcesso::condicaoArea('mov_jb.area_id', $params)) {
-                $where[] = $escopo;
-            }
-            if (!empty($filter['area_id'])) {
-                $where[] = 'mov_jb.area_id = :area_id';
-                $params[':area_id'] = (int) $filter['area_id'];
-            }
-
+            // Legado (GeralFinanceiroService.java:38-82): vendas pela data da venda; prêmios pela
+            // data do pagamento, na linha de quem pagou ('BANCA' se não foi um vendedor). "Pagos" é o
+            // que o próprio vendedor pagou; "terceiros", o que pagou de bilhete de outro.
+            // Agrupa por id (o legado compara nome): nome repetido não junta vendedores.
             $sql = "
-                SELECT
-                    cad_area.descricao AS area,
-                    cad_vendedor.nome AS vendedor,
-                    SUM(mov_jb_sorteio.total_sorteio) AS apurado,
-                    SUM(mov_jb_sorteio.comissao_sorteio) AS comissao,
-                    SUM(mov_jb_sorteio.total_sorteio - mov_jb_sorteio.comissao_sorteio) AS total,
-                    SUM(mov_jb_sorteio.sorteado_valor) AS premio,
-                    (SUM(mov_jb_sorteio.total_sorteio - mov_jb_sorteio.comissao_sorteio) - SUM(mov_jb_sorteio.sorteado_valor)) AS total_geral,
-                    SUM(mov_jb_sorteio.sorteado_valor_pago) AS premio_pago,
-                    (SUM(mov_jb_sorteio.sorteado_valor) - SUM(mov_jb_sorteio.sorteado_valor_pago)) AS diferenca
-                FROM mov_jb
-                JOIN cad_area ON mov_jb.area_id = cad_area.area_id
-                JOIN cad_vendedor ON mov_jb.vendedor_id = cad_vendedor.vendedor_id
-                JOIN mov_jb_sorteio ON mov_jb.jb_id = mov_jb_sorteio.jb_id
-                JOIN cad_modalidade ON cad_modalidade.modalidade_id = mov_jb_sorteio.modalidade_id
-                JOIN int_jogo ON int_jogo.jogo_id = cad_modalidade.jogo_id
-                WHERE " . implode(' AND ', $where) . "
-                GROUP BY cad_area.descricao, cad_vendedor.nome
-                ORDER BY cad_vendedor.nome
+                SELECT vendedor,
+                       SUM(apurado) AS apurado,
+                       SUM(comissao) AS comissao,
+                       SUM(liquido) AS liquido,
+                       SUM(pagos) AS pagos,
+                       SUM(terceiros) AS terceiros,
+                       SUM(pagos) + SUM(terceiros) AS total_pagos,
+                       SUM(liquido) - SUM(pagos) - SUM(terceiros) AS diferenca
+                FROM (
+                    SELECT cv.vendedor_id, cv.nome AS vendedor,
+                           js.total_sorteio AS apurado,
+                           js.comissao_sorteio AS comissao,
+                           js.total_sorteio - js.comissao_sorteio AS liquido,
+                           0 AS pagos, 0 AS terceiros
+                    FROM mov_jb jb
+                    JOIN mov_jb_sorteio js ON js.jb_id = jb.jb_id
+                    JOIN cad_vendedor cv ON cv.vendedor_id = jb.vendedor_id
+                    JOIN cad_modalidade cm ON cm.modalidade_id = js.modalidade_id
+                    JOIN int_jogo ij ON ij.jogo_id = cm.jogo_id
+                    WHERE jb.data_hora >= :data_inicio AND jb.data_hora < :data_fim AND {$where}
+                    UNION ALL
+                    SELECT pag.vendedor_id, COALESCE(pag.nome, 'BANCA'),
+                           0, 0, 0,
+                           CASE WHEN pag.vendedor_id = jb.vendedor_id THEN js.sorteado_valor_pago ELSE 0 END,
+                           CASE WHEN pag.vendedor_id IS DISTINCT FROM jb.vendedor_id THEN js.sorteado_valor_pago ELSE 0 END
+                    FROM mov_jb_sorteio js
+                    JOIN mov_jb jb ON jb.jb_id = js.jb_id
+                    JOIN cad_modalidade cm ON cm.modalidade_id = js.modalidade_id
+                    JOIN int_jogo ij ON ij.jogo_id = cm.jogo_id
+                    LEFT JOIN cad_vendedor pag ON pag.usuario_id = js.pago_usuario_id
+                    WHERE js.pago_em >= :data_inicio2 AND js.pago_em < :data_fim2 AND " . implode(' AND ', $filtros($params, '2')) . "
+                ) x
+                GROUP BY vendedor_id, vendedor
+                ORDER BY vendedor, vendedor_id
             ";
+            $params[':data_inicio2'] = $params[':data_inicio'];
+            $params[':data_fim2']    = $params[':data_fim'];
 
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
+            $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
+                'apurado'     => 'apurado',
+                'comissao'    => 'comissao',
+                'liquido'     => 'liquido',
+                'pagos'       => 'pagos',
+                'terceiros'   => 'terceiros',
+                'total_pagos' => 'total_pagos',
+                'diferenca'   => 'diferenca',
+            ]);
             $rows   = $result['rows'];
             TTransaction::close();
 
