@@ -10,7 +10,8 @@ class CaixaRestService
     /**
      * Retorna o resumo financeiro do vendedor autenticado para o período informado
      * (`data_inicio`/`data_fim`, `data` ou `dias`; padrão: hoje). Regras do período e fórmulas
-     * dos totais em `CaixaResumo`.
+     * dos totais em `CaixaResumo`. `total_comissao` é `null` quando o vendedor tem
+     * `exibe_comissao <> 'S'`.
      */
     public static function resumo($param)
     {
@@ -26,6 +27,9 @@ class CaixaRestService
             $vendedor = self::getVendedor($usuario_id);
             $resumo   = CaixaResumo::calcular(TTransaction::get(), $vendedor, $data_inicio, $data_fim);
             TTransaction::close();
+
+            // Quem não vê a comissão não a recebe (o fechamento do dia grava de qualquer forma).
+            if ($vendedor->exibe_comissao !== 'S') $resumo['total_comissao'] = null;
 
             return $resumo;
         }

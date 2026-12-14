@@ -47,9 +47,6 @@ Correções da auditoria de paridade app-zooloo × app-base de 2026-12-07
 - [2026-12-07-app-venda-validacoes](active/2026-12-07-app-venda-validacoes.md) — formato do palpite
   do JB no servidor (`PalpiteJb`), colocação × `premiacao_maxima`, `qtd_max_palpites`, cotação 0,
   `cfg_extracao_modalidade` e `premiacao_maxima` no `abertos`
-- [2026-12-07-app-pos-venda-barreiras](active/2026-12-07-app-pos-venda-barreiras.md) — cancelamento
-  com barreira de estado e trava, `pode_pagar`, reimpressão por tempo e prêmio, filtro premiados,
-  comissão oculta
 - [2026-12-07-app-pule-parametros](active/2026-12-07-app-pule-parametros.md) — bloco `pule` no
   `detalhe` (nome da banca, prazo, milhar brinde)
 
@@ -57,6 +54,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-07-app-pos-venda-barreiras](completed/2026-12-07-app-pos-venda-barreiras.md) — cancelamento
+  com barreira de estado e trava, `pode_pagar`, reimpressão por tempo e prêmio, filtro premiados,
+  comissão oculta
 - [2026-12-07-auditoria-extracao-modalidade](completed/2026-12-07-auditoria-extracao-modalidade.md) —
   cartela sem quantidade que sempre ou nunca ganha, descarga 0, último sorteio, loterias desligadas,
   rótulo NSU, triggers de loteria versionadas, decisões pendentes no `tech-debt.md`

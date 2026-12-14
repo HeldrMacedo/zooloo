@@ -56,3 +56,9 @@ test('PagamentoPremio: motivo na ordem cancelado, não premiado, vencido, já pa
 test('PagamentoPremio: pago pelo painel antes da migration (sem pago_em) diz só "já pago"', function () {
     assertSameValue('Prêmio já pago', PagamentoPremio::motivo('N', [pp_item(['pago' => 'S'])]));
 });
+
+test('PagamentoPremio: sem permissão de pagar vem antes de qualquer outro motivo', function () {
+    assertSameValue('Vendedor sem permissão para pagar prêmios', PagamentoPremio::motivo('N', [pp_item()], false));
+    assertSameValue('Vendedor sem permissão para pagar prêmios', PagamentoPremio::motivo('S', [], false));
+    assertSameValue(null, PagamentoPremio::motivo('N', [pp_item()], true));
+});

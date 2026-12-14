@@ -110,7 +110,8 @@ posterior a `data_fim`, período acima de 93 dias, `dias` fora de 1–93.
 
 Resposta: `data` (= `data_inicio`), `data_inicio`, `data_fim`, `vendedor_id`, `vendedor_nome`,
 `exibe_comissao` (`S`/`N` — o app esconde comissão quando `N`), `qtde_bilhetes`, `qtde_cancelados`,
-`total_vendido`, `total_cancelado`, `total_liquido`, `total_comissao`, `total_premios_pagos`,
+`total_vendido`, `total_cancelado`, `total_liquido`, `total_comissao` (`null` quando
+`exibe_comissao <> 'S'`: quem não vê a comissão não a recebe), `total_premios_pagos`,
 `saldo_liquido`, `por_extracao[]` (`extracao_id`, `extracao_descricao`, `qtde_bilhetes`,
 `total_vendido`), `por_modalidade[]` (`modalidade_id`, `modalidade`, `sigla`, `qtde_bilhetes`,
 `total_vendido`). Valores em reais, arredondados a 2 casas.
@@ -291,10 +292,37 @@ falta o header ou a versão é menor que `cfg_parametros.app_versao_minima` (men
 
 ### `BilheteRestService::cancelar`
 
-Body: `{ bilhete_id, data?: { motivo } }`, de um bilhete do vendedor autenticado, respeitando
-`cad_vendedor.pode_cancelar`, `pode_cancelar_tempo` e `pode_cancelar_qtde`. Bilhete com item
-instantâneo nunca é cancelado pelo app (o resultado já saiu na venda): 422 `Bilhete instantâneo
-não pode ser cancelado: o sorteio já foi feito.`
+Body: `{ bilhete_id, data: { motivo } }`, de um bilhete do vendedor autenticado, respeitando
+`cad_vendedor.pode_cancelar`, `pode_cancelar_tempo` e `pode_cancelar_qtde`. Resposta
+`{ jb_id, cancelado, data_cancelamento }`. Regra do estado em `app/service/jb/PosVenda.php`; a linha
+do `mov_jb` é lida com `FOR UPDATE` e o cancelamento usa a mesma trava do fechamento do dia
+(`FechamentoDia::travarVenda`). Erros 422, na ordem:
+
+- `Informe o motivo do cancelamento (3 a 200 caracteres)` — motivo obrigatório (sem espaços nas
+  pontas);
+- `Vendedor não tem permissão para cancelar bilhetes`, `Bilhete não pertence a este vendedor`;
+- `Bilhete já está cancelado`;
+- `Bilhete instantâneo não pode ser cancelado: o sorteio já foi feito.`;
+- `Bilhete com prêmio pago não pode ser cancelado` (algum item `sorteado_pago = 'S'`);
+- `Bilhete com sorteio encerrado não pode ser cancelado` (algum sorteio com `situacao = 'F'`:
+  cancelar depois do resultado seria escolher só os perdedores);
+- `Dia já fechado: o bilhete não pode ser cancelado` (o vendedor fechou o dia da venda);
+- `Tempo limite para cancelamento esgotado`, `Limite diário de cancelamentos atingido`.
+
+### `BilheteRestService::detalhe` com `reimprimir=1` (reimpressão)
+
+Valida, incrementa `mov_jb.reimpressao` e grava `data_reimpressao`. Erros 422, na ordem
+(`PosVenda::motivoNaoReimprime`): `Vendedor não tem permissão para reimprimir`
+(`pode_reimprimir`), `Limite de reimpressões atingido para este bilhete` (`pode_reimprimir_qtde`,
+0 = sem limite), `Tempo limite para reimpressão esgotado` (`pode_reimprimir_tempo` desde a venda,
+`00:00:00` = sem limite), `Sem permissão para reimprimir bilhete premiado pago`
+(`pode_reimprimir_sort_pago`), `Sem permissão para reimprimir bilhete premiado` (item premiado
+ainda não pago, `pode_reimprimir_sort_naopg`). Bilhete sem prêmio só depende de `pode_reimprimir`.
+
+### `BilheteRestService::lista`
+
+`situacao`: `todos` (padrão), `ativos`, `cancelados` ou `premiados` (não cancelado com algum item
+`sorteado = 'S'`; `total` e paginação contam só esses).
 
 ### `BilheteRestService::validar`
 
@@ -430,6 +458,9 @@ Pagamento de bilhete premiado, só pelo vendedor que vendeu. Regra em
   extracao_descricao, modalidade_apresentacao, palpites[], sorteado_colocacao, sorteado_valor, pago
   ('S'|'N'), pago_em ('AAAA-MM-DD HH:MM:SS' ou null), prazo_ate ('AAAA-MM-DD'), expirado }`.
   `motivo` é `null` quando há o que pagar; senão a mesma mensagem que `pagar` devolveria.
+  Vendedor com `cad_vendedor.pode_pagar <> 'S'` (NULL = `N`) recebe `pode_pagar: false` e
+  `motivo: "Vendedor sem permissão para pagar prêmios"`, antes de qualquer outro motivo. No `pagar`
+  a permissão vale para pagamento novo: o reenvio de uma chave já paga devolve o comprovante.
 - `pagar` — `{ bilhete_id, chave_idempotencia }` (8–64 caracteres, letras, dígitos e `-`; gerada
   pelo app por tentativa). Paga todos os itens premiados, não pagos e no prazo
   (`cfg_parametros.dias_prazo_premio`, padrão 6, contado da data do sorteio). Resposta
@@ -437,8 +468,11 @@ Pagamento de bilhete premiado, só pelo vendedor que vendeu. Regra em
   reenvio }`; item sem `pago`/`pago_em`/`prazo_ate`/`expirado`. Reenvio com a mesma chave devolve o
   mesmo comprovante com `reenvio: true`.
 
+`pode_pagar` vale só para o app: o painel (`PremiacaoList`) paga por qualquer vendedor.
+`pode_pagar_outro` não se aplica: o vendedor só vê e paga os próprios bilhetes.
+
 Erros 422: `bilhete_id é obrigatório`, `chave_idempotencia é obrigatória`,
-`chave_idempotencia inválida`, `Bilhete não encontrado` (inclui bilhete de outro vendedor),
+`chave_idempotencia inválida`, `Vendedor sem permissão para pagar prêmios`, `Bilhete não encontrado` (inclui bilhete de outro vendedor),
 `Bilhete cancelado`, `Bilhete não premiado`, `Prazo de pagamento expirado em DD/MM/AAAA`,
 `Prêmio já pago em DD/MM/AAAA HH:MM` (ou `Prêmio já pago` em pagamentos antigos sem data),
 `Prêmio alterado, consulte novamente` (o `UPDATE` não encontrou todos os itens elegíveis — uma

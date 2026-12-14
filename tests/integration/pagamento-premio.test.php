@@ -331,3 +331,40 @@ test('pagamento de prêmio: caixa conta o prêmio no dia do pagamento, não da v
         assertSameValue(50.0, (float) CaixaResumo::calcular($pdo, $vendedor, $venda, $venda)['total_premios_pagos'], 'sem pago_em conta pela venda');
     });
 });
+
+test('pagamento de prêmio: vendedor sem pode_pagar vê o motivo e não consegue pagar pelo app', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a] = pp_ids($b);
+        pp_premiar($pdo, $a, 50.00);
+        $auth = ['id' => fx_vendedor($pdo)['usuario_id']];
+
+        pv_com_flags(['pode_pagar' => 'N'], function () use ($pdo, $b, $auth) {
+            $s = PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']]);
+            assertSameValue(false, $s['pode_pagar']);
+            assertSameValue('Vendedor sem permissão para pagar prêmios', $s['motivo']);
+            assertSameValue(0.0, $s['total_a_pagar']);
+
+            assertThrows(
+                fn () => PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => bi_chave()]),
+                'Vendedor sem permissão para pagar prêmios'
+            );
+            $pagos = (int) $pdo->query("SELECT COUNT(*) FROM mov_jb_sorteio WHERE jb_id = {$b['jb_id']} AND sorteado_pago = 'S'")->fetchColumn();
+            assertSameValue(0, $pagos);
+        });
+
+        $chave = bi_chave();
+        pv_com_flags(['pode_pagar' => 'S'], function () use ($b, $auth, $chave) {
+            assertSameValue(true, PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']])['pode_pagar']);
+            $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave]);
+            assertSameValue(50.0, $r['total_pago']);
+        });
+
+        // Resposta perdida e permissão revogada antes do reenvio: o comprovante continua vindo.
+        pv_com_flags(['pode_pagar' => 'N'], function () use ($b, $auth, $chave) {
+            $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave]);
+            assertSameValue(true, $r['reenvio']);
+            assertSameValue(50.0, $r['total_pago']);
+        });
+    });
+});

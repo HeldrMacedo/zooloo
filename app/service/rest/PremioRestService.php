@@ -24,7 +24,8 @@ class PremioRestService
             TTransaction::open('permission');
             $vendedor = self::getVendedor($usuario_id);
             $situacao = PagamentoPremio::situacao(
-                TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, self::agora()->format('Y-m-d')
+                TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, self::agora()->format('Y-m-d'),
+                self::podePagar($vendedor)
             );
             TTransaction::close();
             return $situacao;
@@ -54,7 +55,7 @@ class PremioRestService
             $vendedor = self::getVendedor($usuario_id);
             $comprovante = PagamentoPremio::pagar(
                 TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, (int) $usuario_id, $chave,
-                self::agora()->format('Y-m-d H:i:s')
+                self::agora()->format('Y-m-d H:i:s'), self::podePagar($vendedor)
             );
             TTransaction::close();
             return $comprovante;
@@ -64,6 +65,12 @@ class PremioRestService
             TTransaction::rollback();
             throw $e;
         }
+    }
+
+    /** `pode_pagar` NULL = 'N', como no login. `pode_pagar_outro` não se aplica: só paga os próprios. */
+    private static function podePagar($vendedor): bool
+    {
+        return ($vendedor->pode_pagar ?? 'N') === 'S';
     }
 
     private static function agora(): DateTime

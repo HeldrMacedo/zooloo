@@ -197,7 +197,7 @@ test('bilhete instantâneo: vendedor não cancela pelo app', function () {
         $pdo->exec("UPDATE cad_vendedor SET pode_cancelar = 'S' WHERE vendedor_id = {$vendedor['vendedor_id']}");
         try {
             assertThrows(
-                fn () => BilheteRestService::cancelar(['_auth' => ['id' => $vendedor['usuario_id']], 'bilhete_id' => $r['jb_id']]),
+                fn () => BilheteRestService::cancelar(['_auth' => ['id' => $vendedor['usuario_id']], 'bilhete_id' => $r['jb_id'], 'data' => ['motivo' => 'Cliente desistiu']]),
                 'Bilhete instantâneo não pode ser cancelado: o sorteio já foi feito.'
             );
             $cancelado = $pdo->query("SELECT cancelado FROM mov_jb WHERE jb_id = {$r['jb_id']}")->fetchColumn();

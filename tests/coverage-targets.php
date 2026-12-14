@@ -21,5 +21,6 @@ return [
     'app/service/rest/ResultadoRestService.php',
     'app/service/jb/PagamentoPremio.php',
     'app/service/rest/PremioRestService.php',
+    'app/service/jb/PosVenda.php',
     'app/lib/util/Dinheiro.php',
 ];

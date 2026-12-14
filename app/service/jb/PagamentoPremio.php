@@ -11,6 +11,7 @@ class PagamentoPremio
 {
     public const PRAZO_PADRAO = 6;
     public const DIA_FECHADO = 'Dia fechado. Pagamentos só a partir do próximo dia.';
+    public const SEM_PERMISSAO = 'Vendedor sem permissão para pagar prêmios';
 
     public static function validarChave($valor): string
     {
@@ -32,9 +33,11 @@ class PagamentoPremio
     /**
      * Por que o bilhete não pode ser pago agora, ou `null` se há item a pagar. Itens no formato
      * de `situacao`. Com pagos e vencidos misturados (nada a pagar), vale o vencido.
+     * `$pode_pagar` = `cad_vendedor.pode_pagar`, só no app (o painel paga por qualquer vendedor).
      */
-    public static function motivo(string $cancelado, array $itens): ?string
+    public static function motivo(string $cancelado, array $itens, bool $pode_pagar = true): ?string
     {
+        if (!$pode_pagar) return self::SEM_PERMISSAO;
         if ($cancelado === 'S') return 'Bilhete cancelado';
         if (empty($itens)) return 'Bilhete não premiado';
 
@@ -60,11 +63,11 @@ class PagamentoPremio
     }
 
     /** Itens premiados do bilhete do vendedor, com o que falta pagar. `$hoje` = `Y-m-d` em São Paulo. */
-    public static function situacao(PDO $conn, int $jb_id, int $vendedor_id, string $hoje): array
+    public static function situacao(PDO $conn, int $jb_id, int $vendedor_id, string $hoje, bool $pode_pagar = true): array
     {
         $jb = self::bilhete($conn, $jb_id, $vendedor_id, false);
         $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), $hoje);
-        $motivo = self::motivo($jb['cancelado'], $itens);
+        $motivo = self::motivo($jb['cancelado'], $itens, $pode_pagar);
         if ($motivo === null && FechamentoDia::diaFechado($conn, $vendedor_id, $hoje)) $motivo = self::DIA_FECHADO;
         $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
 
@@ -84,8 +87,10 @@ class PagamentoPremio
      * Paga os itens premiados, não pagos e no prazo. Reenvio com a mesma chave devolve o
      * comprovante gravado (`reenvio: true`) sem revalidar. `$agora` = `Y-m-d H:i:s` em São Paulo.
      * Chamar dentro de transação: o `FOR UPDATE` no mov_jb serializa pagamentos do mesmo bilhete.
+     * `$pode_pagar = false` (vendedor do app sem a permissão) recusa pagamento novo; o reenvio de
+     * um pagamento já feito continua devolvendo o comprovante.
      */
-    public static function pagar(PDO $conn, int $jb_id, int $vendedor_id, int $usuario_id, $chave, string $agora): array
+    public static function pagar(PDO $conn, int $jb_id, int $vendedor_id, int $usuario_id, $chave, string $agora, bool $pode_pagar = true): array
     {
         if (!$conn->inTransaction())
         {
@@ -101,6 +106,7 @@ class PagamentoPremio
         {
             return self::comprovante($conn, $jb, $chave, true);
         }
+        if (!$pode_pagar) throw new BusinessException(self::SEM_PERMISSAO);
 
         // O pagamento entra no caixa do dia (`pago_em`): mesmo lock e mesma trava da venda, para não
         // mudar um dia já fechado. Ver FechamentoDia.

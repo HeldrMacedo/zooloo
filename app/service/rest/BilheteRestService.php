@@ -413,7 +413,9 @@ class BilheteRestService
     }
 
     /**
-     * Cancela um bilhete, respeitando as permissões do vendedor.
+     * Cancela um bilhete, respeitando as permissões do vendedor e o estado do bilhete
+     * (PosVenda::motivoNaoCancela). Body: `{ bilhete_id, data: { motivo } }`, motivo de 3 a 200
+     * caracteres.
      */
     public static function cancelar($param)
     {
@@ -424,51 +426,46 @@ class BilheteRestService
 
             if (!$usuario_id) throw new Exception('Usuário não autenticado');
             if (!$jb_id)      throw new Exception('bilhete_id é obrigatório');
+            $motivo = PosVenda::motivoCancelamento($param['data']['motivo'] ?? null);
 
             TTransaction::open('permission');
+            $conn = TTransaction::get();
 
             $vendedor = self::getVendedor($usuario_id);
 
             if ($vendedor->pode_cancelar !== 'S')
             {
-                throw new Exception('Vendedor não tem permissão para cancelar bilhetes');
+                throw new BusinessException('Vendedor não tem permissão para cancelar bilhetes');
             }
 
-            $jb = new MovJb($jb_id);
+            // Ordem das travas igual à do PagamentoPremio::pagar (linha do bilhete, depois a do
+            // fechamento): o pagamento grava os itens com a linha travada, então os itens lidos
+            // depois daqui já mostram o prêmio pago.
+            $jb = self::travarBilhete($jb_id);
 
-            if ($jb->vendedor_id != $vendedor->vendedor_id)
+            if (!$jb || $jb['vendedor_id'] != $vendedor->vendedor_id)
             {
-                throw new Exception('Bilhete não pertence a este vendedor');
-            }
-            if ($jb->cancelado === 'S')
-            {
-                throw new Exception('Bilhete já está cancelado');
-            }
-            if (self::bilheteInstantaneo($jb_id))
-            {
-                // O resultado sai na venda: cancelar depois seria escolher só os perdedores.
-                throw new BusinessException('Bilhete instantâneo não pode ser cancelado: o sorteio já foi feito.');
+                throw new BusinessException('Bilhete não pertence a este vendedor');
             }
 
-            // Valida tempo limite de cancelamento
-            if (!empty($vendedor->pode_cancelar_tempo) && $vendedor->pode_cancelar_tempo !== '00:00:00')
-            {
-                $data_bilhete  = new \DateTime($jb->data_hora);
-                $agora         = new \DateTime;
-                $diff_segundos = $agora->getTimestamp() - $data_bilhete->getTimestamp();
-                list($h, $m, $s) = explode(':', $vendedor->pode_cancelar_tempo);
-                $limite_segundos  = ((int)$h * 3600) + ((int)$m * 60) + (int)$s;
+            // Mesma trava da venda: um fechamento do dia em andamento espera o cancelamento, e vice-versa.
+            FechamentoDia::travarVenda($conn, (int) $vendedor->vendedor_id);
 
-                if ($diff_segundos > $limite_segundos)
-                {
-                    throw new Exception('Tempo limite para cancelamento esgotado');
-                }
+            $erro = PosVenda::motivoNaoCancela(
+                $jb,
+                self::itensPosVenda($jb_id),
+                FechamentoDia::diaFechado($conn, (int) $vendedor->vendedor_id, date('Y-m-d', strtotime($jb['data_hora'])))
+            );
+            if ($erro !== null) throw new BusinessException($erro);
+
+            if (PosVenda::tempoEsgotado($vendedor->pode_cancelar_tempo, $jb['data_hora'], time()))
+            {
+                throw new BusinessException('Tempo limite para cancelamento esgotado');
             }
 
             // Valida quantidade de cancelamentos do dia
             if ((int) $vendedor->pode_cancelar_qtde > 0)
             {
-                $conn = TTransaction::get();
                 $stmt = $conn->prepare(
                     "SELECT COUNT(*) FROM mov_jb
                      WHERE vendedor_id = :vid AND cancelado = 'S'
@@ -484,21 +481,21 @@ class BilheteRestService
 
                 if ($qtde_cancelados >= (int) $vendedor->pode_cancelar_qtde)
                 {
-                    throw new Exception('Limite diário de cancelamentos atingido');
+                    throw new BusinessException('Limite diário de cancelamentos atingido');
                 }
             }
 
-            $jb->cancelado          = 'S';
-            $jb->cancelado_motivo   = $param['data']['motivo'] ?? 'Cancelado pelo vendedor';
-            $jb->data_cancelamento  = date('Y-m-d H:i:s');
-            $jb->store();
+            $data_cancelamento = date('Y-m-d H:i:s');
+            $conn->prepare(
+                "UPDATE mov_jb SET cancelado = 'S', cancelado_motivo = :motivo, data_cancelamento = :data WHERE jb_id = :id"
+            )->execute([':motivo' => $motivo, ':data' => $data_cancelamento, ':id' => $jb_id]);
 
             TTransaction::close();
 
             return [
                 'jb_id'    => $jb_id,
                 'cancelado' => true,
-                'data_cancelamento' => $jb->data_cancelamento,
+                'data_cancelamento' => $data_cancelamento,
             ];
         }
         catch (Exception $e)
@@ -726,6 +723,11 @@ class BilheteRestService
 
             if ($situacao === 'ativos')     $where .= " AND jb.cancelado = 'N'";
             if ($situacao === 'cancelados') $where .= " AND jb.cancelado = 'S'";
+            if ($situacao === 'premiados')
+            {
+                $where .= " AND jb.cancelado = 'N' AND EXISTS (
+                    SELECT 1 FROM mov_jb_sorteio s WHERE s.jb_id = jb.jb_id AND s.sorteado = 'S')";
+            }
 
             $sql = "
                 SELECT
@@ -890,17 +892,33 @@ class BilheteRestService
         ];
     }
 
-    /** O bilhete tem item na extração instantânea? */
-    private static function bilheteInstantaneo(int $jb_id): bool
+    /** `SELECT ... FOR UPDATE` da linha do bilhete (a mesma trava do pagamento), ou `null`. */
+    private static function travarBilhete(int $jb_id): ?array
     {
         $stmt = TTransaction::get()->prepare(
-            "SELECT 1 FROM mov_jb_sorteio js
+            'SELECT jb_id, vendedor_id, cancelado, data_hora, reimpressao FROM mov_jb WHERE jb_id = :id FOR UPDATE'
+        );
+        $stmt->execute([':id' => $jb_id]);
+        return $stmt->fetch(\PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Itens do bilhete no formato de PosVenda (situação do prêmio e do sorteio). Chamar depois de
+     * `travarBilhete`. `FOR SHARE` no sorteio: um resultado sendo lançado (situacao A -> F) espera
+     * esta transação, ou esta espera ele e lê o sorteio já encerrado.
+     */
+    private static function itensPosVenda(int $jb_id): array
+    {
+        $stmt = TTransaction::get()->prepare(
+            "SELECT js.sorteado, js.sorteado_pago, ms.situacao, e.extracao_instantanea
+               FROM mov_jb_sorteio js
                JOIN mov_sorteio ms ON ms.sorteio_id = js.sorteio_id
                JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
-              WHERE js.jb_id = :jb AND e.extracao_instantanea = 'S' LIMIT 1"
+              WHERE js.jb_id = :jb
+                FOR SHARE OF ms"
         );
         $stmt->execute([':jb' => $jb_id]);
-        return (bool) $stmt->fetchColumn();
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
     private static function bilhetePorChave(int $vendedor_id, string $chave): ?int
@@ -1067,19 +1085,22 @@ class BilheteRestService
 
     private static function processarReimpressao($jb, $vendedor)
     {
-        if ($vendedor->pode_reimprimir !== 'S')
-        {
-            throw new Exception('Vendedor não tem permissão para reimprimir');
-        }
+        // Trava como o pagamento: contador e situação do prêmio lidos sem corrida.
+        $travado = self::travarBilhete((int) $jb->jb_id);
+        $erro = PosVenda::motivoNaoReimprime(
+            $vendedor->toArray(),
+            $travado,
+            self::itensPosVenda((int) $jb->jb_id),
+            time()
+        );
+        if ($erro !== null) throw new BusinessException($erro);
 
-        $qtde_max = (int) $vendedor->pode_reimprimir_qtde;
-        if ($qtde_max > 0 && (int) $jb->reimpressao >= $qtde_max)
-        {
-            throw new Exception('Limite de reimpressões atingido para este bilhete');
-        }
-
-        $jb->reimpressao     = (int) $jb->reimpressao + 1;
+        // UPDATE só das duas colunas: `$jb` foi lido antes da trava e um store() desfaria um
+        // cancelamento confirmado nesse meio-tempo.
+        $jb->reimpressao      = (int) $travado['reimpressao'] + 1;
         $jb->data_reimpressao = date('Y-m-d H:i:s');
-        $jb->store();
+        $jb->cancelado        = $travado['cancelado'];
+        TTransaction::get()->prepare('UPDATE mov_jb SET reimpressao = :r, data_reimpressao = :d WHERE jb_id = :id')
+            ->execute([':r' => $jb->reimpressao, ':d' => $jb->data_reimpressao, ':id' => $jb->jb_id]);
     }
 }

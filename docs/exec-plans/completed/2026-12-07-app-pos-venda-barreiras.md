@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-status: em-andamento
+status: concluido
 branch: fix/app-pos-venda-barreiras
 ---
 
@@ -53,14 +53,14 @@ Plano do app que consome este: `../app-zooloo/docs/exec-plans/active/2026-12-07-
 
 ## Critérios de aceite
 
-- [ ] `cancelar` recusa item pago, sorteio encerrado e dia fechado; trava a linha; exige motivo.
-- [ ] `situacao` e `pagar` respeitam `pode_pagar`.
-- [ ] A reimpressão (`detalhe` com `reimprimir=1`) respeita tempo e situação do prêmio (com a decisão 5 confirmada).
-- [ ] `lista` com `situacao=premiados` filtra.
-- [ ] `resumo` não manda comissão a quem não pode ver.
-- [ ] `api-contract.md` e `../app-zooloo/docs/references/backend-zooloo.md` atualizados (novas
+- [x] `cancelar` recusa item pago, sorteio encerrado e dia fechado; trava a linha; exige motivo.
+- [x] `situacao` e `pagar` respeitam `pode_pagar`.
+- [x] A reimpressão (`detalhe` com `reimprimir=1`) respeita tempo e situação do prêmio (com a decisão 5 confirmada).
+- [x] `lista` com `situacao=premiados` filtra.
+- [x] `resumo` não manda comissão a quem não pode ver.
+- [x] `api-contract.md` e `../app-zooloo/docs/references/backend-zooloo.md` atualizados (novas
       mensagens, `premiados`, `total_comissao` anulável).
-- [ ] `composer check` verde.
+- [x] `composer check` verde.
 
 ## Tarefas
 
@@ -71,21 +71,21 @@ para uma função pura `PosVenda::motivoNaoCancela(array $bilhete, array $itens,
 em `app/service/jb/PosVenda.php`, testável sem banco, e deixar no REST só a leitura e a gravação.
 Testes: `tests/pos-venda.test.php` (unitário) e `tests/integration/bilhete-cancelar.test.php`.
 
-- [ ] Unitário de `motivoNaoCancela`, na ordem: cancelado → "Bilhete já está cancelado"; item pago →
+- [x] Unitário de `motivoNaoCancela`, na ordem: cancelado → "Bilhete já está cancelado"; item pago →
       "Bilhete com prêmio pago não pode ser cancelado"; sorteio encerrado → "Bilhete com sorteio
       encerrado não pode ser cancelado"; dia fechado → "Dia já fechado: o bilhete não pode ser
       cancelado"; nada disso → `null`.
-- [ ] Integração (fixtures): cancelar bilhete com sorteio `'F'` falha; com item
+- [x] Integração (fixtures): cancelar bilhete com sorteio `'F'` falha; com item
       `sorteado_pago = 'S'` falha; depois de `FechamentoDiaRestService` fechar o dia falha; bilhete
       aberto do dia cancela; motivo vazio ou com 2 caracteres falha com "Informe o motivo do
       cancelamento".
-- [ ] Implementar:
+- [x] Implementar:
   - `FechamentoDia::travarVenda($conn, $vendedor_id)` logo depois de abrir a transação;
   - `SELECT ... FROM mov_jb WHERE jb_id = :id FOR UPDATE` no lugar de `new MovJb($jb_id)`;
   - a consulta dos itens (`sorteado_pago`, `ms.situacao`);
   - a função pura;
   - a validação do motivo.
-- [ ] Rodar `tests/integration/fechamento-dia.test.php` e `pagamento-premio.test.php`.
+- [x] Rodar `tests/integration/fechamento-dia.test.php` e `pagamento-premio.test.php`.
 
 ### 2. `pode_pagar` (ALTA 4)
 
@@ -93,11 +93,11 @@ Testes: `tests/pos-venda.test.php` (unitário) e `tests/integration/bilhete-canc
 `app/service/rest/PremioRestService.php:15-60` (passar o vendedor ou a flag);
 `tests/pagamento-premio.test.php`, `tests/integration/pagamento-premio.test.php`.
 
-- [ ] Unitário: `motivo` (ou uma função nova `motivoComPermissao`) devolve "Vendedor sem
+- [x] Unitário: `motivo` (ou uma função nova `motivoComPermissao`) devolve "Vendedor sem
       permissão para pagar prêmios" antes de qualquer outro motivo quando a flag é `'N'`.
-- [ ] Integração: vendedor com `pode_pagar = 'N'` → `situacao.pode_pagar === false` com esse
+- [x] Integração: vendedor com `pode_pagar = 'N'` → `situacao.pode_pagar === false` com esse
       motivo, e `pagar` lança a mesma mensagem sem gravar; com `'S'` segue como hoje.
-- [ ] Implementar (ler `cad_vendedor.pode_pagar` na mesma consulta do vendedor; `NULL` = `'N'`,
+- [x] Implementar (ler `cad_vendedor.pode_pagar` na mesma consulta do vendedor; `NULL` = `'N'`,
       como o login em `ApplicationAuthenticationRestService.php:173`).
 
 ### 3. Motivo e comissão (BAIXA)
@@ -105,9 +105,9 @@ Testes: `tests/pos-venda.test.php` (unitário) e `tests/integration/bilhete-canc
 **Arquivos:** `BilheteRestService.php:492`; `app/service/rest/CaixaRestService.php:15` /
 `app/service/jb/CaixaResumo.php:157-178`; `tests/integration/caixa-resumo.test.php`.
 
-- [ ] Integração do caixa: vendedor com `exibe_comissao = 'N'` recebe `total_comissao === null`;
+- [x] Integração do caixa: vendedor com `exibe_comissao = 'N'` recebe `total_comissao === null`;
       com `'S'` recebe o valor.
-- [ ] Implementar no REST (o `CaixaResumo` continua calculando; o fechamento do dia grava a
+- [x] Implementar no REST (o `CaixaResumo` continua calculando; o fechamento do dia grava a
       comissão de qualquer forma).
 
 ### 4. Reimpressão com tempo e situação do prêmio (MÉDIA)
@@ -116,34 +116,55 @@ Testes: `tests/pos-venda.test.php` (unitário) e `tests/integration/bilhete-canc
 `PosVenda::motivoNaoReimprime(array $vendedor, array $bilhete, array $itens, int $agora): ?string`;
 `tests/pos-venda.test.php`, `tests/integration/bilhete-reimprimir.test.php`.
 
-- [ ] Confirmar a decisão 5 com o negócio e registrar no log.
-- [ ] Unitário: sem permissão; limite de quantidade (já existe, manter a mensagem); tempo
+- [x] Confirmar a decisão 5 com o negócio e registrar no log.
+- [x] Unitário: sem permissão; limite de quantidade (já existe, manter a mensagem); tempo
       `00:10:00` com bilhete de 11 min → "Tempo limite para reimpressão esgotado"; premiado pago com
       `sort_pago = 'N'` → "Sem permissão para reimprimir bilhete premiado pago"; premiado não pago com
       `sort_naopg = 'N'` → "Sem permissão para reimprimir bilhete premiado"; bilhete sem prêmio passa.
-- [ ] Integração: um caso de tempo e um de premiado pago.
-- [ ] Implementar e trocar o `if` atual pela função pura.
+- [x] Integração: um caso de tempo e um de premiado pago.
+- [x] Implementar e trocar o `if` atual pela função pura.
 
 ### 5. Filtro "premiados" (MÉDIA)
 
 **Arquivos:** `BilheteRestService.php:712-728` (`lista`); `tests/integration/bilhete-lista.test.php`
 (criar, se não houver teste da lista).
 
-- [ ] Integração: 3 bilhetes (premiado, não premiado e premiado cancelado); `situacao=premiados`
+- [x] Integração: 3 bilhetes (premiado, não premiado e premiado cancelado); `situacao=premiados`
       devolve só o primeiro, e a paginação/total contam só ele.
-- [ ] Implementar: `AND jb.cancelado = 'N' AND EXISTS (SELECT 1 FROM mov_jb_sorteio s WHERE s.jb_id = jb.jb_id AND s.sorteado = 'S')`.
-- [ ] Atualizar o comentário `todos|ativos|cancelados|premiados`.
+- [x] Implementar: `AND jb.cancelado = 'N' AND EXISTS (SELECT 1 FROM mov_jb_sorteio s WHERE s.jb_id = jb.jb_id AND s.sorteado = 'S')`.
+- [x] Atualizar o comentário `todos|ativos|cancelados|premiados`.
 
 ### 6. Docs
 
-- [ ] `api-contract.md` e `../app-zooloo/docs/references/backend-zooloo.md`: mensagens novas do
+- [x] `api-contract.md` e `../app-zooloo/docs/references/backend-zooloo.md`: mensagens novas do
       `cancelar`, reimpressão (`detalhe` com `reimprimir=1`) e `pagar`; `pode_pagar`/`motivo` no `situacao`; `premiados`;
       `total_comissao` anulável.
-- [ ] `dominio.md`: quando um bilhete pode ser cancelado ou reimpresso; o `_outro` não se aplica ao app.
-- [ ] Auditoria do app: marcar ALTA 3, ALTA 4 e os itens de MÉDIA/BAIXA resolvidos;
+- [x] `dominio.md`: quando um bilhete pode ser cancelado ou reimpresso; o `_outro` não se aplica ao app.
+- [x] Auditoria do app: marcar ALTA 3, ALTA 4 e os itens de MÉDIA/BAIXA resolvidos;
       `../app-zooloo/docs/exec-plans/tech-debt.md`: tirar o item "Filtro Premiados" da parte do backend.
-- [ ] `composer check`; mover para `completed/`.
+- [x] `composer check`; mover para `completed/`.
 
 ## Log de progresso
 
 - 2026-12-07: plano criado a partir da auditoria app-zooloo × app-base.
+- 2026-12-14: decisão 5 confirmada com o negócio (pelo usuário, nesta sessão), sem mudança.
+- 2026-12-14: implementado. Desvios do plano:
+  - `motivoNaoCancela` também cobre o instantâneo (antes era uma consulta à parte,
+    `bilheteInstantaneo`, removida); ordem: cancelado, instantâneo, pago, encerrado, dia fechado.
+  - Mensagem do motivo: `Informe o motivo do cancelamento (3 a 200 caracteres)`.
+  - `pode_pagar` entra como parâmetro opcional de `PagamentoPremio::situacao`/`pagar`/`motivo`
+    (padrão `true`): o painel (`PremiacaoList`) usa o mesmo `pagar` em nome de qualquer vendedor e
+    não pode ser barrado pela flag do vendedor. Só o `PremioRestService` passa a flag.
+  - As mensagens de negócio do `cancelar` (permissão, dono, tempo, limite diário) viraram
+    `BusinessException`: com `Exception` o `rest.php` devolvia "Erro interno" sem debug.
+  - `PosVenda.php` entrou no gate de cobertura (`tests/coverage-targets.php`).
+- 2026-12-14: revisão Codex (gpt-6.3-astra, esforço médio), 4 achados, todos corrigidos:
+  - P1: `pode_pagar = 'N'` bloqueava o reenvio de um pagamento já feito; a checagem foi para
+    depois da busca pela chave.
+  - P1: `cancelar` lia `mov_sorteio.situacao` sem trava; os itens agora são lidos depois do
+    `FOR UPDATE` do bilhete, com `FOR SHARE OF ms` (lançamento de resultado e cancelamento se
+    esperam). A ordem das travas ficou igual à do `pagar` (linha do bilhete, depois a do fechamento).
+  - P2: reimpressão sem trava; agora lê bilhete com `FOR UPDATE` e grava só
+    `reimpressao`/`data_reimpressao` (o `store()` do objeto lido antes da trava podia desfazer um
+    cancelamento).
+  - P2: `motivo` não-string (array/número) passava como texto; agora é recusado.

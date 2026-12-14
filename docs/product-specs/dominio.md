@@ -142,6 +142,23 @@ modalidade. A trigger compara o palpite como texto, então ele é gravado com o 
 Milhar 4 dígitos, Centena 3, Dezena 2, Grupo de `01` a `25`. Só para Milhar, Centena, Dezena,
 Grupo, Milhar Brinde e Milhar Brinde Progressiva (`PalpiteCotado::JOGOS`).
 
+## Pós-venda pelo app (cancelamento, reimpressão, pagamento)
+
+O vendedor só vê, cancela, reimprime e paga os **próprios** bilhetes, então as flags `_outro` de
+`cad_vendedor` (`pode_pagar_outro`, `pode_reimprimir_outro`, `pode_reimprimir_sort_*_outro`) não se
+aplicam ao app. Regra em `app/service/jb/PosVenda.php` e `PagamentoPremio.php`.
+
+- **Cancelar** (`pode_cancelar`): exige motivo (3 a 200 caracteres) e é recusado quando o bilhete
+  já está cancelado, é instantâneo, tem prêmio pago, tem sorteio encerrado (cancelar depois do
+  resultado seria escolher só os perdedores) ou é de um dia que o vendedor já fechou; depois valem
+  o tempo desde a venda (`pode_cancelar_tempo`, `00:00:00` = sem limite) e a quantidade diária
+  (`pode_cancelar_qtde`, 0 = sem limite).
+- **Reimprimir** (`pode_reimprimir`): limite de vezes (`pode_reimprimir_qtde`), tempo desde a venda
+  (`pode_reimprimir_tempo`, `00:00:00` = sem limite), bilhete premiado já pago só com
+  `pode_reimprimir_sort_pago`, premiado ainda não pago só com `pode_reimprimir_sort_naopg`. Bilhete
+  sem prêmio só depende de `pode_reimprimir`.
+- **Pagar** pelo app só com `pode_pagar = 'S'` (NULL = não). O painel paga por qualquer vendedor.
+
 ## Venda antecipada
 
 O vendedor pode apostar em sorteios de hoje ou de datas futuras (escolhe a data num calendário

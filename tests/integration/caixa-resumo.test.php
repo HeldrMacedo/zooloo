@@ -141,3 +141,14 @@ test('rest caixa: linhas por extração e por modalidade trazem o id (chave est�
         }
     });
 });
+
+test('rest caixa: total_comissao vem null para quem não pode ver a comissão', function () {
+    pv_com_flags(['exibe_comissao' => 'N'], function () {
+        $r = cx_resumo();
+        assertSameValue(null, $r['total_comissao']);
+        assertSameValue('N', $r['exibe_comissao']);
+    });
+    pv_com_flags(['exibe_comissao' => 'S'], function () {
+        assertTrue(is_float(cx_resumo()['total_comissao']), 'com exibe_comissao = S a comissão vem');
+    });
+});
