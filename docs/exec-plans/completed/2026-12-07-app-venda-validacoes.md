@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-status: em-andamento
+status: concluido
 branch: fix/app-venda-validacoes
 ---
 
@@ -47,18 +47,18 @@ Plano do app que consome este: `../app-zooloo/docs/exec-plans/active/2026-12-07-
 
 ## Critérios de aceite
 
-- [ ] `PalpiteJb::validar` recusa palpite fora do formato da modalidade (tamanho, grupo de 01 a 25,
+- [x] `PalpiteJb::validar` recusa palpite fora do formato da modalidade (tamanho, grupo de 01 a 25,
       partes de duque/terno, repetição) e devolve os palpites normalizados; testes unitários por
       tipo de regra.
-- [ ] `registrar` e `validar` recusam palpite inválido de JB comum com a mensagem da regra.
-- [ ] Colocação final acima da `premiacao_maxima` da extração é recusada no JB comum.
-- [ ] `qtd_max_palpites` é aplicado ao JB comum.
-- [ ] Palpite com cotação 0 é recusado (simples e composto).
-- [ ] `cfg_extracao_modalidade` é respeitada na venda e no `disponiveis`, com "sem linha = todas".
-- [ ] `SorteioRestService::abertos` devolve `premiacao_maxima` por sorteio.
-- [ ] `api-contract.md` e `../app-zooloo/docs/references/backend-zooloo.md` atualizados.
-- [ ] A frase sobre `:844` da auditoria de 2026-12-06 foi corrigida.
-- [ ] `composer check` verde.
+- [x] `registrar` e `validar` recusam palpite inválido de JB comum com a mensagem da regra.
+- [x] Colocação final acima da `premiacao_maxima` da extração é recusada no JB comum.
+- [x] `qtd_max_palpites` é aplicado ao JB comum.
+- [x] Palpite com cotação 0 é recusado (simples e composto).
+- [x] `cfg_extracao_modalidade` é respeitada na venda e no `disponiveis`, com "sem linha = todas".
+- [x] `SorteioRestService::abertos` devolve `premiacao_maxima` por sorteio.
+- [x] `api-contract.md` e `../app-zooloo/docs/references/backend-zooloo.md` atualizados.
+- [x] A frase sobre `:844` da auditoria de 2026-12-06 foi corrigida.
+- [x] `composer check` verde.
 
 ## Tarefas
 
@@ -88,15 +88,15 @@ Regras (copiar de `../app-zooloo/utils/palpiteRegras.ts:38-172`, com as mesmas c
 
 Mais: palpite repetido na mesma aposta é recusado ("Palpite repetido"), igual ao instantâneo.
 
-- [ ] Testes (um `test()` por linha da tabela, com caso aceito e recusado): `M` aceita `1234` e
+- [x] Testes (um `test()` por linha da tabela, com caso aceito e recusado): `M` aceita `1234` e
       recusa `123`/`12345`/`12a4`; `G` aceita `25`, recusa `00` e `26`; `MI` aceita `1234` e
       `123456`, recusa `123`; `DG1/5` aceita `05x12`, recusa `05x05`, `05x26` e `0512`; `GCOMB`
       aceita `05x05x...` (partes conforme o `tamanho_max` do banco); `TD3L` aceita repetido;
       palpite duplicado na lista é recusado; espaços nas pontas são removidos.
-- [ ] Rodar `php -r "require 'tests/bootstrap.php'; require 'tests/palpite-jb.test.php'; exit(runTests());"`
+- [x] Rodar `php -r "require 'tests/bootstrap.php'; require 'tests/palpite-jb.test.php'; exit(runTests());"`
       no container e ver falhar.
-- [ ] Implementar `PalpiteJb`; ver passar.
-- [ ] Incluir em `tests/coverage-targets.php`, se a classe entra no gate.
+- [x] Implementar `PalpiteJb`; ver passar.
+- [x] Incluir em `tests/coverage-targets.php`, se a classe entra no gate.
 
 ### 2. Ligar o validador e a quantidade no `prepararJogo` (ALTA 1, MÉDIA)
 
@@ -105,14 +105,14 @@ Mais: palpite repetido na mesma aposta é recusado ("Palpite repetido"), igual a
 `tests/integration/bilhete-palpite-jb.test.php` (usar `fixtures.php`, como
 `bilhete-modalidades.test.php`).
 
-- [ ] Integração: `registrar` com M `123` responde erro "O palpite deve ter 4 dígitos: 123"; com
+- [x] Integração: `registrar` com M `123` responde erro "O palpite deve ter 4 dígitos: 123"; com
       G `26` recusa; com DG1/5 `05x05` recusa; com M válido continua gravando; com
       `qtd_max_palpites = 2` e 3 palpites recusa; `validar` devolve o mesmo erro sem gravar.
-- [ ] No `else` (JB comum, antes da cartela), quando não é cartela:
+- [x] No `else` (JB comum, antes da cartela), quando não é cartela:
       `$palpites = PalpiteJb::validar(...)` e
       `JogoInstantaneo::validarQuantidade(count($palpites), $qtd_max)`. (Se o nome confundir, mover
       `validarQuantidade` para um helper comum; não duplicar a mensagem.)
-- [ ] Rodar `tests/integration/bilhete-modalidades.test.php` e `bilhete-repetir.test.php`: o
+- [x] Rodar `tests/integration/bilhete-modalidades.test.php` e `bilhete-repetir.test.php`: o
       `repetir` devolve palpites gravados que precisam continuar passando.
 
 ### 3. Colocação × `premiacao_maxima` (ALTA 2)
@@ -120,12 +120,12 @@ Mais: palpite repetido na mesma aposta é recusado ("Palpite repetido"), igual a
 **Arquivos:** `BilheteRestService.php` (novo `validarColocacaoDaExtracao($sorteio_id, $col_ini, $col_fim)`
 chamado no `else` do JB comum, fora da cartela); `tests/integration/bilhete-palpite-jb.test.php`.
 
-- [ ] Integração: extração com `premiacao_maxima = 5`; aposta 1º ao 5º grava; 1º ao 6º e 6º ao 6º
+- [x] Integração: extração com `premiacao_maxima = 5`; aposta 1º ao 5º grava; 1º ao 6º e 6º ao 6º
       são recusados com "Colocação inválida: esta extração paga do 1º ao 5º."; colocação inicial
       maior que a final é recusada; Quininha (cartela) não é afetada.
-- [ ] Implementar com `SELECT e.premiacao_maxima FROM mov_sorteio ms JOIN cad_extracao e ...`
+- [x] Implementar com `SELECT e.premiacao_maxima FROM mov_sorteio ms JOIN cad_extracao e ...`
       (pode juntar com a consulta de `validarJogoDaExtracao` para uma ida só ao banco).
-- [ ] Conferir em `tests/bilhete-premio-colocacao-10.test.php` se algum caso assume colocação 10
+- [x] Conferir em `tests/bilhete-premio-colocacao-10.test.php` se algum caso assume colocação 10
       em extração de 5 e ajustar a fixture.
 
 ### 4. Cotação 0 (MÉDIA)
@@ -135,12 +135,12 @@ depois do `PalpiteJb`); a lógica de expansão de compostos pode ficar em `Palpi
 `componentes(string $sigla, string $palpite): array` (fim do palpite para MC/MCD/CD, arranjos para
 MI/CI/MCI), espelhando `buscarPalpitesCotados` do app.
 
-- [ ] Unitário de `PalpiteJb::componentes`: MC `1234` → milhar `1234` e centena `234`; CI `123` →
+- [x] Unitário de `PalpiteJb::componentes`: MC `1234` → milhar `1234` e centena `234`; CI `123` →
       as 6 centenas.
-- [ ] Integração: `cfg_palpite_cotado` com M `1234` cotação 0 → venda de M `1234` recusada com
+- [x] Integração: `cfg_palpite_cotado` com M `1234` cotação 0 → venda de M `1234` recusada com
       "Número 1234 indisponível"; cotação 50 → grava; `ativo = 'N'` → grava; MC `51234` com
       centena `234` a 0 → recusada.
-- [ ] Implementar.
+- [x] Implementar.
 
 ### 5. `cfg_extracao_modalidade` (MÉDIA)
 
@@ -148,33 +148,52 @@ MI/CI/MCI), espelhando `buscarPalpitesCotados` do app.
 `tests/integration/bilhete-palpite-jb.test.php` e um caso no teste do `disponiveis`, se existir
 (senão, `tests/integration/sorteio-rest.test.php`).
 
-- [ ] Integração: sem linhas na extração → vende qualquer modalidade e `disponiveis` lista todas;
+- [x] Integração: sem linhas na extração → vende qualquer modalidade e `disponiveis` lista todas;
       com linha só para M → vende M e recusa C com "Modalidade não disponível nesta extração.";
       `disponiveis` lista só M.
-- [ ] Regra SQL comum:
+- [x] Regra SQL comum:
       `NOT EXISTS (SELECT 1 FROM cfg_extracao_modalidade WHERE extracao_id = :e) OR EXISTS (... AND modalidade_id = :m)`.
-- [ ] Implementar nos dois lugares.
+- [x] Implementar nos dois lugares.
 
 ### 6. `premiacao_maxima` no `abertos` (contrato)
 
 **Arquivos:** `app/service/jb/SorteioDisponibilidade.php:32-46` (`listarAbertos`, acrescentar
 `e.premiacao_maxima`), `app/service/rest/SorteioRestService.php:16`; `tests/integration/sorteios-abertos.test.php`.
 
-- [ ] Teste: cada sorteio do `abertos` traz `premiacao_maxima` inteiro.
-- [ ] Implementar (cast para `int` na resposta).
+- [x] Teste: cada sorteio do `abertos` traz `premiacao_maxima` inteiro.
+- [x] Implementar (cast para `int` na resposta).
 
 ### 7. Docs
 
-- [ ] `docs/references/api-contract.md`: novos erros do `registrar`/`validar` e o campo
+- [x] `docs/references/api-contract.md`: novos erros do `registrar`/`validar` e o campo
       `premiacao_maxima` do `abertos`; `../app-zooloo/docs/references/backend-zooloo.md` igual.
-- [ ] `docs/product-specs/dominio.md`: "o servidor valida o formato do palpite do JB" e a regra
+- [x] `docs/product-specs/dominio.md`: "o servidor valida o formato do palpite do JB" e a regra
       "sem linha = todas" de `cfg_extracao_modalidade`; `schema-banco.md`, se descreve a tabela.
-- [ ] `docs/references/auditoria-paridade-2026-12-06.md`, Conclusão: trocar "a venda limita a
+- [x] `docs/references/auditoria-paridade-2026-12-06.md`, Conclusão: trocar "a venda limita a
       colocação por ela (`BilheteRestService.php:844`)" por "a venda limita a colocação por ela
       (`validarColocacaoDaExtracao`)" e citar este plano.
-- [ ] Auditoria do app: marcar ALTA 1 e 2 e os itens de MÉDIA resolvidos.
-- [ ] `composer check`; mover para `completed/`.
+- [x] Auditoria do app: marcar ALTA 1 e 2 e os itens de MÉDIA resolvidos.
+- [x] `composer check`; mover para `completed/`.
 
 ## Log de progresso
 
 - 2026-12-07: plano criado a partir da auditoria app-zooloo × app-base.
+- 2026-12-14: concluído na branch `fix/app-venda-validacoes`. Desvios do plano:
+  - Tarefa 1: `PalpiteJb::validar(sigla, tamanhoMax, palpites)` sem `qtdColocacaoPremio` (não
+    entra em nenhuma regra de formato). Mensagens sem ponto final, no formato "<motivo>: <palpite>".
+  - Tarefa 3: `validarColocacaoDaExtracao(col_ini, col_fim, premiacao_maxima)` recebe o valor já
+    lido; `validarJogoDaExtracao` virou `validarExtracao`, uma consulta só para jogo da extração,
+    `premiacao_maxima` e `cfg_extracao_modalidade`. Colocação inicial < 1 também é recusada.
+  - Tarefa 4: em vez de `PalpiteJb::componentes` (geraria até 5040 arranjos numa MI de 10
+    dígitos), `PalpiteJb::casaCotado` compara cada cotado a 0% com o palpite, como o
+    `buscarPalpitesCotados` do app. Os cotados vêm de `ModalidadeRestService::palpitesCotados`
+    (mesma origem do `palpites_cotados` do `listar`). O caso "MC `51234`" do plano não é palpite
+    válido (MC tem 4 dígitos); o teste usa MC `6789` com a centena `789` a 0%.
+  - Tarefa 5: regra SQL em `ModalidadeRestService::sqlModalidadeNaExtracao`, usada nos dois lugares.
+  - `tests/integration/fixtures.php`: `premiacao_maxima` padrão da extração de teste passou de 1
+    para 5 (os testes vendem do 1º ao 5º).
+  - Revisão do Codex (gpt-6-astra, medium): com "sem linha = todas", o `disponiveis` passaria a
+    listar modalidades de outros jogos (Quininha num sorteio JB). Corrigido: filtra
+    `int_jogo.filtro_banca` = `cad_extracao.filtro_banca`, como o `registrar`; teste cobre.
+  - `composer check` passa de 300 s (timeout padrão do Composer) por causa da suíte de
+    integração; rodado com `COMPOSER_PROCESS_TIMEOUT=0`.

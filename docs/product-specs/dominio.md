@@ -32,6 +32,19 @@ Semeados na tabela `int_jogo` (exemplos):
 
 Formato de `palpites` por modalidade (visão do app): `../app-zooloo/docs/product-specs/regras-jogo.md`.
 
+**Venda do JB comum: o servidor valida** (`BilheteRestService::prepararJogo`, desde 2026-12-14):
+
+- formato do palpite pela sigla e `int_jogo.tamanho_max` (`app/service/jb/PalpiteJb.php`, a
+  referência; o app espelha para UX) e palpite repetido no item;
+- quantidade até `cad_modalidade.qtd_max_palpites` (nula = sem limite), como no instantâneo;
+- colocação de 1 até `cad_extracao.premiacao_maxima` da extração do sorteio (a cartela e o
+  instantâneo têm regra própria);
+- palpite com `cfg_palpite_cotado` ativo a 0% é recusado ("Número N indisponível"), também pelo
+  componente nos compostos (MC, MCD, CD, MI, CI, MCI), como o legado;
+- `cfg_extracao_modalidade` é restrição opcional: extração sem linhas aceita todas as modalidades;
+  com linhas, só as listadas (na venda e no `ModalidadeRestService::disponiveis`). O allsystem não
+  lê a tabela.
+
 ## Jogos instantâneos
 
 Quatro jogos com o resultado sorteado no ato da venda: `MINST` Milhar (22), `CINST` Centena

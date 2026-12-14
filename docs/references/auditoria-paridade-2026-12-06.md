@@ -19,7 +19,7 @@
   uso nos dois sistemas: a apuração (`func_trg_mv_sorteio_regular`, `generate_series(1, varpremax)`)
   só confere colocações até ela, o `ResultadoForm` desabilita os prêmios acima dela
   (`ResultadoForm.php:293-297`) e a venda limita a colocação por ela
-  (`BilheteRestService.php:844`). Não é teto de valor de prêmio. O que falta é só exigir o mínimo
+  (`validarColocacaoDaExtracao`, desde o plano `2026-12-07-app-venda-validacoes`). Não é teto de valor de prêmio. O que falta é só exigir o mínimo
   ao encerrar (veja Resultado, em MÉDIA).
 
 ## ALTA: regra, dinheiro ou funcionamento errado

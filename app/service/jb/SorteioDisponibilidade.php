@@ -41,7 +41,8 @@ final class SorteioDisponibilidade
                    COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao,
                    e.descricao                               AS extracao_descricao_completa,
                    e.hora_limite,
-                   e.extracao_instantanea
+                   e.extracao_instantanea,
+                   e.premiacao_maxima
             " . self::fromVendavel() . "
              AND ms.data_sorteio = :data
              AND e.filtro_banca = :filtro_banca

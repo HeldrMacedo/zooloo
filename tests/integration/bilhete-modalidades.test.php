@@ -80,9 +80,9 @@ function bm_terminal(PDO $pdo, array $vendedor): int
     return $terminalId;
 }
 
-function bm_abrir_sorteio(PDO $pdo, array $vendedor): array
+function bm_abrir_sorteio(PDO $pdo, array $vendedor, array $campos = []): array
 {
-    $extracaoId = fx_criar_extracao($pdo, [
+    $extracaoId = fx_criar_extracao($pdo, $campos + [
         'segunda' => 'S', 'terca' => 'S', 'quarta' => 'S', 'quinta' => 'S',
         'sexta' => 'S', 'sabado' => 'S', 'domingo' => 'S',
         'hora_limite' => '23:59:59',

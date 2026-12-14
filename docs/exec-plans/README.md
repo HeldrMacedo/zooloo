@@ -40,17 +40,13 @@ em ordem sugerida (independentes entre si, exceto onde o plano aponta outro):
 - [2026-12-07-auditoria-relatorios](active/2026-12-07-auditoria-relatorios.md) — total da consulta
   inteira, Movimento Geral Caixa igual ao legado, filtros que faltam
 
-Correções da auditoria de paridade app-zooloo × app-base de 2026-12-07
-(`../app-zooloo/docs/references/auditoria-paridade-app-base-2026-12-07.md`)
-(contrato primeiro; cada uma tem um plano par no app):
-
-- [2026-12-07-app-venda-validacoes](active/2026-12-07-app-venda-validacoes.md) — formato do palpite
-  do JB no servidor (`PalpiteJb`), colocação × `premiacao_maxima`, `qtd_max_palpites`, cotação 0,
-  `cfg_extracao_modalidade` e `premiacao_maxima` no `abertos`
-
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
+
+- [2026-12-07-app-venda-validacoes](completed/2026-12-07-app-venda-validacoes.md) — formato do
+  palpite do JB no servidor (`PalpiteJb`), colocação × `premiacao_maxima`, `qtd_max_palpites`,
+  cotação 0, `cfg_extracao_modalidade` ("sem linha = todas") e `premiacao_maxima` no `abertos`
 
 - [2026-12-07-app-pule-parametros](completed/2026-12-07-app-pule-parametros.md) — bloco `pule` no
   `detalhe` (nome da banca, prazo de reclamação, milhar brinde) lido de `cfg_parametros`

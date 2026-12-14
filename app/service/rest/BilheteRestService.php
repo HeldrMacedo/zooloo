@@ -845,20 +845,27 @@ class BilheteRestService
             throw new Exception("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
         }
 
+        $cartela   = CartelaDezenas::eh($jogo_info['abreviacao']);
+        $qtd_max   = $jogo_info['qtd_max_palpites'] !== null ? (int) $jogo_info['qtd_max_palpites'] : null;
         if ($instantaneo)
         {
             // Colocação até a qtd_premios da modalidade (no jogo normal, a premiacao_maxima da extração).
             $palpites = JogoInstantaneo::validarPalpites($jogo_info['abreviacao'], $palpites);
-            JogoInstantaneo::validarQuantidade(count($palpites), $jogo_info['qtd_max_palpites'] !== null ? (int) $jogo_info['qtd_max_palpites'] : null);
+            JogoInstantaneo::validarQuantidade(count($palpites), $qtd_max);
             JogoInstantaneo::validarColocacao($col_ini, $col_fim, (int) $jogo_info['qtd_premios']);
         }
         else
         {
-            // A apuração de cada jogo só olha as extrações dele (cad_extracao.filtro_banca).
-            self::validarJogoDaExtracao($sorteio_id, (int) $jogo_info['filtro_banca']);
+            $extracao = self::validarExtracao($sorteio_id, (int) $jogo_info['filtro_banca'], $modalidade_id);
+            if (!$cartela)
+            {
+                $palpites = PalpiteJb::validar($jogo_info['abreviacao'], (int) $jogo_info['tamanho_max'], $palpites);
+                JogoInstantaneo::validarQuantidade(count($palpites), $qtd_max);
+                self::validarColocacaoDaExtracao($col_ini, $col_fim, (int) $extracao['premiacao_maxima']);
+                self::validarSemCotacaoZero($modalidade_id, $jogo_info['abreviacao'], $palpites);
+            }
         }
 
-        $cartela = CartelaDezenas::eh($jogo_info['abreviacao']);
         if ($cartela)
         {
             // A Home esconde o jogo desligado; aqui fecha para quem já estava na cartela.
@@ -980,7 +987,7 @@ class BilheteRestService
         $conn = TTransaction::get();
         $stmt = $conn->prepare(
             "SELECT trim(j.abreviacao) AS abreviacao, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio,
-                    j.filtro_banca, COALESCE(m.multiplicador, 0)::int AS qtd_dezenas, m.qtd_dezenas_grade,
+                    j.filtro_banca, j.tamanho_max, COALESCE(m.multiplicador, 0)::int AS qtd_dezenas, m.qtd_dezenas_grade,
                     j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa, m.qtd_premios, m.qtd_max_palpites
              FROM cad_modalidade m
              JOIN int_jogo j ON j.jogo_id = m.jogo_id
@@ -1013,17 +1020,56 @@ class BilheteRestService
         }
     }
 
-    private static function validarJogoDaExtracao($sorteio_id, int $filtro_banca)
+    /**
+     * A extração do sorteio é do jogo (a apuração só olha as extrações do filtro_banca) e aceita a
+     * modalidade (cfg_extracao_modalidade). Devolve a linha da extração (`premiacao_maxima`).
+     */
+    private static function validarExtracao($sorteio_id, int $filtro_banca, int $modalidade_id): array
     {
         $stmt = TTransaction::get()->prepare(
-            'SELECT e.filtro_banca FROM mov_sorteio ms
+            'SELECT e.filtro_banca, e.premiacao_maxima, '
+            . ModalidadeRestService::sqlModalidadeNaExtracao('e.extracao_id', (string) $modalidade_id) . ' AS modalidade_liberada
+             FROM mov_sorteio ms
              JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
              WHERE ms.sorteio_id = :sid'
         );
         $stmt->execute([':sid' => $sorteio_id]);
-        if ((int) $stmt->fetchColumn() !== $filtro_banca)
+        $extracao = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$extracao || (int) $extracao['filtro_banca'] !== $filtro_banca)
         {
             throw new BusinessException('A extração escolhida não é deste jogo.');
+        }
+        if (!$extracao['modalidade_liberada'])
+        {
+            throw new BusinessException('Modalidade não disponível nesta extração.');
+        }
+        return $extracao;
+    }
+
+    /** JB comum: colocação dentro dos prêmios que a extração apura (cad_extracao.premiacao_maxima). */
+    private static function validarColocacaoDaExtracao(int $col_ini, int $col_fim, int $premiacao_maxima): void
+    {
+        if ($col_ini < 1 || $col_ini > $col_fim || $col_fim > $premiacao_maxima)
+        {
+            $faixa = $premiacao_maxima <= 1 ? 'só o 1º' : "do 1º ao {$premiacao_maxima}º";
+            throw new BusinessException("Colocação inválida: esta extração paga {$faixa}.");
+        }
+    }
+
+    /** Palpite cotado (cfg_palpite_cotado ativo) a 0% nunca paga: a venda é recusada, como no legado. */
+    private static function validarSemCotacaoZero(int $modalidade_id, string $sigla, array $palpites): void
+    {
+        $cotados = ModalidadeRestService::palpitesCotados(TTransaction::get(), $modalidade_id, $sigla);
+        foreach ($cotados as $c)
+        {
+            if ($c['cotacao'] > 0) continue;
+            foreach ($palpites as $p)
+            {
+                if (PalpiteJb::casaCotado($sigla, $p, $c['componente'], $c['palpite']))
+                {
+                    throw new BusinessException("Número {$c['palpite']} indisponível");
+                }
+            }
         }
     }
 

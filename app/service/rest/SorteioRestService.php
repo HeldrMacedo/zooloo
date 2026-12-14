@@ -49,6 +49,7 @@ class SorteioRestService
                     'descricao' => $row['extracao_descricao_completa'],
                     'hora_limite' => $row['hora_limite'],
                     'extracao_instantanea' => $row['extracao_instantanea'],
+                    'premiacao_maxima' => (int) $row['premiacao_maxima'],
                     'minutos_restantes' => $minutos_restantes,
                     'urgente' => $minutos_restantes <= 30,
                 ];

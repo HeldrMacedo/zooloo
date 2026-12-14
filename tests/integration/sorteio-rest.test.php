@@ -33,11 +33,12 @@ test('rest sorteio: abertos sem data usa hoje em São Paulo', function () {
 });
 
 test('rest sorteio: abertos de amanhã devolve sorteio da extração de teste', function () {
-    sd_com_extracao([], function (PDO $pdo, int $id) {
+    sd_com_extracao(['premiacao_maxima' => 7], function (PDO $pdo, int $id) {
         $sid = sd_sorteio_na_data($pdo, $id, fx_hoje(1));
         $linha = array_values(array_filter(sr_abertos(fx_hoje(1)), fn ($s) => $s['sorteio_id'] === $sid))[0] ?? null;
         assertTrue($linha !== null, 'sorteio de amanhã deveria estar em abertos');
         assertSameValue($id, $linha['extracao_id']);
+        assertSameValue(7, $linha['premiacao_maxima']);
         assertSameValue(fx_hoje(1), $linha['data_sorteio']);
         assertTrue($linha['minutos_restantes'] > 0, 'minutos_restantes > 0');
         assertSameValue(false, $linha['urgente']);

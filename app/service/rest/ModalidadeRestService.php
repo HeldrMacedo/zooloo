@@ -245,7 +245,11 @@ class ModalidadeRestService {
             $conn = TTransaction::get();
 
             // Busca o sorteio para obter extracao_id
-            $stmtS = $conn->prepare('SELECT extracao_id FROM mov_sorteio WHERE sorteio_id = :id AND situacao = \'A\'');
+            $stmtS = $conn->prepare(
+                'SELECT ms.extracao_id, e.filtro_banca FROM mov_sorteio ms
+                 JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
+                 WHERE ms.sorteio_id = :id AND ms.situacao = \'A\''
+            );
             $stmtS->execute([':id' => $sorteio_id]);
             $sorteio = $stmtS->fetch(\PDO::FETCH_ASSOC);
 
@@ -294,11 +298,9 @@ class ModalidadeRestService {
                     AND al.area_id = :area_id2
                 WHERE m.ativo = 'S'
                   AND j.ativo = 'S'
-                  AND EXISTS (
-                      SELECT 1 FROM cfg_extracao_modalidade em
-                      WHERE em.extracao_id = :extracao_id2
-                        AND em.modalidade_id = m.modalidade_id
-                  )
+                  -- Só os jogos que a extração apura (mesma regra do registrar).
+                  AND j.filtro_banca = :filtro_banca
+                  AND " . self::sqlModalidadeNaExtracao((string) $extracao_id, 'm.modalidade_id') . "
                 ORDER BY j.descricao_grupo, m.ordem
             ";
 
@@ -307,7 +309,7 @@ class ModalidadeRestService {
                 ':area_id'      => $area_id,
                 ':extracao_id'  => $extracao_id,
                 ':area_id2'     => $area_id,
-                ':extracao_id2' => $extracao_id,
+                ':filtro_banca' => (int) $sorteio['filtro_banca'],
             ]);
             $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
@@ -372,6 +374,24 @@ class ModalidadeRestService {
             throw new Exception('Vendedor não encontrado');
         }
         return $lista[0];
+    }
+
+    /**
+     * cfg_extracao_modalidade como restrição opcional: extração sem linhas aceita todas as
+     * modalidades; com linhas, só as listadas. Argumentos: expressões SQL (coluna ou inteiro já
+     * convertido), nunca texto vindo do cliente. Usada aqui e no BilheteRestService.
+     */
+    public static function sqlModalidadeNaExtracao(string $extracao, string $modalidade): string
+    {
+        return "(NOT EXISTS (SELECT 1 FROM cfg_extracao_modalidade em WHERE em.extracao_id = {$extracao})
+                 OR EXISTS (SELECT 1 FROM cfg_extracao_modalidade em
+                            WHERE em.extracao_id = {$extracao} AND em.modalidade_id = {$modalidade}))";
+    }
+
+    /** Palpites cotados ativos que a trigger aplica na modalidade ({palpite, cotacao, componente}). */
+    public static function palpitesCotados(\PDO $conn, int $modalidade_id, string $sigla): array
+    {
+        return self::palpitesCotadosPorModalidade($conn, [['modalidade_id' => $modalidade_id, 'abreviacao' => $sigla]])[$modalidade_id];
     }
 
     /**

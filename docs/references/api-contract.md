@@ -216,7 +216,28 @@ modalidade com `cad_modalidade.ativo <> 'S'` (qualquer jogo) com `Modalidade ina
 total arredonda para zero (ex.: R$ 0,01 rateado em 3 extrações) com `Valor da aposta abaixo de R$ 0,01.`
 
 Cada item precisa estar numa extração do mesmo jogo da modalidade (`cad_extracao.filtro_banca` =
-`int_jogo.filtro_banca`); senão 422 `A extração escolhida não é deste jogo.`
+`int_jogo.filtro_banca`); senão 422 `A extração escolhida não é deste jogo.` Se a extração tem
+linhas em `cfg_extracao_modalidade`, só as modalidades listadas são vendidas (sem linhas = todas);
+senão 422 `Modalidade não disponível nesta extração.`
+
+**Jogo do Bicho comum** (fora a cartela e o instantâneo; desde 2026-12-14, `PalpiteJb`). Regras
+(422 com a mensagem entre aspas; `X` = palpite recusado):
+
+- formato pela sigla e `int_jogo.tamanho_max`, depois de tirar os espaços das pontas (o palpite
+  gravado vem sem eles): fixas (M, C, D, MC, MCD, CD, MB, MBP) com exatamente N dígitos, "O
+  palpite deve ter N dígitos: X"; G de `01` a `25`, "O grupo deve ser de 01 a 25: X"; invertidas
+  (MI, CI, MCI) de 4 (CI: 3) a `tamanho_max` dígitos, "O palpite deve ter de N a M dígitos: X";
+  duque/terno (DG, TG, DD, TD, PS1/2, GCOMB, DD3L*, TD3L*) em partes de 2 dígitos separadas por
+  `x`, "Informe N números de 2 dígitos (grupos|dezenas): X", "Cada grupo deve ser de 01 a 25: X"
+  (siglas DG, TG, PS e GCOMB) e "O palpite não pode ter grupos|dezenas repetidos: X" (GCOMB e
+  DD3L*/TD3L* aceitam repetido); sigla sem regra, "Modalidade não disponível";
+- "Palpite repetido: X" no mesmo item;
+- quantidade até `cad_modalidade.qtd_max_palpites` (nula = sem limite): "Esta modalidade aceita no
+  máximo N palpite(s) por aposta.";
+- colocação de 1 até `cad_extracao.premiacao_maxima` (vem no `abertos`) e inicial ≤ final:
+  "Colocação inválida: esta extração paga do 1º ao Nº." (com 1: "só o 1º.");
+- palpite em `cfg_palpite_cotado` ativo com `cotacao = 0` (nos compostos, pelo componente, como em
+  `palpites_cotados` do `listar`): "Número N indisponível", com N = número cotado.
 
 **Quininha, Seninha e Lotinha (cartela).** `palpites` = as dezenas marcadas, uma por posição
 (`["01","05",...]`). Regras (422 com a mensagem entre aspas):
@@ -427,7 +448,10 @@ não é devolvida. O app compara pelo fim do palpite (MC/MCD/CD) ou por arranjo 
 ### `ModalidadeRestService::disponiveis`
 
 Body: `{ sorteio_id }` (sorteio aberto). Modalidades da extração do sorteio, agrupadas por
-`descricao_grupo`, com `multiplicador` e `limite_palpite` da área do vendedor. Uma linha por
+`descricao_grupo`, com `multiplicador` e `limite_palpite` da área do vendedor, só do jogo da
+extração (`int_jogo.filtro_banca` = `cad_extracao.filtro_banca`). Extração sem linhas
+em `cfg_extracao_modalidade` lista todas as modalidades ativas do jogo; com linhas, só as listadas (mesma
+regra do `registrar`; antes de 2026-12-14 a lista vinha vazia sem linhas). Uma linha por
 modalidade: com cotação da área para TODAS as extrações e para a extração do sorteio, vale a
 TODAS (mesma ordem da trigger de palpites, `ORDER BY extracao_id NULLS FIRST`).
 
@@ -456,7 +480,8 @@ devolvem só as extrações daquele jogo. Fora de 1 a 4: `filtro_banca inválido
 - `abertos` — body `{ data_sorteio?: "AAAA-MM-DD", filtro_banca?: int }` (padrão: hoje em São
   Paulo). Devolve os sorteios vendáveis daquela data, por hora limite: `sorteio_id`, `sorteio_numero`,
   `data_sorteio`, `hora_sorteio`, `situacao`, `extracao_id`, `descricao_mobile`, `descricao`,
-  `hora_limite`, `extracao_instantanea`, `minutos_restantes`, `urgente` (≤ 30 min).
+  `hora_limite`, `extracao_instantanea`, `premiacao_maxima` (int, desde 2026-12-14: colocação
+  máxima que o `registrar` aceita no JB comum), `minutos_restantes`, `urgente` (≤ 30 min).
   Erros: `data_sorteio inválida`; `Data do sorteio não pode ser anterior a hoje`.
 - `datas` — body `{ filtro_banca?: int }`. Devolve `string[]` com as datas (`AAAA-MM-DD`, crescentes, sem repetir) que
   têm ao menos um sorteio vendável na área. Alimenta o calendário do app (venda antecipada).
