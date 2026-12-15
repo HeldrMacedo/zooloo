@@ -116,6 +116,11 @@ class PagamentoPremio
             throw new BusinessException(self::DIA_FECHADO);
         }
 
+        // Espera uma correção de resultado em andamento antes de ler os ganhadores. Mesma ordem de
+        // travas do ResultadoGravacao::exigirSemPremioPago, para não haver deadlock.
+        $conn->prepare('SELECT 1 FROM mov_jb_sorteio WHERE jb_id = :jb ORDER BY jb_sorteio_id FOR UPDATE')
+             ->execute([':jb' => $jb_id]);
+
         $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), substr($agora, 0, 10));
         $motivo = self::motivo($jb['cancelado'], $itens);
         if ($motivo !== null) throw new BusinessException($motivo);

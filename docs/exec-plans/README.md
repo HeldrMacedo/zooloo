@@ -31,17 +31,15 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
-Correções da [auditoria de paridade de 2026-12-06](../references/auditoria-paridade-2026-12-06.md),
-em ordem sugerida (independentes entre si, exceto onde o plano aponta outro):
-
-- [2026-12-07-auditoria-resultado](active/2026-12-07-auditoria-resultado.md) — resultado com data +
-  hora, todos os prêmios ao encerrar, texto livre, dezenas repetidas, log e correção por Master e
-  Administrador
+Nenhum.
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-07-auditoria-resultado](completed/2026-12-07-auditoria-resultado.md) — resultado com data +
+  hora, todos os prêmios ao encerrar, texto livre, dezenas repetidas, log e correção por Master e
+  Administrador
 - [2026-12-07-auditoria-relatorios](completed/2026-12-07-auditoria-relatorios.md) — rodapé com o
   total da consulta inteira (SQL), Movimento Geral Caixa com a fórmula do legado, filtros de tipo e
   vendedor

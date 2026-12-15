@@ -14,67 +14,6 @@ namespace {
     require_once __DIR__ . '/../app/control/lotinha/LotinhaResultadoForm.php';
     require_once __DIR__ . '/../app/control/lotinha/LotinhaResultadoList.php';
 
-    $dezenas15 = '01,02,03,04,05,06,07,08,09,10,11,12,13,14,15';
-
-    test('LotinhaResultadoForm.validarNumerosSorteados aceita 15 dezenas válidas', function () use ($dezenas15) {
-        $result = LotinhaResultadoForm::validarNumerosSorteados($dezenas15);
-        assertSameValue($dezenas15, $result);
-    });
-
-    test('LotinhaResultadoForm.validarNumerosSorteados normaliza espaços', function () {
-        $input = ' 01 , 02 , 03 , 04 , 05 , 06 , 07 , 08 , 09 , 10 , 11 , 12 , 13 , 14 , 15 ';
-        $result = LotinhaResultadoForm::validarNumerosSorteados($input);
-        assertSameValue('01,02,03,04,05,06,07,08,09,10,11,12,13,14,15', $result);
-    });
-
-    test('LotinhaResultadoForm.validarNumerosSorteados falha com 14 dezenas', function () {
-        assertThrows(
-            fn() => LotinhaResultadoForm::validarNumerosSorteados('01,02,03,04,05,06,07,08,09,10,11,12,13,14'),
-            'exatamente 15 dezenas'
-        );
-    });
-
-    test('LotinhaResultadoForm.validarNumerosSorteados falha com 16 dezenas', function () {
-        assertThrows(
-            fn() => LotinhaResultadoForm::validarNumerosSorteados('01,02,03,04,05,06,07,08,09,10,11,12,13,14,15,16'),
-            'exatamente 15 dezenas'
-        );
-    });
-
-    test('LotinhaResultadoForm.validarNumerosSorteados falha com dezena com 1 dígito', function () {
-        assertThrows(
-            fn() => LotinhaResultadoForm::validarNumerosSorteados('1,02,03,04,05,06,07,08,09,10,11,12,13,14,15'),
-            '2 dígitos'
-        );
-    });
-
-    test('LotinhaResultadoForm.validarNumerosSorteados falha com não-numérico', function () {
-        assertThrows(
-            fn() => LotinhaResultadoForm::validarNumerosSorteados('AA,02,03,04,05,06,07,08,09,10,11,12,13,14,15'),
-            '2 dígitos'
-        );
-    });
-
-    test('LotinhaResultadoForm.validarNumerosSorteados falha com string vazia', function () {
-        assertThrows(
-            fn() => LotinhaResultadoForm::validarNumerosSorteados(''),
-            'exatamente 15 dezenas'
-        );
-    });
-
-    test('LotinhaResultadoForm.podeLancar permite quando hora atual >= hora sorteio', function () {
-        assertTrue(LotinhaResultadoForm::podeLancar('14:00:00', '15:30:00'));
-        assertTrue(LotinhaResultadoForm::podeLancar('14:00:00', '14:00:00'));
-    });
-
-    test('LotinhaResultadoForm.podeLancar bloqueia quando hora atual < hora sorteio', function () {
-        assertTrue(!LotinhaResultadoForm::podeLancar('14:00:00', '13:59:59'));
-    });
-
-    test('LotinhaResultadoForm.podeLancar permite quando hora_sorteio é vazia', function () {
-        assertTrue(LotinhaResultadoForm::podeLancar('', '00:00:00'));
-    });
-
     test('LotinhaResultadoForm.assertExtracaoLotinha aceita filtro_banca = 4', function () {
         $GLOBALS['__test_extracao_filtro_banca'] = 4;
         LotinhaResultadoForm::assertExtracaoLotinha(99);

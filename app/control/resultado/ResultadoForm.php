@@ -298,6 +298,10 @@ class ResultadoForm extends TPage
                 
                 // Controla a habilitação dos campos baseado na situação
                 $this->controlFieldsAccess($sorteio->situacao);
+                if ($sorteio->situacao === 'F' && ResultadoCorrecao::permitida()
+                    && ($sorteio->extracao->extracao_instantanea ?? 'N') !== 'S') {
+                    $this->form->addAction('Corrigir resultado', new TAction([$this, 'onCorrigir']), 'fa:wrench orange');
+                }
                 
                 TTransaction::close();
             }
@@ -371,19 +375,15 @@ class ResultadoForm extends TPage
             
             TTransaction::open('permission');
             
-            $sorteio = new MovSorteio($data->sorteio_id);
-            self::exigirNaoInstantaneo($sorteio);
+            $sorteio = ResultadoGravacao::travar($data->sorteio_id);
+            self::exigirSorteioJb($sorteio);
             
             // Verifica se o sorteio ainda está aberto
             if ($sorteio->situacao != 'A') {
                 throw new Exception('Este sorteio já foi encerrado e não pode ser modificado.');
             }
 
-            // Valida hora_sorteio — resultado só pode ser lançado após a hora do sorteio
-            $hora_sorteio = $sorteio->hora_sorteio;
-            if (!empty($hora_sorteio) && date('H:i:s') < $hora_sorteio) {
-                throw new Exception("O sorteio só pode ser lançado após às {$hora_sorteio}");
-            }
+            ResultadoLancamento::exigirHorario($sorteio->data_sorteio, $sorteio->hora_sorteio);
 
             // Usa o campo de texto como fonte principal
             $numeros_string = trim($data->numeros_sorteados ?? '');
@@ -400,9 +400,8 @@ class ResultadoForm extends TPage
                 $numeros_string = implode(',', $numeros);
             }
             
-            $sorteio->numeros_sorteados = $numeros_string;
-            $sorteio->store();
-            
+            ResultadoGravacao::numeros('Lançar', $sorteio, self::validarNumeros($sorteio, $numeros_string), __CLASS__);
+
             TTransaction::close();
             $pos_action = new TAction(['ResultadoList', 'onReload']);
             new TMessage('info', 'Resultado salvo com sucesso!', $pos_action);
@@ -446,16 +445,15 @@ class ResultadoForm extends TPage
         {
             TTransaction::open('permission');
             
-            $sorteio = new MovSorteio($param['sorteio_id']);
-            self::exigirNaoInstantaneo($sorteio);
+            $sorteio = ResultadoGravacao::travar($param['sorteio_id']);
+            self::exigirSorteioJb($sorteio);
             
             // Verifica se o sorteio ainda está aberto
             if ($sorteio->situacao != 'A') {
                 throw new Exception('Este sorteio já foi encerrado e não pode ser modificado.');
             }
             
-            $sorteio->numeros_sorteados = '';
-            $sorteio->store();
+            ResultadoGravacao::numeros('Limpar', $sorteio, '', __CLASS__);
             
             TTransaction::close();
             
@@ -501,16 +499,18 @@ class ResultadoForm extends TPage
         {
             TTransaction::open('permission');
             
-            $sorteio = new MovSorteio($param['sorteio_id']);
-            self::exigirNaoInstantaneo($sorteio);
+            $sorteio = ResultadoGravacao::travar($param['sorteio_id']);
+            self::exigirSorteioJb($sorteio);
             
-            // Verifica se há números sorteados
-            if (empty($sorteio->numeros_sorteados)) {
-                throw new Exception('Não é possível encerrar um sorteio sem números sorteados.');
+            if ($sorteio->situacao != 'A') {
+                throw new Exception('Este sorteio já foi encerrado.');
             }
-            
-            $sorteio->situacao = 'F'; // F = Fechado/Encerrado
-            $sorteio->store();
+
+            // Confere de novo: pode haver resultado gravado antes destas regras.
+            ResultadoLancamento::exigirHorario($sorteio->data_sorteio, $sorteio->hora_sorteio);
+            self::validarNumeros($sorteio, (string) $sorteio->numeros_sorteados);
+
+            ResultadoGravacao::encerrar($sorteio, __CLASS__);
             
             TTransaction::close();
             
@@ -527,12 +527,38 @@ class ResultadoForm extends TPage
     }
 
 
-    /** O sorteio instantâneo sai na venda (trigger); no painel ele é só leitura. */
-    private static function exigirNaoInstantaneo(MovSorteio $sorteio): void
+    /**
+     * Só sorteio do JB, mesmo com sorteio_id forjado no POST. O instantâneo sai na venda (trigger);
+     * no painel ele é só leitura.
+     */
+    private static function exigirSorteioJb(MovSorteio $sorteio): void
     {
         if (($sorteio->extracao->extracao_instantanea ?? 'N') === 'S') {
             throw new Exception('Resultado do sorteio instantâneo não pode ser alterado.');
         }
+        if ((int) ($sorteio->extracao->filtro_banca ?? 0) !== IntJogo::FILTRO_BANCA_JB) {
+            throw new Exception('Extração informada não pertence ao JB.');
+        }
+    }
+
+    /** Todos os prêmios da extração, com 4 dígitos (legado: permitirBotaoSalvar). */
+    private static function validarNumeros(MovSorteio $sorteio, string $numeros): string
+    {
+        return ResultadoLancamento::validarMilhares($numeros, (int) $sorteio->extracao->premiacao_maxima);
+    }
+
+    /** Correção de sorteio encerrado (Master e Administrador): ver ResultadoCorrecao. */
+    public static function onCorrigir($param)
+    {
+        ResultadoCorrecao::dialogo(__CLASS__, $param);
+    }
+
+    public static function onConfirmCorrigir($param)
+    {
+        ResultadoCorrecao::confirmar(__CLASS__, $param, function (MovSorteio $sorteio, string $numeros): string {
+            self::exigirSorteioJb($sorteio);
+            return self::validarNumeros($sorteio, $numeros);
+        });
     }
 
     /**

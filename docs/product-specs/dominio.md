@@ -101,6 +101,28 @@ aceita só 13 dezenas. Lotinha tem modalidades de 17 a 23 dezenas.
 - Dezenas com 2 dígitos: a apuração compara texto (`05` ≠ `5`).
 - Validação: `app/service/jb/CartelaDezenas.php`. Contrato: [api-contract.md](../references/api-contract.md).
 
+## Lançamento de resultado
+
+Vale para o JB (`ResultadoForm`) e para Quininha, Seninha e Lotinha (`*ResultadoForm`). Regras em
+`app/lib/util/ResultadoLancamento.php`; toda gravação passa por `ResultadoGravacao` (trava do sorteio,
+prêmio pago e log). Quem apura os ganhadores são as triggers de `mov_sorteio`.
+
+- **Quando:** só a partir de `data_sorteio + hora_sorteio`, no horário de America/Sao_Paulo.
+- **JB:** exatamente `cad_extracao.premiacao_maxima` milhares de 4 dígitos, como no legado.
+- **Loterias:** 5, 6 ou 15 dezenas distintas de 2 dígitos, de 01 até a maior `qtd_dezenas_grade` das
+  modalidades da banca (`Modalidade::gradeDaBanca`). Repetida daria prêmio errado: a trigger compara
+  conjuntos e ignora duplicatas.
+- **Encerrar** confere tudo de novo (pode haver resultado gravado antes destas regras).
+- **Corrigir sorteio encerrado** (`ResultadoCorrecao`): só Master e Administrador, com motivo
+  obrigatório. Mudar os números reapura os ganhadores; o sorteio continua encerrado.
+- **Prêmio pago trava os números:** com algum prêmio do sorteio já pago
+  (`mov_jb_sorteio.sorteado_pago = 'S'`), trocar, limpar e corrigir são recusados, com o sorteio aberto
+  ou encerrado. O pagamento é possível antes de encerrar.
+- **Log:** lançar, limpar, encerrar e corrigir gravam em `system_change_log` (`operation` =
+  `Resultado`, `columnname` = a ação, `pkvalue` = `sorteio_id`, números em `oldvalue`/`newvalue`; na
+  correção o motivo vai no `newvalue`).
+- Sorteio instantâneo é só leitura no painel.
+
 ## Valor do palpite (`mov_jb_sorteio.valor_palpites`)
 
 `valor_palpites` é o valor de **uma aposta numa colocação**. As triggers

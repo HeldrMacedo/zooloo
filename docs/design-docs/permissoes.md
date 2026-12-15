@@ -51,6 +51,10 @@ Modalidade (`VendedorModComissaoList`/`Form`, grupos 1 e 6) em
   modalidade, resultado de cada jogo), a alteração de data do sorteio, o processamento de
   descarrego e a lista de gerentes.
 
+- Corrigir o resultado de sorteio encerrado (`onCorrigir`/`onConfirmCorrigir` dos `*ResultadoForm`)
+  é só de Master e Administrador: `ResultadoCorrecao` confere `EscopoAcesso::perfil()` no servidor,
+  mesmo que o form seja liberado para outro grupo.
+
 ## Camada 3: dados do Gerente (`EscopoAcesso`)
 
 O Adianti não sabe de quem é cada registro. O escopo do Gerente é:

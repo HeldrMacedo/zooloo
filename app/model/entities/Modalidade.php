@@ -3,6 +3,7 @@
 use Adianti\Database\TCriteria;
 use Adianti\Database\TFilter;
 use Adianti\Database\TRecord;
+use Adianti\Database\TTransaction;
 
 class Modalidade extends TRecord
 {
@@ -67,6 +68,20 @@ class Modalidade extends TRecord
         if ($qtd > CartelaDezenas::MAX_DEZENAS) {
             throw new Exception("Qtd Números ({$qtd}) passa do máximo de " . CartelaDezenas::MAX_DEZENAS . ' dezenas por cartela.');
         }
+    }
+
+    /**
+     * Maior cartela das modalidades da banca (loterias de dezenas): a faixa do resultado é de 01 até
+     * ela. 0 sem modalidade cadastrada. Usa a transação aberta.
+     */
+    public static function gradeDaBanca(int $filtro_banca): int
+    {
+        $stmt = TTransaction::get()->prepare(
+            'SELECT MAX(m.qtd_dezenas_grade) FROM cad_modalidade m
+               JOIN int_jogo j ON j.jogo_id = m.jogo_id WHERE j.filtro_banca = :filtro'
+        );
+        $stmt->execute([':filtro' => $filtro_banca]);
+        return (int) $stmt->fetchColumn();
     }
 
     /** Critério dos combos de configuração: só modalidades de JB (`int_jogo.filtro_banca = 1`). */

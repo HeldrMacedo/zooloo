@@ -26,7 +26,7 @@
 
 | # | Problema | Evidência zooloo | Legado | Correção |
 |---|---|---|---|---|
-| 1 ✔ | **Resultado JB compara só a hora, sem a data.** Às 15h de hoje é possível lançar o sorteio de amanhã das 14h. O sorteio continua vendável e as apostas feitas depois do lançamento nunca são apuradas. A mesma falha existe em Quininha, Seninha e Lotinha (`*ResultadoForm.php:108-114`). | `ResultadoForm.php:384` | `resultadojb.componet.ts:213-230` | Comparar `data_sorteio + hora_sorteio` com o horário atual de America/Sao_Paulo |
+| 1 ✔ | **Resultado JB compara só a hora, sem a data.** Às 15h de hoje é possível lançar o sorteio de amanhã das 14h. O sorteio continua vendável e as apostas feitas depois do lançamento nunca são apuradas. A mesma falha existe em Quininha, Seninha e Lotinha (`*ResultadoForm.php:108-114`). | `ResultadoForm.php:384` | `resultadojb.componet.ts:213-230` | Comparar `data_sorteio + hora_sorteio` com o horário atual de America/Sao_Paulo. **Corrigido em 2026-12-15** ([plano](../exec-plans/completed/2026-12-07-auditoria-resultado.md)) |
 | 2 ✔ | **O "Valor Palpite" da Milhar Moto (jogos 34/35/36) nunca é gravado nem carregado.** O campo se chama `multiplicadorColocacao01` e o atributo é `multiplicador_colocacao_01`, então o `fromArray` descarta o valor. O app recebe 0. | `ModalidadeForm.php:50,131,151`; `Modalidade.php:32` | `modalidade-cadastro.component.html:33-36` | Renomear o campo e chamar o show/hide no `onReload`. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)) |
 | 3 ✔ | **Criar vendedor pelo painel provavelmente falha.** `cad_vendedor.treinamento` é NOT NULL sem default, o campo está comentado no form e nenhum teste cobre a criação com sucesso. | `VendedorForm.php:82,326` | `VendedorService.java:46` (`setTreinamento(false)`) | Gravar `'N'` na criação e criar teste de criação. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)) |
 | 4 ✔ | **O total do rodapé soma só a página (10 linhas)** em 11 relatórios: Apuração, Bilhete, ConsultaVendas, GeralComissão, GeralFinanceiro, MapaApostas, MovimentoExtração, MovimentoVendas Extração/Modalidade/Vendedor e VendasPorSorteio. Só o Descarrego foi corrigido. | `RelatorioPaginacaoHelper.php:11` e o `setTotalFunction` de cada List | Os componentes do legado somam a consulta inteira | `SUM` da consulta sem LIMIT, como no `DescarregoList`. **Corrigido em 2026-12-14** (`fetchTotais`; também `PremiacaoList` e `GeralCaixaJbList`) |
@@ -35,8 +35,8 @@
 | 7 ✔ | **"Área Comissão Modalidade" está no menu e não tem efeito.** Nenhuma trigger, view ou PHP lê `cfg_area_comissao_modalidade`, e o legado escondeu a tela. | `menu.xml:147` | `new-menu.component.html:185-191` (comentado) | Remover do menu e do `system_program`. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)): tela, model e programas apagados; a tabela fica (`tech-debt.md`). |
 | 8 ✔ | **Não existe tela para `cfg_vendedor_mod_comissao`**, a única configuração de comissão que `func_trg_mv_jb_sorteio_comissao` lê. Na prática a comissão é sempre `cad_vendedor.comissao`. | — | `new-menu.component.html:193-200` | Criar a tela "Vendedor Comissão Modalidade" |
 | 9 ✔ | **Palpite Cotado exige exatamente 4 dígitos.** Não dá para cotar centena, dezena ou grupo, que são pagos com prêmio cheio. | `PalpiteCotadoForm.php:61-63,103-106` | `papilte-cotado-update.component.html:22-23` | Validar pelo `int_jogo.tamanho_max` da modalidade |
-| 10 ✔ | **O resultado de Quininha, Seninha e Lotinha aceita dezena repetida e fora da faixa.** Com `05,05,10,20,30`, uma cartela com 4 acertos ganha a quina, porque `@>` ignora duplicatas. O legado tem o mesmo defeito. | `QuininhaResultadoForm.php:90-103` (idem Sen/Lot) | Só a máscara | Recusar repetidas e exigir valores entre 01 e `qtd_dezenas_grade` |
-| 11 | **Sorteio encerrado não pode ser corrigido por ninguém**, em nenhum jogo. Um resultado errado e encerrado deixa ganhadores errados, que só se corrigem por SQL. | `ResultadoForm.php:378,453`; `QuininhaResultadoForm.php:185,223` | `PERM_ALTERAR_SORTEIO_FECHADO` (`resultadojb.componet.ts:139-147`); tela "Avançado" de Qui/Sen/Lot | Ação de correção só para Master e Administrador, com log (decisão de 2026-12-07) |
+| 10 ✔ | **O resultado de Quininha, Seninha e Lotinha aceita dezena repetida e fora da faixa.** Com `05,05,10,20,30`, uma cartela com 4 acertos ganha a quina, porque `@>` ignora duplicatas. O legado tem o mesmo defeito. | `QuininhaResultadoForm.php:90-103` (idem Sen/Lot) | Só a máscara | Recusar repetidas e exigir valores entre 01 e `qtd_dezenas_grade`. **Corrigido em 2026-12-15** ([plano](../exec-plans/completed/2026-12-07-auditoria-resultado.md)) |
+| 11 ✔ | **Sorteio encerrado não pode ser corrigido por ninguém**, em nenhum jogo. Um resultado errado e encerrado deixa ganhadores errados, que só se corrigem por SQL. | `ResultadoForm.php:378,453`; `QuininhaResultadoForm.php:185,223` | `PERM_ALTERAR_SORTEIO_FECHADO` (`resultadojb.componet.ts:139-147`); tela "Avançado" de Qui/Sen/Lot | Ação de correção só para Master e Administrador, com log (decisão de 2026-12-07). **Corrigido em 2026-12-15** ([plano](../exec-plans/completed/2026-12-07-auditoria-resultado.md)) |
 
 ## MÉDIA: validação faltando ou dado inconsistente
 
@@ -46,13 +46,14 @@
   `onConfirmCloseDraw` (que só recusa resultado vazio) conferem a quantidade, então uma extração de
   5 prêmios pode ser encerrada com 3, e quem apostou no 4º ou no 5º nunca é apurado
   (`ResultadoForm.php:389-404,508`; legado `permitirBotaoSalvar` em
-  `resultadojb.componet.ts:395-404`).
+  `resultadojb.componet.ts:395-404`). **Corrigido em 2026-12-15** ([plano](../exec-plans/completed/2026-12-07-auditoria-resultado.md)): salvar e encerrar
+  exigem todos os prêmios.
 - O texto livre do resultado não é validado:
   - `12345` vira `2345` em silêncio;
   - `1234;5678` vira um único prêmio;
   - letras geram erro SQL cru.
 
-  Evidência: `ResultadoForm.php:85-87,389`. Correção: `^\d{4}$` por item.
+  Evidência: `ResultadoForm.php:85-87,389`. Correção: `^\d{4}$` por item. **Corrigido em 2026-12-15** ([plano](../exec-plans/completed/2026-12-07-auditoria-resultado.md)).
 - `QuininhaResultadoForm::onSave` não chama `assertExtracaoQuininha`, enquanto Seninha chama em `:183`. Um POST forjado grava dezenas num sorteio de JB. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)).
 
 ### Modalidade, extração e descarga
@@ -83,7 +84,7 @@ Corrigidos em 2026-12-14 ([plano](../exec-plans/completed/2026-12-07-auditoria-r
 
 ## BAIXA
 
-- Não há log de auditoria de lançar, limpar e encerrar resultado, em nenhum jogo.
+- Não há log de auditoria de lançar, limpar e encerrar resultado, em nenhum jogo. **Corrigido em 2026-12-15** ([plano](../exec-plans/completed/2026-12-07-auditoria-resultado.md)): `system_change_log`.
 - As telas de Qui/Sen/Lot abrem mesmo com `ativo_*` desligado. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)): avisam ao abrir e o `onSave` recusa.
 - O botão Excluir da extração chama um `onDelete` vazio. **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)): botão e método removidos (a FK de `mov_sorteio` impede excluir extração com sorteio, também no legado).
 - O rótulo de `'U'` em `exibe_premiacao` é "Último"; no legado é "NSU". **Corrigido em 2026-12-11** ([plano](../exec-plans/completed/2026-12-07-auditoria-extracao-modalidade.md)); o filtro da `VendedorList` usava valores inexistentes e passou a S/N/U.
@@ -127,7 +128,7 @@ Cotação, comissão e calc 2 a 6 estão em `tech-debt.md` ("Decisões pendentes
 Cada passo virou um plano em `docs/exec-plans/active/` (2026-12-07):
 
 1. Correções rápidas: itens 2, 3, 5 e 7, mais o assert da Quininha ([plano](../exec-plans/completed/2026-12-07-auditoria-correcoes-rapidas.md)).
-2. Resultado: hora com data, mínimo de prêmios ao encerrar, validação do texto livre, dezenas repetidas e correção de sorteio encerrado por Master e Administrador ([plano](../exec-plans/active/2026-12-07-auditoria-resultado.md)).
+2. Resultado: hora com data, mínimo de prêmios ao encerrar, validação do texto livre, dezenas repetidas e correção de sorteio encerrado por Master e Administrador ([plano](../exec-plans/completed/2026-12-07-auditoria-resultado.md)).
 3. Relatórios: total da consulta inteira num helper comum e reescrita do GeralFinanceiro ([plano](../exec-plans/completed/2026-12-07-auditoria-relatorios.md)).
 4. Comissão e cotação: tela "Vendedor Comissão Modalidade" e Palpite Cotado pelo tamanho do jogo ([plano](../exec-plans/completed/2026-12-07-auditoria-comissao-cotacao.md), concluído em 2026-12-09).
 5. Cadastros de gerente, vendedor e usuário ([plano](../exec-plans/completed/2026-12-07-auditoria-cadastros.md)).

@@ -79,6 +79,9 @@
 - `trg_mv_sorteio_verifica_ganhadores` — ao registrar resultado, calcula premiados
 - `trg_mv_sorteio_verifica_ganhadores_lotinha` — versão Lotinha
 - `trg_mv_sorteio_verifica_ganhadores_qui_sen` — versão Quininha/Seninha
+- `trg_mv_sorteio_numeros_sem_nulo` (`func_trg_mv_sorteio_numeros_sem_nulo`, BEFORE INSERT OR UPDATE
+  em `mov_sorteio`) — troca `numeros_sorteados` NULL por `''`. O Adianti grava `''` como NULL, e as
+  triggers de ganhadores comparam com `<>`: com NULL não zeram nem apuram
 - `trg_mv_jb_sorteio_previsao` (`func_trg_mov_jb_sorteio_previsao`, BEFORE INSERT em
   `mov_jb_sorteio`) — `previsao_premio = multiplicador × valor_palpites`
 - `trg_mv_jb_sorteio` (`func_trg_mv_jb_sorteio_atualiza_palpites`) — expande os palpites em
@@ -256,6 +259,11 @@
 - `app/migrations/2026-12-07_triggers_loterias.sql` — versiona `func_trg_mv_sorteio_qui_sen` e
   `func_trg_mv_sorteio_lotinha` (`CREATE OR REPLACE`, cópia do `pg_get_functiondef`, sem mudar a
   apuração). Aplicada em `applications` e `teste` em 2026-12-11; os dois já tinham o mesmo texto.
+- `app/migrations/2026-12-15_mov_sorteio_numeros_sem_nulo.sql` — trigger acima, e acerta os sorteios
+  que já estão NULL (desmarca em `mov_jb_sorteio` os ganhadores não pagos e grava `''`; as marcas por
+  palpite são zeradas no lançamento seguinte). Sem ela, "Limpar" resultado mantém
+  os ganhadores antigos e o lançamento seguinte não apura. Idempotente; aplicada em `applications` e
+  `teste` em 2026-12-15 (nenhuma linha NULL nos dois). Não está no seed `applications.sql`.
 
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`

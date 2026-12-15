@@ -181,7 +181,20 @@ Não mudam sem resposta do negócio.
       data, extração, modalidade e palpite, sem olhar `mov_jb.cancelado` nem `jogou_colocacao_NN`,
       e o histórico (`data_jb_sort_palpite`) ganha linha para essas apostas. Não muda o valor
       descarregado (a consulta ignora canceladas). Decidir com o negócio se restringe.
-- [ ] `ResultadoForm`: verificar o horário limite da extração (data + hora) antes de salvar.
+- [ ] **Desfazer pagamento ao corrigir sorteio:** `ResultadoGravacao` recusa mudar o resultado com
+      prêmio já pago (decisão de 2026-12-07; vale também para sorteio aberto). Resultado errado
+      descoberto depois do primeiro pagamento ainda exige SQL. Falta definir com o negócio o estorno
+      (caixa do dia, coleta) e se o prêmio deveria ser pago só com o sorteio encerrado.
+- [ ] **`VendasPorSorteioList::onSalvarData` altera a data de sorteio encerrado:** a lista só mostra os
+      abertos, mas o salvar não confere `situacao`. Com o `sorteio_id` na URL, Master ou Administrador
+      muda a data de um encerrado e, com ela, o prazo de pagamento do prêmio. Exigir `situacao = 'A'`.
+- [ ] **`mov_jb_sort_palpite.ganhou_premio_total` fica com o valor antigo** quando o palpite deixa de
+      ganhar: as triggers de apuração zeram `ganhou_colocacao_NN`, mas não o total. Nenhuma tela nem o
+      app leem a coluna (o pagamento usa `mov_jb_sorteio`). Zerar junto nas três funções ao versionar
+      `func_trg_mv_sorteio_regular`.
+- [ ] **`ResultadoForm::controlFieldsAccess` não esconde botão nenhum:** procura `btn_save`,
+      `btn_clear` e `btn_close_draw`, mas os botões se chamam `btn_salvar`, `btn_limpar` e
+      `btn_encerrar`. Em sorteio encerrado eles aparecem e o servidor recusa.
 - [ ] **`ParametrosForm::onSave` (campos de versão do app):** `ctype_digit` não dá `trim` antes
       de validar (`" 123"` é recusado), aceita `"0"` como versão mínima/atual válida, e uma
       string de dígitos acima do `int32` passa a validação e quebra no `INSERT` com erro bruto do

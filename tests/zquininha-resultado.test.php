@@ -196,49 +196,6 @@ namespace {
     require_once __DIR__ . '/../app/control/quininha/QuininhaResultadoForm.php';
     require_once __DIR__ . '/../app/control/quininha/QuininhaResultadoList.php';
 
-    test('QuininhaResultadoForm.validarNumerosSorteados aceita 5 dezenas válidas', function () {
-        $result = QuininhaResultadoForm::validarNumerosSorteados('05,12,33,44,77');
-        assertSameValue('05,12,33,44,77', $result);
-    });
-
-    test('QuininhaResultadoForm.validarNumerosSorteados normaliza espaços', function () {
-        $result = QuininhaResultadoForm::validarNumerosSorteados(' 01 , 02 , 03 , 04 , 05 ');
-        assertSameValue('01,02,03,04,05', $result);
-    });
-
-    test('QuininhaResultadoForm.validarNumerosSorteados falha com menos de 5 dezenas', function () {
-        assertThrows(fn() => QuininhaResultadoForm::validarNumerosSorteados('01,02,03,04'), 'exatamente 5 dezenas');
-    });
-
-    test('QuininhaResultadoForm.validarNumerosSorteados falha com mais de 5 dezenas', function () {
-        assertThrows(fn() => QuininhaResultadoForm::validarNumerosSorteados('01,02,03,04,05,06'), 'exatamente 5 dezenas');
-    });
-
-    test('QuininhaResultadoForm.validarNumerosSorteados falha com dezena com 1 dígito', function () {
-        assertThrows(fn() => QuininhaResultadoForm::validarNumerosSorteados('1,02,03,04,05'), '2 dígitos');
-    });
-
-    test('QuininhaResultadoForm.validarNumerosSorteados falha com não-numérico', function () {
-        assertThrows(fn() => QuininhaResultadoForm::validarNumerosSorteados('AA,02,03,04,05'), '2 dígitos');
-    });
-
-    test('QuininhaResultadoForm.validarNumerosSorteados falha com string vazia', function () {
-        assertThrows(fn() => QuininhaResultadoForm::validarNumerosSorteados(''), 'exatamente 5 dezenas');
-    });
-
-    test('QuininhaResultadoForm.podeLancar permite quando hora atual >= hora sorteio', function () {
-        assertTrue(QuininhaResultadoForm::podeLancar('14:00:00', '15:30:00'));
-        assertTrue(QuininhaResultadoForm::podeLancar('14:00:00', '14:00:00'));
-    });
-
-    test('QuininhaResultadoForm.podeLancar bloqueia quando hora atual < hora sorteio', function () {
-        assertTrue(!QuininhaResultadoForm::podeLancar('14:00:00', '13:59:59'));
-    });
-
-    test('QuininhaResultadoForm.podeLancar permite quando hora_sorteio é vazia', function () {
-        assertTrue(QuininhaResultadoForm::podeLancar('', '00:00:00'));
-    });
-
     test('QuininhaResultadoForm.assertExtracaoQuininha aceita filtro_banca = 2', function () {
         $GLOBALS['__test_extracao_filtro_banca'] = 2;
         QuininhaResultadoForm::assertExtracaoQuininha(99);

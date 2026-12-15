@@ -84,34 +84,10 @@ class QuininhaResultadoForm extends TPage
         }
     }
 
-    /**
-     * Valida o formato dos números sorteados ("00,00,00,00,00").
-     * Lança Exception caso o valor seja inválido.
-     */
-    public static function validarNumerosSorteados(?string $numeros): string
+    /** Quantidade, repetidas e faixa da cartela. Usa a transação aberta. */
+    private static function validarNumeros(string $numeros): string
     {
-        $numeros = trim($numeros ?? '');
-        $partes  = array_values(array_filter(explode(',', $numeros), fn($p) => trim($p) !== ''));
-        if (count($partes) !== self::DEZENAS) {
-            throw new Exception('Informe exatamente ' . self::DEZENAS . ' dezenas separadas por vírgula.');
-        }
-        foreach ($partes as $dezena) {
-            if (!preg_match('/^\d{2}$/', trim($dezena))) {
-                throw new Exception('Cada dezena deve ter exatamente 2 dígitos numéricos.');
-            }
-        }
-        return implode(',', array_map('trim', $partes));
-    }
-
-    /**
-     * Verifica se o horário atual já permite o lançamento do resultado.
-     */
-    public static function podeLancar(string $hora_sorteio, string $hora_atual): bool
-    {
-        if (empty($hora_sorteio)) {
-            return true;
-        }
-        return $hora_atual >= $hora_sorteio;
+        return ResultadoLancamento::validarDezenas($numeros, self::DEZENAS, Modalidade::gradeDaBanca(self::FILTRO_BANCA));
     }
 
     public function onSearch($param)
@@ -164,6 +140,9 @@ class QuininhaResultadoForm extends TPage
 
             if ($sorteio->situacao !== 'A') {
                 $this->form->getField('numeros_sorteados')?->setEditable(false);
+                if (ResultadoCorrecao::permitida()) {
+                    $this->form->addAction('Corrigir resultado', new TAction([$this, 'onCorrigir']), 'fa:wrench orange');
+                }
             }
         } catch (Exception $e) {
             TTransaction::rollback();
@@ -182,19 +161,17 @@ class QuininhaResultadoForm extends TPage
 
             TTransaction::open('permission');
             Parametros::exigirJogoLigado(IntJogo::FILTRO_BANCA_QUINHA);
-            $sorteio = new MovSorteio($data->sorteio_id);
+            $sorteio = ResultadoGravacao::travar($data->sorteio_id);
             self::assertExtracaoQuininha($sorteio->extracao_id);
 
             if ($sorteio->situacao !== 'A') {
                 throw new Exception('Este sorteio já foi encerrado.');
             }
 
-            if (!self::podeLancar((string) $sorteio->hora_sorteio, date('H:i:s'))) {
-                throw new Exception("O sorteio só pode ser lançado após às {$sorteio->hora_sorteio}");
-            }
+            ResultadoLancamento::exigirHorario($sorteio->data_sorteio, $sorteio->hora_sorteio);
 
-            $sorteio->numeros_sorteados = self::validarNumerosSorteados($data->numeros_sorteados ?? '');
-            $sorteio->store();
+            $numeros = self::validarNumeros((string) ($data->numeros_sorteados ?? ''));
+            ResultadoGravacao::numeros('Lançar', $sorteio, $numeros, __CLASS__);
             TTransaction::close();
 
             new TMessage('info', 'Resultado salvo com sucesso!');
@@ -221,13 +198,12 @@ class QuininhaResultadoForm extends TPage
     {
         try {
             TTransaction::open('permission');
-            $sorteio = new MovSorteio($param['sorteio_id']);
+            $sorteio = ResultadoGravacao::travar($param['sorteio_id']);
             self::assertExtracaoQuininha($sorteio->extracao_id);
             if ($sorteio->situacao !== 'A') {
                 throw new Exception('Este sorteio já foi encerrado.');
             }
-            $sorteio->numeros_sorteados = '';
-            $sorteio->store();
+            ResultadoGravacao::numeros('Limpar', $sorteio, '', __CLASS__);
             TTransaction::close();
 
             new TMessage('info', 'Resultado limpo com sucesso!');
@@ -253,13 +229,18 @@ class QuininhaResultadoForm extends TPage
     {
         try {
             TTransaction::open('permission');
-            $sorteio = new MovSorteio($param['sorteio_id']);
+            $sorteio = ResultadoGravacao::travar($param['sorteio_id']);
             self::assertExtracaoQuininha($sorteio->extracao_id);
+            if ($sorteio->situacao !== 'A') {
+                throw new Exception('Este sorteio já foi encerrado.');
+            }
             if (empty($sorteio->numeros_sorteados)) {
                 throw new Exception('Não é possível fechar um sorteio sem números sorteados.');
             }
-            $sorteio->situacao = 'F';
-            $sorteio->store();
+            // Confere de novo: pode haver resultado gravado antes destas regras.
+            ResultadoLancamento::exigirHorario($sorteio->data_sorteio, $sorteio->hora_sorteio);
+            self::validarNumeros($sorteio->numeros_sorteados);
+            ResultadoGravacao::encerrar($sorteio, __CLASS__);
             TTransaction::close();
 
             new TMessage('info', 'Sorteio encerrado com sucesso!');
@@ -268,6 +249,20 @@ class QuininhaResultadoForm extends TPage
             TTransaction::rollback();
             new TMessage('error', $e->getMessage());
         }
+    }
+
+    /** Correção de sorteio encerrado (Master e Administrador): ver ResultadoCorrecao. */
+    public static function onCorrigir($param)
+    {
+        ResultadoCorrecao::dialogo(__CLASS__, $param);
+    }
+
+    public static function onConfirmCorrigir($param)
+    {
+        ResultadoCorrecao::confirmar(__CLASS__, $param, function (MovSorteio $sorteio, string $numeros): string {
+            self::assertExtracaoQuininha($sorteio->extracao_id);
+            return self::validarNumeros($numeros);
+        });
     }
 
     public function onClose($param)

@@ -207,7 +207,7 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 
 | Tela | Zooloo | Status | Lógica |
 |---|---|---|---|
-| **Resultado JB** | `ResultadoList` / `ResultadoForm` | **Parcial** | Digitar do 1º até a `premiacao_maxima` da extração (os campos acima dela ficam desabilitados), grupo/bicho, salvar/limpar/encerrar, validar situação `A`. **Faltam:** botão **Sortear** automático (`calculo_id` 2/3/6), prêmios derivados calc 4/5, validação **data+hora** completa (hoje só `H:i:s`), exigir todos os prêmios ao encerrar |
+| **Resultado JB** | `ResultadoList` / `ResultadoForm` | **Parcial** | Digitar do 1º até a `premiacao_maxima` da extração (os campos acima dela ficam desabilitados), grupo/bicho, salvar/limpar/encerrar com log, só depois de data + hora e com todos os prêmios; correção de sorteio encerrado por Master e Administrador. **Faltam:** botão **Sortear** automático (`calculo_id` 2/3/6), prêmios derivados calc 4/5 |
 | **Lotinha** (extr./mod./resultado) | `lotinha/*` | **Implementado** | 15 dezenas; trigger lotinha no DB |
 | **Quininha** | `quininha/*` | **Implementado** | 5 dezenas; prêmios quina/quadra/terno |
 | **Seninha** | `seninha/*` | **Implementado** | 6 dezenas; prêmios sena/quina/quadra |
@@ -218,14 +218,13 @@ Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, 
 | Capacidade | PHP (zooloo) | Banco (trigger) | Faltando |
 |---|---|---|---|
 | Lançar números JB | ✓ | — | — |
-| Validar hora sorteio | parcial* | — | data+hora completa |
+| Validar data + hora do sorteio | ✓ | — | — |
 | Encerrar/limpar sorteio | ✓ | — | — |
+| Corrigir sorteio encerrado | ✓ (Master/Administrador) | ✓ (reapura) | — |
 | Calcular ganhadores | — | ✓ | — |
 | Sortear automático JB | — | — | ✓ |
 | Prêmios derivados calc 4/5 | — | — | ✓ |
 | Lot/Qui/Sen resultado | ✓ | ✓ | UX menor |
-
-\* só compara `H:i:s` do relógio atual, não a data do sorteio.
 
 ---
 
@@ -343,7 +342,6 @@ extração, palpites e valor. Desde 2026-12-14 o rodapé de todos os relatórios
 ### TODOs já conhecidos no projeto
 
 - Ao deixar um Gerente inativo, também deixar o usuário do sistema inativo (parcial na list).
-- `ResultadoForm`: verificar o horário limite da extração antes de permitir salvar (parcial; falta data+hora completa).
 
 Acompanhados em `docs/exec-plans/tech-debt.md`.
 

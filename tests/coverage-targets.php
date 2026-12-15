@@ -25,4 +25,7 @@ return [
     'app/service/jb/PuleParametros.php',
     'app/service/jb/PalpiteJb.php',
     'app/lib/util/Dinheiro.php',
+    'app/lib/util/ResultadoLancamento.php',
+    'app/service/jb/ResultadoGravacao.php',
+    'app/service/jb/ResultadoCorrecao.php',
 ];
