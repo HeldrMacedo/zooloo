@@ -15,11 +15,11 @@ final class JogoInstantaneo
 
     /** Formato do palpite e textos das mensagens: [formato, inválido, repetido]. */
     private const PALPITE = [
-        'MINST' => ['/^\d{4}$/', 'Milhar inválida', 'Milhar repetida'],
-        'CINST' => ['/^\d{3}$/', 'Centena inválida', 'Centena repetida'],
-        'DINST' => ['/^\d{2}$/', 'Dezena inválida', 'Dezena repetida'],
+        'MINST' => ['/^\d{4}\z/', 'Milhar inválida', 'Milhar repetida'],
+        'CINST' => ['/^\d{3}\z/', 'Centena inválida', 'Centena repetida'],
+        'DINST' => ['/^\d{2}\z/', 'Dezena inválida', 'Dezena repetida'],
         // int_grupo.grupo é char(2): o grupo 5 vem como "05".
-        'GINST' => ['/^(0[1-9]|1\d|2[0-5])$/', 'Grupo inválido', 'Grupo repetido'],
+        'GINST' => ['/^(0[1-9]|1\d|2[0-5])\z/', 'Grupo inválido', 'Grupo repetido'],
     ];
 
     /** Quantos palpites diferentes o jogo tem (milhar 0000 a 9999, grupo 01 a 25). */

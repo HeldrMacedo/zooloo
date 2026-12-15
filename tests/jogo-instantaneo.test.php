@@ -37,6 +37,10 @@ test('JogoInstantaneo: recusa palpite fora do formato do jogo', function () {
     assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', ['26']), 'Grupo inválido: 26');
     assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', ['00']), 'Grupo inválido: 00');
     assertThrows(fn () => JogoInstantaneo::validarPalpites('GINST', ['5']), 'Grupo inválido: 5');
+    // A trigger corta o "\n" do fim: passaria pela cotação 0 e pela repetição como outro palpite.
+    foreach (['MINST' => "1234\n", 'CINST' => "123\n", 'DINST' => "12\n", 'GINST' => "05\n"] as $sigla => $p) {
+        assertThrows(fn () => JogoInstantaneo::validarPalpites($sigla, [$p]), 'inválid');
+    }
 });
 
 test('JogoInstantaneo: milhar 0000 é vendida (o sorteio vai de 0000 a 9999)', function () {

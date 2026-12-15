@@ -278,6 +278,8 @@ números e o prêmio. Regras (422 com a mensagem entre aspas):
   modalidade aceita no máximo N palpite(s) por aposta.";
 - colocação de 1 até `cad_modalidade.qtd_premios`: "Colocação inválida: escolha do 1º ao Nº
   prêmio." (ou "escolha só o 1º prêmio.");
+- palpite em `cfg_palpite_cotado` ativo com `cotacao = 0`, como no JB comum: "Número N
+  indisponível";
 - a trava da banca não encontrou sorteio dentro do limite (a aposta sempre premiaria acima dele):
   "Não foi possível fazer o sorteio desta aposta dentro do limite da banca. Diminua o valor ou a
   quantidade de palpites." Nada é gravado.

@@ -175,6 +175,32 @@ test('bilhete instantâneo: quantidade máxima de palpites da modalidade', funct
     }, ['qtd_max_palpites' => 1]);
 });
 
+test('bilhete instantâneo: palpite com cotação 0 é recusado no registrar e no validar', function () {
+    // [jogo, palpite a 0%, palpite a 50%, palpite a 0% com cadastro inativo]
+    foreach ([[22, '1234', '5555', '6666'], [38, '123', '555', '666'], [39, '12', '55', '66'], [40, '05', '15', '25']] as [$jogoId, $zero, $metade, $inativo]) {
+        ji_com_modalidade($jogoId, function (PDO $pdo, int $modalidadeId) use ($zero, $metade, $inativo) {
+            $ids = [];
+            try {
+                $ids[] = bm_inserir_cotado($pdo, $modalidadeId, $zero, 0.00);
+                $ids[] = bm_inserir_cotado($pdo, $modalidadeId, $metade, 50.00);
+                $ids[] = bm_inserir_cotado($pdo, $modalidadeId, $inativo, 0.00, 'N');
+
+                assertThrows(fn () => bji_registrar([bji_item($modalidadeId, [$metade, $zero])]), "Número {$zero} indisponível");
+                $v = BilheteRestService::validar(bji_param([bji_item($modalidadeId, [$zero])]));
+                assertSameValue(false, $v['valido']);
+                assertSameValue("Número {$zero} indisponível", $v['erros'][0]['mensagem']);
+                $qtd = (int) $pdo->query("SELECT COUNT(*) FROM mov_jb_sorteio WHERE modalidade_id = {$modalidadeId}")->fetchColumn();
+                assertSameValue(0, $qtd, 'a recusa não grava nem sorteia');
+
+                $r = bji_registrar([bji_item($modalidadeId, [$metade, $inativo])]);
+                assertSameValue([$metade, $inativo], $r['sorteios'][0]['palpites']);
+            } finally {
+                bm_remover_cotados($pdo, $ids);
+            }
+        });
+    }
+});
+
 test('bilhete instantâneo: trava sem saída vira mensagem para o vendedor e nada é gravado', function () {
     ji_com_modalidade(39, function (PDO $pdo, int $modalidadeId) {
         // 99 dezenas do 1º ao 5º premiam quase sempre (só perde se as 5 milhares terminarem em
