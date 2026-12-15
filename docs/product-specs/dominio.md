@@ -65,7 +65,8 @@ vieram das pules da banca.
 - **Venda:** bilhete separado (não mistura com outros jogos), sem escolher sorteio. Cada item
   ganha um sorteio próprio, com `qtd_premios` milhares. Colocação do 1º até `qtd_premios`.
   Palpites com 4, 3, 2 e 2 dígitos (grupo de 01 a 25); milhares sorteadas de 0000 a 9999. O item
-  não pode cobrir todos os palpites do jogo (sempre ganharia). Exige `chave_idempotencia`.
+  não pode cobrir todos os palpites do jogo (sempre ganharia). Palpite com `cfg_palpite_cotado`
+  ativo a 0% é recusado, como no JB comum. Exige `chave_idempotencia`.
 - **Apuração:** como Milhar, Centena, Dezena e Grupo comuns, sobre as milhares sorteadas. O app
   recebe `numeros_sorteados` e `premio_total` na resposta da venda.
 - **Trava da banca:** por jogo. Se o item ganhar e a soma de prêmios do dia passar do máximo de

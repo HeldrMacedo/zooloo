@@ -853,6 +853,7 @@ class BilheteRestService
             $palpites = JogoInstantaneo::validarPalpites($jogo_info['abreviacao'], $palpites);
             JogoInstantaneo::validarQuantidade(count($palpites), $qtd_max);
             JogoInstantaneo::validarColocacao($col_ini, $col_fim, (int) $jogo_info['qtd_premios']);
+            self::validarSemCotacaoZero($modalidade_id, $jogo_info['abreviacao'], $palpites);
         }
         else
         {
