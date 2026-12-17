@@ -31,7 +31,13 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
-Nenhum.
+Priorizar B1, B2 e B3. O app inicia A1 em paralelo e integra A2 após o contrato de B2.
+
+- [B1 — P1 • Gravação concorrente de vendas (CR-01)](active/2026-12-15-p1-vendas-concorrentes.md)
+- [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](active/2026-12-15-p1-confirmacao-pagamento.md)
+- [B3 — P1 • Configurações de cartela e faixas de prêmio (CR-05)](active/2026-12-15-p1-cartelas-premiacao.md)
+- [B4 — P2 • Venda, descarte e repetição (CR-07, 09, 10, 13, 15)](active/2026-12-15-p2-venda-reenvio-repeticao.md)
+- [B5 — P2 e P3 • Caixa, pós-venda e painel (CR-06, 11, 12, 14, 18)](active/2026-12-15-p2-p3-caixa-painel.md)
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
