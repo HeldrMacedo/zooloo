@@ -16,7 +16,7 @@ class BilheteRestService
     /** Índice único (vendedor_id, chave_idempotencia) de mov_jb. */
     private const INDICE_CHAVE = 'uq_mov_jb_chave_idempotencia';
 
-    /** Primeiro argumento de `pg_advisory_xact_lock(int, int)` da venda por vendedor (70001 é o fechamento, 70002 a coleta). */
+    /** Primeiro argumento de `pg_advisory_xact_lock(int, int)` da venda por vendedor (70001 é o fechamento, 70002 a coleta, 70004 a cota de cancelamento). */
     private const LOCK_NUMERACAO = 70003;
 
     /**
@@ -489,13 +489,20 @@ class BilheteRestService
             );
             if ($erro !== null) throw new BusinessException($erro);
 
-            if (PosVenda::tempoEsgotado($vendedor->pode_cancelar_tempo, $jb['data_hora'], time()))
+            // Contar e gravar sob a mesma trava: dois cancelamentos de bilhetes distintos não leem a
+            // mesma vaga. Dura até o commit/rollback (falha não consome a vaga). Vem antes de qualquer
+            // regra de tempo: o instante só vale depois da espera.
+            $com_cota = (int) $vendedor->pode_cancelar_qtde > 0;
+            if ($com_cota) FechamentoDia::travarCotaCancelamento($conn, (int) $vendedor->vendedor_id);
+            $agora = time();
+
+            if (PosVenda::tempoEsgotado($vendedor->pode_cancelar_tempo, $jb['data_hora'], $agora))
             {
                 throw new BusinessException('Tempo limite para cancelamento esgotado');
             }
 
             // Valida quantidade de cancelamentos do dia
-            if ((int) $vendedor->pode_cancelar_qtde > 0)
+            if ($com_cota)
             {
                 $stmt = $conn->prepare(
                     "SELECT COUNT(*) FROM mov_jb
@@ -505,8 +512,8 @@ class BilheteRestService
                 // Dia local (America/Sao_Paulo), como data_cancelamento é gravada; o banco roda em UTC.
                 $stmt->execute([
                     ':vid'    => $vendedor->vendedor_id,
-                    ':hoje'   => date('Y-m-d'),
-                    ':amanha' => date('Y-m-d', strtotime('+1 day')),
+                    ':hoje'   => date('Y-m-d', $agora),
+                    ':amanha' => date('Y-m-d', strtotime('+1 day', $agora)),
                 ]);
                 $qtde_cancelados = (int) $stmt->fetchColumn();
 
@@ -516,7 +523,7 @@ class BilheteRestService
                 }
             }
 
-            $data_cancelamento = date('Y-m-d H:i:s');
+            $data_cancelamento = date('Y-m-d H:i:s', $agora);
             $conn->prepare(
                 "UPDATE mov_jb SET cancelado = 'S', cancelado_motivo = :motivo, data_cancelamento = :data WHERE jb_id = :id"
             )->execute([':motivo' => $motivo, ':data' => $data_cancelamento, ':id' => $jb_id]);
@@ -796,7 +803,7 @@ class BilheteRestService
                     'bilhete_numero'     => (int)   $r['bilhete_numero'],
                     'data_hora'          =>          $r['data_hora'],
                     'total_bilhete'      => Dinheiro::de($r['total_bilhete'])->paraFloat(),
-                    'comissao_valor'     => Dinheiro::de($r['comissao_valor'])->paraFloat(),
+                    'comissao_valor'     => $vendedor->exibe_comissao === 'S' ? Dinheiro::de($r['comissao_valor'])->paraFloat() : null,
                     'cancelado'          =>          $r['cancelado'],
                     'string_autorizacao' =>          $r['string_autorizacao'],
                     'sorteios_ids'       =>          $r['sorteios_ids'],

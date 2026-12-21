@@ -469,3 +469,87 @@ test('relatórios: filtros de tipo (ConsultaVendas, GeralCaixaJb) e de vendedor 
         fx_limpar_extracao($pdo, $idExtracao);
     }
 });
+
+/** Linhas da GeralFinanceiroList (por nome do pagador) no período, com valores formatados. */
+function rpt_financeiro(array $filtro): array
+{
+    TSession::setValue('GeralFinanceiroList_filter', $filtro);
+    ob_start();
+    try {
+        $page = new GeralFinanceiroList();
+        $page->onReload([]);
+        $grid = (fn() => $this->datagrid)->call($page);
+    } finally {
+        ob_end_clean();
+        TSession::setValue('GeralFinanceiroList_filter', null);
+    }
+    $linhas = [];
+    foreach ($grid->getItems() as $row) {
+        $linhas[$row->vendedor] = ['pagos' => number_format((float) $row->pagos, 2, '.', ''),
+                                   'terceiros' => number_format((float) $row->terceiros, 2, '.', '')];
+    }
+    return $linhas;
+}
+
+test('CR-12: pagamento sem data, de outro dia, de terceiro e de bilhete cancelado aparecem uma vez e batem com o caixa', function () {
+    $pdo = fx_pdo();
+    [$idExtracao, $sorteioId, $modalidadeId] = rpt_sorteio($pdo);
+    try {
+        eg_com_fixture(function (array $f) use ($pdo, $sorteioId, $modalidadeId) {
+            try {
+                foreach ([0, 1] as $i) {
+                    $pdo->prepare('UPDATE cad_vendedor SET usuario_id = ? WHERE vendedor_id = ?')
+                        ->execute([$f['usuarios'][$i], $f['vendedores'][$i]]);
+                }
+                $hoje  = date('Y-m-d');
+                $ontem = date('Y-m-d', strtotime('-1 day'));
+                $pago = fn(?int $quem, string $valor, ?string $em) => [
+                    'sorteado_valor' => $valor, 'sorteado_pago' => 'S', 'sorteado_valor_pago' => $valor,
+                    'pago_em' => $em, 'pago_usuario_id' => $quem === null ? null : $f['usuarios'][$quem],
+                ];
+                // Todas as vendas são do vendedor A. Pagos hoje: 50 (A, hoje), 11 (sem data e sem pagador,
+                // venda de hoje), 20 (B, venda de ontem), 7 (A, bilhete cancelado). 5 sem data, venda de ontem.
+                rpt_venda($pdo, $f, 0, $sorteioId, $modalidadeId, "{$hoje} 09:00:00", '100.00', $pago(0, '50.00', "{$hoje} 12:00:00"));
+                rpt_venda($pdo, $f, 0, $sorteioId, $modalidadeId, "{$hoje} 09:10:00", '10.00', $pago(null, '11.00', null));
+                rpt_venda($pdo, $f, 0, $sorteioId, $modalidadeId, "{$ontem} 09:00:00", '9.00', $pago(1, '20.00', "{$hoje} 13:00:00"));
+                rpt_venda($pdo, $f, 0, $sorteioId, $modalidadeId, "{$ontem} 09:10:00", '8.00', $pago(null, '5.00', null));
+                $cancelado = rpt_venda($pdo, $f, 0, $sorteioId, $modalidadeId, "{$hoje} 09:20:00", '6.00', $pago(0, '7.00', "{$hoje} 14:00:00"));
+                $pdo->exec("UPDATE mov_jb SET cancelado = 'S' WHERE jb_id = {$cancelado}");
+
+                $nomeA = $pdo->query('SELECT nome FROM cad_vendedor WHERE vendedor_id = ' . (int) $f['vendedores'][0])->fetchColumn();
+                $nomeB = $pdo->query('SELECT nome FROM cad_vendedor WHERE vendedor_id = ' . (int) $f['vendedores'][1])->fetchColumn();
+                $area = $f['areas'][0];
+
+                // Usuário repetido em dois vendedores (usuario_id não é único): o pagamento ainda conta uma vez.
+                $pdo->prepare('UPDATE cad_vendedor SET usuario_id = ? WHERE vendedor_id = ?')->execute([$f['usuarios'][1], $f['vendedores'][0]]);
+                $dup = rpt_financeiro(['data_ini' => $hoje, 'data_fim' => $hoje, 'area_id' => $area]);
+                $soma = array_sum(array_map(fn ($l) => (float) $l['pagos'] + (float) $l['terceiros'], $dup));
+                assertSameValue(88.0, $soma, 'sem duplicar com usuário repetido: ' . json_encode($dup));
+                $pdo->prepare('UPDATE cad_vendedor SET usuario_id = ? WHERE vendedor_id = ?')->execute([$f['usuarios'][0], $f['vendedores'][0]]);
+
+                $dia = rpt_financeiro(['data_ini' => $hoje, 'data_fim' => $hoje, 'area_id' => $area]);
+                assertSameValue(['pagos' => '57.00', 'terceiros' => '0.00'], $dia[$nomeA] ?? null, 'A: 50 + 7 (cancelado) ' . json_encode($dia));
+                assertSameValue(['pagos' => '0.00', 'terceiros' => '20.00'], $dia[$nomeB] ?? null, 'B pagou bilhete de A');
+                assertSameValue(['pagos' => '0.00', 'terceiros' => '11.00'], $dia['BANCA'] ?? null, 'sem pagador: BANCA, pelo dia da venda');
+
+                $ontemLinhas = rpt_financeiro(['data_ini' => $ontem, 'data_fim' => $ontem, 'area_id' => $area]);
+                assertSameValue(['pagos' => '0.00', 'terceiros' => '5.00'], $ontemLinhas['BANCA'] ?? null, 'sem data cai no dia da venda');
+                assertSameValue(['pagos' => '0.00', 'terceiros' => '0.00'], $ontemLinhas[$nomeA] ?? null, 'A só vendeu ontem: ' . json_encode($ontemLinhas));
+                assertSameValue(2, count($ontemLinhas), 'o pagamento de B (hoje) não aparece ontem');
+
+                $conn = $pdo;
+                $vend = (object) ['vendedor_id' => $f['vendedores'][0], 'nome' => $nomeA, 'exibe_comissao' => 'S'];
+                assertSameValue(88.0, CaixaResumo::calcular($conn, $vend, $hoje, $hoje)['total_premios_pagos'], 'caixa = painel (57 + 20 + 11)');
+                assertSameValue(5.0, CaixaResumo::calcular($conn, $vend, $ontem, $ontem)['total_premios_pagos']);
+                // Fixture: total_bilhete 0 e comissão 11 (trigger) nos ativos de hoje → saldo do dia = -11 - 88.
+                $c = Coleta::saldos($conn, [$f['vendedores'][0] => $nomeA], $hoje);
+                assertSameValue(-99.0, (float) $c[$f['vendedores'][0]]['saldo_dia'], 'coleta = caixa = painel ' . json_encode($c));
+            } finally {
+                rpt_limpar_vendas($pdo, $f);
+                $pdo->exec('UPDATE cad_vendedor SET usuario_id = NULL WHERE vendedor_id IN (' . implode(',', array_map('intval', $f['vendedores'])) . ')');
+            }
+        });
+    } finally {
+        fx_limpar_extracao($pdo, $idExtracao);
+    }
+});

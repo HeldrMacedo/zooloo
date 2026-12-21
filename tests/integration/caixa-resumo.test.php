@@ -152,3 +152,16 @@ test('rest caixa: total_comissao vem null para quem não pode ver a comissão', 
         assertTrue(is_float(cx_resumo()['total_comissao']), 'com exibe_comissao = S a comissão vem');
     });
 });
+
+test('CR-06: trocar a permissão não altera os totais, só a visibilidade da comissão', function () {
+    $vid = fx_vendedor(fx_pdo())['vendedor_id'];
+    pv_com_flags(['exibe_comissao' => 'S'], function () use ($vid) {
+        $visivel = cx_resumo();
+        fx_pdo()->exec("UPDATE cad_vendedor SET exibe_comissao = 'N' WHERE vendedor_id = {$vid}");
+        $oculto = cx_resumo();
+        assertSameValue(null, $oculto['total_comissao']);
+        foreach (['total_vendido', 'total_cancelado', 'total_liquido', 'total_premios_pagos', 'saldo_liquido'] as $c) {
+            assertSameValue($visivel[$c], $oculto[$c], $c);
+        }
+    });
+});

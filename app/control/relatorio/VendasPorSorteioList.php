@@ -241,14 +241,16 @@ class VendasPorSorteioList extends TPage
                 throw new Exception('Data do sorteio é obrigatória.');
             }
 
-            if (strpos($nova_data, '/') !== false) {
-                $d = \DateTime::createFromFormat('d/m/Y', $nova_data);
-                if (!$d) throw new Exception('Formato de data inválido.');
-                $nova_data = $d->format('Y-m-d');
-            }
+            // Estrito: só dd/mm/aaaa ou aaaa-mm-dd, e a data precisa existir (31/02 não rola para março).
+            $nova_data = self::normalizarData((string) $nova_data);
 
             TTransaction::open('permission');
             $conn = TTransaction::get();
+
+            // Relê e trava o sorteio (mesma trava e ordem do ResultadoGravacao::travar, sem segurar a
+            // venda): quem encerrou em outra conexão já foi confirmado. Duplicidade em paralelo cai no
+            // índice único uq_mov_sorteio_aberto_extracao_data (23505 abaixo).
+            $conn->prepare("SELECT 1 FROM mov_sorteio WHERE sorteio_id = :id FOR NO KEY UPDATE")->execute([':id' => $sorteio_id]);
 
             $stmt = $conn->prepare("SELECT vs.* FROM vw_sorteio vs WHERE vs.sorteio_id = :id LIMIT 1");
             $stmt->execute([':id' => $sorteio_id]);
@@ -256,6 +258,10 @@ class VendasPorSorteioList extends TPage
 
             if (!$sorteio) {
                 throw new Exception('Sorteio não encontrado.');
+            }
+
+            if ($sorteio->situacao !== 'A') {
+                throw new Exception('Este sorteio não está mais aberto e não pode ter a data alterada.');
             }
 
             $nova_data_hora = strtotime($nova_data . ' ' . $sorteio->hora_sorteio);
@@ -272,11 +278,23 @@ class VendasPorSorteioList extends TPage
                 throw new Exception('Já existe sorteio desta extração nessa data.');
             }
 
-            $stmtUpdate = $conn->prepare("UPDATE mov_sorteio SET data_sorteio = :data WHERE sorteio_id = :sorteio_id");
-            $stmtUpdate->execute([
-                ':data'       => $nova_data,
-                ':sorteio_id' => $sorteio_id
-            ]);
+            $stmtUpdate = $conn->prepare(
+                "UPDATE mov_sorteio SET data_sorteio = :data WHERE sorteio_id = :sorteio_id AND situacao = 'A'"
+            );
+            try {
+                $stmtUpdate->execute([
+                    ':data'       => $nova_data,
+                    ':sorteio_id' => $sorteio_id
+                ]);
+            } catch (\PDOException $e) {
+                if ($e->getCode() === '23505') {
+                    throw new Exception('Já existe sorteio desta extração nessa data.');
+                }
+                throw $e;
+            }
+            if ($stmtUpdate->rowCount() !== 1) {
+                throw new Exception('Não foi possível alterar a data: o sorteio mudou. Reabra a edição.');
+            }
 
             TTransaction::close();
 
@@ -288,6 +306,20 @@ class VendasPorSorteioList extends TPage
             TTransaction::rollback();
             new TMessage('error', $e->getMessage());
         }
+    }
+
+    /** `dd/mm/aaaa` ou `aaaa-mm-dd` → `Y-m-d`; recusa o que não for uma data real. */
+    private static function normalizarData(string $texto): string
+    {
+        foreach (['d/m/Y', 'Y-m-d'] as $formato) {
+            $d = \DateTime::createFromFormat('!' . $formato, $texto);
+            $erros = \DateTime::getLastErrors();
+            if ($d && (!$erros || ($erros['warning_count'] === 0 && $erros['error_count'] === 0))
+                && $d->format($formato) === $texto) {
+                return $d->format('Y-m-d');
+            }
+        }
+        throw new Exception('Data inválida. Use dd/mm/aaaa.');
     }
 
     public static function onFecharModal($param = [])

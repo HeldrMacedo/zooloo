@@ -91,7 +91,7 @@ e nesta tabela.
 | `CaixaRestService` | `resumo` | sim (menu → Relatórios) |
 | `FechamentoDiaRestService` | `situacao`, `fechar` | sim (menu → Fechamento do dia) |
 | `ColetaRestService` | `saldos`, `lancamentos`, `lancar`, `excluir` | em desenvolvimento (app: menu → Coleta, só coletor) |
-| `VendedorRestService` | `me` | sim (menu → Conta → Meu perfil); sem vendedor ativo = 422 |
+| `VendedorRestService` | `me` | sim (menu → Conta → Meu perfil); sem vendedor ativo = 422; `comissao` é `null` quando `exibe_comissao <> 'S'` (mesmo campo no `vendedor` do login) |
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não; **fora da allowlist** (404) |
 | `SystemUserRestService`, `SystemUserGroupRestService` | CRUD do template Adianti | não; **fora da allowlist** (404) |
@@ -111,7 +111,8 @@ posterior a `data_fim`, período acima de 93 dias, `dias` fora de 1–93.
 Resposta: `data` (= `data_inicio`), `data_inicio`, `data_fim`, `vendedor_id`, `vendedor_nome`,
 `exibe_comissao` (`S`/`N` — o app esconde comissão quando `N`), `qtde_bilhetes`, `qtde_cancelados`,
 `total_vendido`, `total_cancelado`, `total_liquido`, `total_comissao` (`null` quando
-`exibe_comissao <> 'S'`: quem não vê a comissão não a recebe), `total_premios_pagos`,
+`exibe_comissao <> 'S'`: quem não vê a comissão não a recebe; vale a permissão **atual**, também em
+`FechamentoDiaRestService`), `total_premios_pagos`,
 `saldo_liquido`, `por_extracao[]` (`extracao_id`, `extracao_descricao`, `qtde_bilhetes`,
 `total_vendido`), `por_modalidade[]` (`modalidade_id`, `modalidade`, `sigla`, `qtde_bilhetes`,
 `total_vendido`). Valores em reais, arredondados a 2 casas.
@@ -121,7 +122,8 @@ Fórmulas (`app/service/jb/CaixaResumo.php`): `total_liquido = total_vendido - t
 vem à parte em `total_comissao`.
 
 Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma prêmios **pagos** no período
-(`mov_jb_sorteio.pago_em`; pagamentos antigos, sem data, pela data da venda); `por_extracao` e
+(`mov_jb_sorteio.pago_em`; pagamentos antigos, sem data, pela data da venda — mesma regra da Coleta e do
+Geral Financeiro do painel; conta mesmo se o bilhete foi cancelado depois); `por_extracao` e
 `por_modalidade` só contam bilhetes ativos.
 
 ### `ColetaRestService`
@@ -175,7 +177,10 @@ O dia é sempre hoje em America/Sao_Paulo (data do servidor).
 
 - `situacao` → só leitura. `{ data, fechado, fechado_em, ja_fechado }` (`ja_fechado` = `fechado`).
   Com o dia fechado traz também `resumo`: o **retrato gravado no fechamento** (não é recalculado).
-  É o que a reimpressão do comprovante usa.
+  É o que a reimpressão do comprovante usa. O retrato guarda o valor contábil; na saída, `situacao`
+  e `fechar` aplicam a permissão **atual** (`resumo.exibe_comissao` = perfil de agora e
+  `resumo.total_comissao = null` se `exibe_comissao <> 'S'`). Trocar a permissão não altera totais nem
+  o retrato gravado.
 - `fechar` → idempotente. Body opcional `data` (`YYYY-MM-DD`, o dia que o usuário viu na tela): se
   não for hoje no servidor responde 422 `O dia mudou desde que a tela foi aberta...` e não fecha
   nada. Resposta: a mesma forma de `situacao`, sempre com `resumo` (= `CaixaRestService::resumo` de
@@ -346,7 +351,9 @@ falta o header ou a versão é menor que `cfg_parametros.app_versao_minima` (men
 ### `BilheteRestService::cancelar`
 
 Body: `{ bilhete_id, data: { motivo } }`, de um bilhete do vendedor autenticado, respeitando
-`cad_vendedor.pode_cancelar`, `pode_cancelar_tempo` e `pode_cancelar_qtde`. Resposta
+`cad_vendedor.pode_cancelar`, `pode_cancelar_tempo` e `pode_cancelar_qtde` (a cota diária é contada e gravada sob
+`pg_advisory_xact_lock(70004, vendedor_id)`, pega depois da linha do bilhete e do lock de venda:
+com uma vaga restante só um de dois cancelamentos simultâneos efetiva). Resposta
 `{ jb_id, cancelado, data_cancelamento }`. Regra do estado em `app/service/jb/PosVenda.php`; a linha
 do `mov_jb` é lida com `FOR UPDATE` e o cancelamento usa a mesma trava do fechamento do dia
 (`FechamentoDia::travarVenda`). Erros 422, na ordem:
@@ -373,6 +380,8 @@ Valida, incrementa `mov_jb.reimpressao` e grava `data_reimpressao`. Erros 422, n
 ainda não pago, `pode_reimprimir_sort_naopg`). Bilhete sem prêmio só depende de `pode_reimprimir`.
 
 ### `BilheteRestService::lista`
+
+`comissao_valor` por bilhete é `null` quando `exibe_comissao <> 'S'` (mesma permissão do caixa).
 
 `situacao`: `todos` (padrão), `ativos`, `cancelados` ou `premiados` (não cancelado com algum item
 `sorteado = 'S'`; `total` e paginação contam só esses).

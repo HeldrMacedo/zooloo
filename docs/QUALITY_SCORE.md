@@ -1,7 +1,7 @@
 # Nota de qualidade por área
 
 A (sólido, testado, documentado) a D (frágil, sem teste ou sem versionamento).
-Última revisão: 2026-11-15. Detalhe de paridade: `docs/references/comparativo-allsystem-zooloo.md`.
+Última revisão: 2026-12-21. Detalhe de paridade: `docs/references/comparativo-allsystem-zooloo.md`.
 
 | Área | Nota | Por quê | Próximo passo |
 |---|---|---|---|
@@ -11,6 +11,6 @@ A (sólido, testado, documentado) a D (frágil, sem teste ou sem versionamento).
 | Resultado / premiação | C+ | Geração de sorteios versionada (migration 2026-11-15) e testada; apuração ainda em triggers não versionadas | Versionar schema completo; integração da apuração |
 | Descarrego | B | Paridade com o legado (2026-12-05); 36 testes de integração no banco `teste` | Validar contagem/PDF no navegador |
 | Bilhetinho | D | Stack não implementado | Exec-plan próprio |
-| Relatórios | C+ | Telas existem; correções recentes | Testes de totais |
+| Relatórios | B- | Telas existem; totais e pagamentos (sem data, de terceiro, cancelado) conferidos entre painel, caixa e coleta (CR-12, 2026-12-21) | Reconciliar `GeralCaixaJbList` (data da venda) com o financeiro |
 | Infra / CI | D | Sem CI, sem lint, segredos no código | Ver tech-debt "Crítico" |
 | Base de conhecimento | B | Reorganizada em 2026-10-05; `docs:check` | Agente de doc-gardening |

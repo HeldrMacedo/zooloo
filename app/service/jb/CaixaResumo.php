@@ -68,6 +68,17 @@ final class CaixaResumo
     }
 
     /**
+     * Filtra a saída pela permissão **atual** do vendedor: `exibe_comissao` reflete o perfil de agora
+     * e `total_comissao` vira `null` quando oculto. O retrato gravado no fechamento não é alterado.
+     */
+    public static function aplicarPermissao(array $resumo, ?string $exibe_comissao): array
+    {
+        $resumo['exibe_comissao'] = $exibe_comissao;
+        if ($exibe_comissao !== 'S') $resumo['total_comissao'] = null;
+        return $resumo;
+    }
+
+    /**
      * @param object $vendedor `Vendedor` (precisa de vendedor_id, nome, exibe_comissao)
      */
     public static function calcular(PDO $conn, $vendedor, string $data_inicio, string $data_fim): array

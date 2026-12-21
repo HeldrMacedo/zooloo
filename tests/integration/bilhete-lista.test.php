@@ -26,3 +26,17 @@ test('lista: situacao=premiados traz só premiado não cancelado e conta só ele
         assertTrue(!in_array($cancelado, $ids, true), 'premiado cancelado fora');
     });
 });
+
+test('CR-06: lista esconde comissao_valor de quem não vê a comissão', function () {
+    $lista = fn () => BilheteRestService::lista(['_auth' => ['id' => fx_vendedor(fx_pdo())['usuario_id']], 'por_pagina' => 50])['bilhetes'];
+    pv_com_flags(['exibe_comissao' => 'S'], function () use ($lista) {
+        bi_com_sorteio(function (PDO $pdo, int $sorteioId) use ($lista) {
+            $jb = fd_vender($pdo, $sorteioId)['jb_id'];
+            $linha = array_values(array_filter($lista(), fn ($b) => $b['jb_id'] === $jb))[0];
+            assertTrue(is_float($linha['comissao_valor']), 'autorizado recebe o valor');
+            $pdo->exec("UPDATE cad_vendedor SET exibe_comissao = 'N' WHERE vendedor_id = " . fx_vendedor($pdo)['vendedor_id']);
+            $linha = array_values(array_filter($lista(), fn ($b) => $b['jb_id'] === $jb))[0];
+            assertSameValue(null, $linha['comissao_valor']);
+        });
+    });
+});

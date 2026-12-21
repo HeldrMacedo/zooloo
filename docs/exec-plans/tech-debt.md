@@ -42,10 +42,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] **`SystemUserRestService`/`SystemUserGroupRestService`** e os scripts `rest/*.php` do
   template: fora da allowlist do REST, sem uso. Apagar.
 
-- [ ] **Fechamento do dia (`mov_fechamento_dia`):** só bloqueia **venda**. Cancelamento de bilhete
-      do dia já fechado continua permitido (o comprovante reimpresso é o retrato gravado no
-      fechamento, mas o caixa ao vivo passa a divergir dele) e não há como reabrir o dia sem SQL. Decidir com o negócio: bloquear cancelamento? tela no painel
-      Adianti para reabrir? (o legado reabria por nova autenticação / primeiro login do dia seguinte).
+- [ ] **Fechamento do dia (`mov_fechamento_dia`):** bloqueia venda e cancelamento de bilhete do dia
+      fechado (`PosVenda::motivoNaoCancela`), mas não há como reabrir o dia sem SQL. Decidir com o
+      negócio: tela no painel Adianti para reabrir? (o legado reabria por nova autenticação / primeiro
+      login do dia seguinte).
 
 - [ ] **Trava da banca dos jogos instantâneos compara a previsão, não o prêmio real** (igual ao
       legado, confirmado pelo usuário em 2026-12-05). O "máximo de prêmio por poule"
@@ -128,9 +128,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] `tests/bilhete-palpites-trigger.integration.php` é script solto, fora de `composer check`
       (já usa a regra de data + hora limite). Migrar para `tests/integration/` quando o banco
       `teste` tiver seeds de modalidade (item abaixo).
-- [ ] Seeds para o banco `teste`: hoje os testes de integração criam os próprios dados com `fx_*`
-      (`tests/integration/fixtures.php`), mas o banco não tem modalidade Milhar/Centena etc., então
-      a venda ponta a ponta (`BilheteRestService::registrar`) não tem teste de integração.
 - [ ] **`fx_limpar_extracao` não apaga extração que não é JB.** `func_trg_cad_extracao_validacao`
       (igual ao legado) devolve `NEW`, que é NULL no DELETE, quando `filtro_banca <> 1`: o delete
       vira no-op sem erro. Cada `tests/integration/run.php` deixa ~14 extrações `TESTE-INT-*` de
@@ -138,9 +135,16 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       `EG-*` de execuções interrompidas que quebravam 2 testes; foram apagadas com
       `SET LOCAL session_replication_role = replica` e checagem de órfãos depois. Corrigir o
       fixture (ou a trigger, se o negócio quiser excluir extração de loteria).
-- [ ] **`composer test:integration` estoura o `process-timeout` de 300 s do composer** (a suíte
-      leva mais que isso) e mata o runner no meio, deixando fixtures no banco. Rodar com
-      `php tests/integration/run.php` ou pôr `"process-timeout": 0` no `config` do `composer.json`.
+- [ ] **`composer test:integration`/`composer check` estouram o `process-timeout` de 300 s do composer**
+      (a suíte leva ~12 min) e matam o runner no meio, deixando fixtures no banco. Rodar com
+      `COMPOSER_PROCESS_TIMEOUT=0`; manter o registro até uma execução integral limpa sem a variável
+      ou com `"process-timeout": 0` no `config` do `composer.json`.
+- [ ] **Pagamento sem `pago_em` (histórico) conta no dia da venda (CR-12, 2026-12-21).** Vale para
+      `CaixaResumo`, `Coleta` e `GeralFinanceiroList` (que antes o omitia, como o legado). O legado
+      Java não conta esses pagamentos; sem pagador conhecido, o painel os mostra na linha `BANCA`.
+      Pagamento de bilhete cancelado depois também conta (o dinheiro saiu). `GeralCaixaJbList` segue
+      por data da venda e **exclui** bilhete cancelado (inclusive o prêmio já pago dele); por isso difere
+      do Geral Financeiro nos prêmios pagos de dias anteriores e nos de bilhete cancelado depois.
 - [ ] `tests/rest-endpoints-contract.test.php` confere que o `unset($request['_auth'],
       $request['_app_versao'])` existe (duas asserções com o mesmo literal), mas não que ele vem
       antes de `$request['_app_versao'] = AppVersao::lerHeader($headers)`. Trocar por uma
@@ -225,10 +229,6 @@ Não mudam sem resposta do negócio.
       (trigger só BEFORE INSERT) precisa ser atualizado junto.
 - [ ] `validarLimitePalpite` compara o limite com o valor digitado; confirmar no legado se o
       limite é sobre o valor digitado, o total do item ou `valor_palpites`.
-- [ ] `BilheteRestService::lista` aceita `situacao=premiados` (comentário no código) mas não
-      filtra: devolve todos. O app (`app-zooloo`, aba Bilhetes) não oferece o filtro por isso.
-      Implementar (`EXISTS` em `mov_jb_sorteio` com `sorteado = 'S'`, bilhete não cancelado) com
-      teste de integração e documentar em `api-contract.md`.
 - [ ] Coleta (`Coleta.php`): (a) `mov_caixa.anterior` é sempre 0 (trigger herdada do legado busca o
       "último caixa" na mesma data; o saldo da Coleta não usa esse campo); (b) pontos inativos saem
       da carteira mesmo com saldo a recolher; (c) `saldos` agrega `mov_jb` desde

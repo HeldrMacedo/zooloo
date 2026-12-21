@@ -282,7 +282,7 @@ extração, palpites e valor. Desde 2026-12-14 o rodapé de todos os relatórios
 |---|---|---|---|
 | Geral Extração JB | `MovimentoExtracaoList` | **Parcial** | Quebra **área** vs legado **vendedor** |
 | Geral Caixa JB | `GeralCaixaJbList` | **Parcial** | Filtro de área e Gerente sem erro de coluna ambígua (2026-12-11). Filtro de tipo (`filtro_banca`) e linha de total desde 2026-12-14. Prêmio pago ainda pela data da venda (`tech-debt.md`); menu rotulado de forma confusa (“Movimento Geral Financeiro”) |
-| Geral Financeiro | `GeralFinanceiroList` | **Implementado** (2026-12-14) | Fórmula do legado: vendas pela data da venda; prêmios pela data do pagamento (`mov_jb_sorteio.pago_em`), na linha de quem pagou (`pago_usuario_id`, “BANCA” se não foi vendedor), separando pagos e de terceiros. Agrupa por vendedor (id), não por nome |
+| Geral Financeiro | `GeralFinanceiroList` | **Implementado** (2026-12-14) | Fórmula do legado: vendas pela data da venda; prêmios pela data do pagamento (`mov_jb_sorteio.pago_em`), na linha de quem pagou (`pago_usuario_id`, “BANCA” se não foi vendedor), separando pagos e de terceiros. Agrupa por vendedor (id), não por nome. Desvio do legado (CR-12, 2026-12-21): pagamento sem `pago_em` conta no dia da venda e pagamento de bilhete cancelado depois também conta (igual a `CaixaResumo` e `Coleta`) |
 | Geral Comissão | `GeralComissaoList` | **Implementado** | Modos vendedor/área; gaps de perfil |
 | Vendas por Modalidade | `MovimentoVendasModalidadeList` | **Parcial** | Agrupamento **invertido** vs service Java. Filtro de vendedor e combos em ordem alfabética desde 2026-12-14 |
 | Vendas por Vendedor | `MovimentoVendasVendedorList` | **Parcial** | Dimensão diferente do legado |

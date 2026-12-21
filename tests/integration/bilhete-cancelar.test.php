@@ -92,3 +92,103 @@ test('cancelar: dia já fechado pelo vendedor é recusado', function () {
         assertSameValue('N', bc_cancelado($pdo, $jbId));
     });
 });
+
+// ─── CR-14: cota diária de cancelamento sob concorrência ───
+
+/** Cancelamentos de hoje (data local, como a gravação) do vendedor de teste. */
+function bc_cancelados_hoje(PDO $pdo): int
+{
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM mov_jb WHERE vendedor_id = ? AND cancelado = 'S' AND data_cancelamento >= ? AND data_cancelamento < ?");
+    $stmt->execute([fx_vendedor($pdo)['vendedor_id'], fx_hoje(), fx_hoje(1)]);
+    return (int) $stmt->fetchColumn();
+}
+
+/** Dois bilhetes do vendedor de teste, com $vagas cancelamentos sobrando hoje (0 = sem limite). */
+function bc_com_dois_bilhetes(int $vagas, callable $fn): void
+{
+    $qtde = $vagas > 0 ? bc_cancelados_hoje(fx_pdo()) + $vagas : 0;
+    pv_com_flags(['pode_cancelar' => 'S', 'pode_cancelar_tempo' => '00:00:00', 'pode_cancelar_qtde' => $qtde], function () use ($fn) {
+        bi_com_sorteio(function (PDO $pdo, int $sorteioId) use ($fn) {
+            $fn($pdo, fd_vender($pdo, $sorteioId)['jb_id'], fd_vender($pdo, $sorteioId)['jb_id']);
+        });
+    });
+}
+
+/**
+ * Segura o lock exclusivo do fechamento, dispara os cancelamentos em processos à parte, espera todos
+ * bloquearem e solta junto: é o momento em que contar e gravar corre em paralelo. Devolve as respostas.
+ */
+function bc_cancelar_juntos(PDO $pdo, array $jbIds): array
+{
+    $v = fx_vendedor($pdo);
+    $c = fd_outra_conexao();
+    $filhos = [];
+    $c->beginTransaction();
+    try {
+        FechamentoDia::travarFechamento($c, $v['vendedor_id']);
+        foreach ($jbIds as $jbId) {
+            $filhos[] = cc_iniciar([
+                '__metodo' => 'cancelar', '_auth' => ['id' => $v['usuario_id']],
+                'bilhete_id' => $jbId, 'data' => ['motivo' => 'Cliente desistiu'],
+            ]);
+        }
+        cc_esperar($pdo, $filhos, 70001, $v['vendedor_id'], 2, count($jbIds));
+        $c->commit();
+    } catch (Throwable $e) {
+        foreach ($filhos as $f) cc_encerrar($f);
+        $c->rollBack();
+        throw $e;
+    }
+    return array_map('cc_colher', $filhos);
+}
+
+test('CR-14: com uma vaga, dois cancelamentos simultâneos de bilhetes distintos efetivam só um', function () {
+    bc_com_dois_bilhetes(1, function (PDO $pdo, int $a, int $b) {
+        $antes = bc_cancelados_hoje($pdo);
+        $r = bc_cancelar_juntos($pdo, [$a, $b]);
+        $ok = array_values(array_filter($r, fn ($x) => $x['ok']));
+        $erro = array_values(array_filter($r, fn ($x) => !$x['ok']));
+        assertSameValue(1, count($ok), 'exatamente um efetiva: ' . json_encode($r));
+        assertContainsText('Limite diário de cancelamentos atingido', $erro[0]['erro']);
+        assertSameValue(1, (int) $pdo->query("SELECT COUNT(*) FROM mov_jb WHERE jb_id IN ({$a}, {$b}) AND cancelado = 'S'")->fetchColumn());
+        assertSameValue(1, bc_cancelados_hoje($pdo) - $antes, 'só uma vaga consumida');
+    });
+});
+
+test('CR-14: cota ilimitada (0) cancela os dois simultâneos', function () {
+    bc_com_dois_bilhetes(0, function (PDO $pdo, int $a, int $b) {
+        $r = bc_cancelar_juntos($pdo, [$a, $b]);
+        assertSameValue([true, true], array_column($r, 'ok'), json_encode($r));
+    });
+});
+
+test('CR-14: falha de negócio não consome a vaga e cancelamento de ontem não conta hoje', function () {
+    bc_com_dois_bilhetes(1, function (PDO $pdo, int $a, int $b) {
+        $antes = bc_cancelados_hoje($pdo);
+        $pdo->exec("UPDATE mov_jb_sorteio SET sorteado = 'S', sorteado_valor = 10, sorteado_pago = 'S' WHERE jb_id = {$a}");
+        assertThrows(fn () => bc_cancelar($a), 'prêmio pago');
+        assertSameValue($antes, bc_cancelados_hoje($pdo), 'recusa não consome a vaga');
+        // Cancelamento de ontem do mesmo vendedor: outra data, não ocupa a vaga de hoje.
+        $pdo->prepare("UPDATE mov_jb SET cancelado = 'S', data_cancelamento = ? WHERE jb_id = ?")->execute([fx_hoje(-1) . ' 12:00:00', $a]);
+        assertSameValue($antes, bc_cancelados_hoje($pdo), 'cancelamento de ontem não conta hoje');
+        assertSameValue(true, bc_cancelar($b)['cancelado'], 'a vaga de hoje estava livre');
+        assertSameValue($antes + 1, bc_cancelados_hoje($pdo));
+    });
+});
+
+test('CR-14: a trava da cota é por vendedor e não bloqueia a venda', function () {
+    $v = fx_vendedor(fx_pdo())['vendedor_id'];
+    $a = fd_outra_conexao();
+    $b = fd_outra_conexao();
+    $a->beginTransaction();
+    $b->beginTransaction();
+    try {
+        FechamentoDia::travarCotaCancelamento($a, $v);
+        assertSameValue(false, (bool) $b->query('SELECT pg_try_advisory_xact_lock(70004, ' . $v . ')')->fetchColumn(), 'mesmo vendedor espera');
+        assertSameValue(true, (bool) $b->query('SELECT pg_try_advisory_xact_lock(70004, ' . ($v + 1) . ')')->fetchColumn(), 'outro vendedor segue');
+        assertSameValue(true, (bool) $b->query("SELECT pg_try_advisory_xact_lock_shared(70001, {$v})")->fetchColumn(), 'venda segue');
+    } finally {
+        $a->rollBack();
+        $b->rollBack();
+    }
+});

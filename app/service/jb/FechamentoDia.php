@@ -17,6 +17,9 @@ final class FechamentoDia
     /** Primeiro argumento de `pg_advisory_xact_lock(int, int)`: espaço de chaves do fechamento. */
     private const LOCK_NAMESPACE = 70001;
 
+    /** Espaço de chaves da cota diária de cancelamento (por vendedor). */
+    private const LOCK_NAMESPACE_COTA_CANCELAMENTO = 70004;
+
     public static function travarVenda(PDO $conn, int $vendedor_id): void
     {
         $stmt = $conn->prepare('SELECT pg_advisory_xact_lock_shared(:ns, :vid)');
@@ -27,6 +30,17 @@ final class FechamentoDia
     {
         $stmt = $conn->prepare('SELECT pg_advisory_xact_lock(:ns, :vid)');
         $stmt->execute([':ns' => self::LOCK_NAMESPACE, ':vid' => $vendedor_id]);
+    }
+
+    /**
+     * Serializa cancelamentos do mesmo vendedor entre a contagem do dia e a gravação, para a cota
+     * diária não passar do limite. Pegar **depois** de `travarVenda` e da linha do bilhete; nada
+     * mais espera por esta trava, então não cria ciclo. Vendas e outros vendedores não são afetados.
+     */
+    public static function travarCotaCancelamento(PDO $conn, int $vendedor_id): void
+    {
+        $stmt = $conn->prepare('SELECT pg_advisory_xact_lock(:ns, :vid)');
+        $stmt->execute([':ns' => self::LOCK_NAMESPACE_COTA_CANCELAMENTO, ':vid' => $vendedor_id]);
     }
 
     public static function diaFechado(PDO $conn, int $vendedor_id, ?string $data = null): bool

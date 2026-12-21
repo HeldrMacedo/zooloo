@@ -172,8 +172,9 @@ class GeralFinanceiroList extends TPage
 
             // Tipo, área e escopo valem para as duas partes; cada parte tem os próprios parâmetros
             // (sufixo; o escopo já gera nomes novos a cada chamada).
-            $filtros = function (array &$params, string $s) use ($filter): array {
-                $where = ["jb.cancelado = 'N'"];
+            // `$apenasAtivos`: vendas ignoram bilhete cancelado; pagamento conta sempre (o dinheiro saiu).
+            $filtros = function (array &$params, string $s, bool $apenasAtivos = true) use ($filter): array {
+                $where = $apenasAtivos ? ["jb.cancelado = 'N'"] : ['TRUE'];
                 if (!empty($filter['tipo']) && (int) $filter['tipo'] > 0) {
                     $where[] = "ij.filtro_banca = :filtro{$s}";
                     $params[":filtro{$s}"] = (int) $filter['tipo'];
@@ -192,6 +193,8 @@ class GeralFinanceiroList extends TPage
             // Legado (GeralFinanceiroService.java:38-82): vendas pela data da venda; prêmios pela
             // data do pagamento, na linha de quem pagou ('BANCA' se não foi um vendedor). "Pagos" é o
             // que o próprio vendedor pagou; "terceiros", o que pagou de bilhete de outro.
+            // Desvio do legado (CR-12): pagamento sem data (histórico) conta no dia da venda, como no
+            // CaixaResumo e na Coleta, em vez de sumir; e conta mesmo com o bilhete cancelado depois.
             // Agrupa por id (o legado compara nome): nome repetido não junta vendedores.
             $sql = "
                 SELECT vendedor,
@@ -223,8 +226,15 @@ class GeralFinanceiroList extends TPage
                     JOIN mov_jb jb ON jb.jb_id = js.jb_id
                     JOIN cad_modalidade cm ON cm.modalidade_id = js.modalidade_id
                     JOIN int_jogo ij ON ij.jogo_id = cm.jogo_id
-                    LEFT JOIN cad_vendedor pag ON pag.usuario_id = js.pago_usuario_id
-                    WHERE js.pago_em >= :data_inicio2 AND js.pago_em < :data_fim2 AND " . implode(' AND ', $filtros($params, '2')) . "
+                    -- usuario_id não é único em cad_vendedor: um pagador só por pagamento (o dono do bilhete, se
+                    -- o usuário for dele; senão o menor id), para o valor nunca contar em duas linhas.
+                    LEFT JOIN LATERAL (
+                        SELECT p.vendedor_id, p.nome FROM cad_vendedor p WHERE p.usuario_id = js.pago_usuario_id
+                        ORDER BY (p.vendedor_id = jb.vendedor_id) DESC, p.vendedor_id LIMIT 1
+                    ) pag ON TRUE
+                    WHERE js.sorteado_pago = 'S'
+                      AND COALESCE(js.pago_em, jb.data_hora) >= :data_inicio2 AND COALESCE(js.pago_em, jb.data_hora) < :data_fim2
+                      AND " . implode(' AND ', $filtros($params, '2', false)) . "
                 ) x
                 GROUP BY vendedor_id, vendedor
                 ORDER BY vendedor, vendedor_id

@@ -196,3 +196,12 @@ programas do grupo (como `PA_GERENTE`). Se houver escopo ou somente leitura, tes
 **8. Entrar de novo.** Quem já estava logado só vê as telas novas depois de sair e entrar.
 
 Tela nova num perfil que já existe segue o checklist "Tela nova" do [ARCHITECTURE.md](../../ARCHITECTURE.md).
+
+## Comissão visível ao vendedor (`exibe_comissao`)
+
+A permissão vale na **saída** da API, na hora da resposta: com `exibe_comissao <> 'S'`,
+`CaixaRestService::resumo`, `FechamentoDiaRestService::situacao`/`fechar` e `VendedorRestService::me`
+devolvem `total_comissao`/`comissao` nulos (e o login, `vendedor.comissao`). O retrato gravado no
+fechamento do dia e os totais não mudam quando a permissão troca. Gerente na lista de gerentes:
+o filtro de área usa o vínculo ativo em `cfg_coletor_area` (principal ou secundária), não a área
+principal de `cad_coletor`.

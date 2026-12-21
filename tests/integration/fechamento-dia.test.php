@@ -274,3 +274,39 @@ test('concorrência: retry com a chave de um bilhete gravado durante a espera de
         }
     });
 });
+
+test('CR-06: fechar e situacao aplicam a permissão atual; o retrato gravado não muda', function () {
+    pv_com_flags(['exibe_comissao' => 'S'], function () {
+        fd_com_dia_limpo(function () {
+            $vid = fx_vendedor(fx_pdo())['vendedor_id'];
+            $f = FechamentoDiaRestService::fechar(['_auth' => fd_auth()]);
+            assertTrue(is_float($f['resumo']['total_comissao']), 'autorizado recebe o valor');
+            $gravado = fx_pdo()->query("SELECT resumo FROM mov_fechamento_dia WHERE vendedor_id = {$vid}")->fetchColumn();
+
+            fx_pdo()->exec("UPDATE cad_vendedor SET exibe_comissao = 'N' WHERE vendedor_id = {$vid}");
+            $s = FechamentoDiaRestService::situacao(['_auth' => fd_auth()]);
+            assertSameValue(null, $s['resumo']['total_comissao'], 'situacao oculta');
+            assertSameValue('N', $s['resumo']['exibe_comissao']);
+            $b = FechamentoDiaRestService::fechar(['_auth' => fd_auth()]);
+            assertSameValue(null, $b['resumo']['total_comissao'], 'fechar idempotente oculta');
+            assertSameValue($gravado, fx_pdo()->query("SELECT resumo FROM mov_fechamento_dia WHERE vendedor_id = {$vid}")->fetchColumn(), 'retrato intacto');
+
+            fx_pdo()->exec("UPDATE cad_vendedor SET exibe_comissao = 'S' WHERE vendedor_id = {$vid}");
+            $s2 = FechamentoDiaRestService::situacao(['_auth' => fd_auth()]);
+            assertSameValue($f['resumo']['total_comissao'], $s2['resumo']['total_comissao'], 'reautorizado recebe o valor original');
+            assertSameValue('S', $s2['resumo']['exibe_comissao']);
+        });
+    });
+});
+
+test('CR-06: fechar com comissão oculta já responde null mas grava o valor real', function () {
+    pv_com_flags(['exibe_comissao' => 'N'], function () {
+        fd_com_dia_limpo(function () {
+            $vid = fx_vendedor(fx_pdo())['vendedor_id'];
+            $f = FechamentoDiaRestService::fechar(['_auth' => fd_auth()]);
+            assertSameValue(null, $f['resumo']['total_comissao']);
+            $gravado = json_decode((string) fx_pdo()->query("SELECT resumo FROM mov_fechamento_dia WHERE vendedor_id = {$vid}")->fetchColumn(), true);
+            assertTrue(is_numeric($gravado['total_comissao']), 'retrato guarda o valor contábil');
+        });
+    });
+});

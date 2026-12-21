@@ -46,7 +46,9 @@ class GerenteList extends TStandardList
         parent::setDefaultOrder('nome');
         parent::addFilterField('coletor_id', '=', 'coletor_id');
         parent::addFilterField('nome', 'like', 'nome');
-        parent::addFilterField('area_id', '=', 'area_id');
+        // Vínculo ativo em cfg_coletor_area (principal ou secundária); cad_coletor.area_id é só a "principal".
+        parent::addFilterField('coletor_id', 'IN', 'area_id', fn ($area) =>
+            '(SELECT coletor_id FROM cfg_coletor_area WHERE ativo AND area_id = ' . (int) $area . ')');
         parent::addFilterField('ativo', '=', 'ativo');
 
         // Gerente só vê o próprio cadastro.

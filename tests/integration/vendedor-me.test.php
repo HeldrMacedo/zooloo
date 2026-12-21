@@ -23,3 +23,16 @@ test('rest vendedor: usuário sem vendedor ativo recebe BusinessException (mensa
     assertTrue($e instanceof BusinessException, 'BusinessException');
     assertContainsText('cadastro de vendedor ativo', $e->getMessage());
 });
+
+test('CR-06: me devolve comissao null quando exibe_comissao <> S e o valor quando S', function () {
+    $v = fx_vendedor(fx_pdo());
+    pv_com_flags(['exibe_comissao' => 'N'], function () use ($v) {
+        $r = VendedorRestService::me(['_auth' => ['id' => $v['usuario_id']]]);
+        assertSameValue(null, $r['comissao']);
+        assertSameValue('N', $r['exibe_comissao']);
+    });
+    pv_com_flags(['exibe_comissao' => 'S'], function () use ($v) {
+        $r = VendedorRestService::me(['_auth' => ['id' => $v['usuario_id']]]);
+        assertTrue(is_float($r['comissao']), 'autorizado recebe a comissão');
+    });
+});

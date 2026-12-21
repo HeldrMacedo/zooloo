@@ -29,9 +29,7 @@ class CaixaRestService
             TTransaction::close();
 
             // Quem não vê a comissão não a recebe (o fechamento do dia grava de qualquer forma).
-            if ($vendedor->exibe_comissao !== 'S') $resumo['total_comissao'] = null;
-
-            return $resumo;
+            return CaixaResumo::aplicarPermissao($resumo, $vendedor->exibe_comissao);
         }
         catch (Exception $e)
         {

@@ -150,7 +150,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
             'area_id'       => isset($v->area_id) ? (int) $v->area_id : null,
             'coletor_id'    => isset($v->coletor_id) ? (int) $v->coletor_id : null,
             'nome'          => $v->nome,
-            'comissao'      => isset($v->comissao) ? (float) $v->comissao : 0.0,
+            'comissao'      => ($v->exibe_comissao ?? 'N') === 'S' ? (float) ($v->comissao ?? 0) : null,
             'limite_venda'  => isset($v->limite_venda) ? (float) $v->limite_venda : 0.0,
             'tipo_limite'   => $v->tipo_limite ?? null,
             'treinamento'   => $v->treinamento ?? 'N',

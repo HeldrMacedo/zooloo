@@ -277,3 +277,52 @@ test('VendedorForm: salvar preserva os outros grupos do usuário', function () {
         }
     });
 });
+
+/** Gerentes (coletor_id) que a busca da GerenteList devolve para a área, com o filtro do formulário. */
+function cad_gerentes_da_area(int $area): array
+{
+    $post = $_POST;
+    $_POST = ['area_id' => (string) $area];
+    ob_start();
+    try {
+        $page = new GerenteList();
+        $page->onSearch();
+        $grid = (fn () => $this->datagrid)->call($page);
+        $ids = array_map(fn ($o) => (int) $o->coletor_id, $grid->getItems());
+    } finally {
+        ob_end_clean();
+        $_POST = $post;
+        foreach (array_keys($_SESSION ?? []) as $k) {
+            if (strpos((string) $k, 'Gerente_filter') === 0 || strpos((string) $k, 'GerenteList_filter') === 0) {
+                unset($_SESSION[$k]);
+            }
+        }
+    }
+    sort($ids);
+    return $ids;
+}
+
+test('CR-18: GerenteList filtra por vínculo ativo de área (principal, secundária) e ignora vínculo inativo', function () {
+    eg_com_fixture(function (array $f) {
+        $pdo = fx_pdo();
+        [$ga, $gb] = $f['gerentes'];
+        [$aa, $ab] = $f['areas'];
+        $extra = eg_id('cad_area', 'area_id');
+        $pdo->prepare("INSERT INTO cad_area (area_id, descricao, ativo) VALUES (?, ?, 'S')")->execute([$extra, 'CR18-AREA-' . uniqid()]);
+        try {
+            $pdo->prepare("INSERT INTO cfg_coletor_area (coletor_id, area_id, ativo, nome) VALUES (?, ?, true, 'CR18')")->execute([$ga, $extra]);
+            eg_como($f['admin'], function () use ($ga, $gb, $aa, $ab, $extra, $pdo) {
+                assertSameValue([$ga], cad_gerentes_da_area($aa), 'área principal');
+                assertSameValue([$ga], cad_gerentes_da_area($extra), 'área secundária, uma vez só');
+
+                // Vínculo inativo: a área continua sendo a "principal" em cad_coletor, mas não vale.
+                $pdo->exec("UPDATE cfg_coletor_area SET ativo = false WHERE coletor_id = {$gb} AND area_id = {$ab}");
+                assertSameValue([], cad_gerentes_da_area($ab), 'vínculo inativo não aparece');
+                assertSameValue([$ga], cad_gerentes_da_area($aa), 'o outro segue');
+            });
+        } finally {
+            $pdo->prepare('DELETE FROM cfg_coletor_area WHERE area_id = ?')->execute([$extra]);
+            $pdo->prepare('DELETE FROM cad_area WHERE area_id = ?')->execute([$extra]);
+        }
+    });
+});

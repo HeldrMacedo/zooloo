@@ -36,7 +36,10 @@ class FechamentoDiaRestService
             $r = self::montar($hoje, $fechamento['fechado_em'] ?? null, $fechamento !== null);
             if ($fechamento !== null)
             {
-                $r['resumo'] = $fechamento['resumo'] ?? CaixaResumo::calcular($conn, $vendedor, $hoje, $hoje);
+                $r['resumo'] = CaixaResumo::aplicarPermissao(
+                    $fechamento['resumo'] ?? CaixaResumo::calcular($conn, $vendedor, $hoje, $hoje),
+                    $vendedor->exibe_comissao
+                );
             }
             TTransaction::close();
 
@@ -87,10 +90,15 @@ class FechamentoDiaRestService
                 $resumo = CaixaResumo::calcular($conn, $vendedor, $hoje, $hoje);
                 FechamentoDia::gravarResumo($conn, $vendedor_id, $hoje, $resumo);
             }
+
+            // A trava pode ter esperado vendas: a permissão vale a de agora, não a de antes da espera.
+            $exibe = $conn->prepare('SELECT exibe_comissao FROM cad_vendedor WHERE vendedor_id = :id');
+            $exibe->execute([':id' => $vendedor_id]);
+            $exibe_comissao = $exibe->fetchColumn() ?: null;
             TTransaction::close();
 
             $r = self::montar($hoje, $fechamento['fechado_em'], !$fechou);
-            $r['resumo'] = $resumo;
+            $r['resumo'] = CaixaResumo::aplicarPermissao($resumo, $exibe_comissao);
             return $r;
         }
         catch (Exception $e)
