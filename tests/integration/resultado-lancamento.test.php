@@ -231,17 +231,21 @@ test('resultado JB: extração sem premiação máxima não encerra sem números
     });
 });
 
-test('pagamento de prêmio: espera a correção em andamento e paga todos os ganhadores novos', function () {
+test('pagamento de prêmio: espera a correção em andamento; versão antiga não paga e nova consulta paga todos', function () {
     bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
         $b = pp_vender2($pdo, $sorteioId);
         pp_premiar($pdo, pp_ids($b)[0], 50.00);
+        $versao = pp_versao($pdo, $b);
         $outro = rp_outro_processo("UPDATE mov_jb_sorteio SET sorteado = 'S', sorteado_valor = 30 WHERE jb_id = {$b['jb_id']}", 1);
         try {
-            $r = pp_pagar($pdo, $b, bi_chave());
+            assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), $versao, true), 'Prêmio alterado, consulte novamente');
         } finally {
             rp_fechar_processo($outro);
         }
-        assertSameValue(60.0, $r['total_pago']);
+        assertSameValue(0, pp_pagos($pdo, $b), 'nada liquidado com a versão antiga');
+
+        // Nova consulta depois do commit da correção: paga todos os ganhadores, R$ 60.
+        assertSameValue(60.0, pp_pagar($pdo, $b, bi_chave())['total_pago']);
     });
 });
 

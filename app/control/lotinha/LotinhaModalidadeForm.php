@@ -101,6 +101,7 @@ class LotinhaModalidadeForm extends TPage
             $this->form->validate();
             $this->form->setData($data);
             Modalidade::validarCartela($data->multiplicador, $data->qtd_dezenas_grade, CartelaDezenas::minimoDezenas('LOT'));
+            Modalidade::validarFaixasDaBanca('LOT', IntJogo::FILTRO_BANCA_LOTINHA, (int) $data->modalidade_id, $data->multiplicador, $data->qtd_dezenas_grade, [$data->multiplicador_colocacao_01], $data->ativo == 'S');
 
             $modalidade = new Modalidade($data->modalidade_id);
             $modalidade->apresentacao               = strtoupper($data->apresentacao);

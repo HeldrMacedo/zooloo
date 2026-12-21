@@ -20,6 +20,8 @@ class Modalidade extends TRecord
     const MILHAR_MOTO_01        = 34;
     const MILHAR_MOTO_02        = 35;
     const MILHAR_MOTO_03        = 36;
+    /** Chave base de pg_advisory_xact_lock que serializa a edição de cartelas por banca (+ filtro_banca). */
+    const TRAVA_BANCA           = 7202100;
 
     public function __construct($id = null, $callObjectLoad = TRUE)
     {
@@ -53,6 +55,10 @@ class Modalidade extends TRecord
     {
         $qtd   = (int) $qtdNumeros;
         $grade = (int) $qtdDezenasGrade;
+        // A venda lê numeric::int (arredonda); aqui (int) trunca: fração faria cadastro e venda divergirem.
+        if ((float) $qtdNumeros !== (float) $qtd) {
+            throw new Exception('Qtd Números deve ser um número inteiro.');
+        }
         if ($grade < 1 || $grade > 99) {
             throw new Exception('Números na cartela deve ser de 1 a 99.');
         }
@@ -68,6 +74,129 @@ class Modalidade extends TRecord
         if ($qtd > CartelaDezenas::MAX_DEZENAS) {
             throw new Exception("Qtd Números ({$qtd}) passa do máximo de " . CartelaDezenas::MAX_DEZENAS . ' dezenas por cartela.');
         }
+    }
+
+    /**
+     * CR-05: a cartela precisa ter chance de prêmio e de não ganhar, nas faixas que a trigger paga
+     * (CartelaDezenas::validarFaixas), sobre o universo real do sorteio: a maior cartela da banca,
+     * com a grade nova desta modalidade no lugar da antiga. Mudar esse universo também muda os
+     * acertos possíveis das demais modalidades ativas; se alguma que valia deixaria de valer, recusa
+     * (nunca corrige a outra em silêncio). Reduzir o universo também é recusado se uma aposta em
+     * aberto usa dezena acima dele: o resultado não poderia mais sorteá-la. Com `$ativa = false` só
+     * essa checagem de impacto roda (a modalidade desligada não vende, mas conta no universo).
+     * Edições da mesma banca se serializam por trava de transação. Usa a transação aberta.
+     */
+    public static function validarFaixasDaBanca(string $sigla, int $filtro_banca, int $modalidade_id, $qtdNumeros, $qtdDezenasGrade, array $premios, bool $ativa = true): void
+    {
+        $qtd   = (int) $qtdNumeros;
+        $grade = (int) $qtdDezenasGrade;
+
+        // Sem a trava, duas edições simultâneas das maiores grades enxergam uma à outra e ninguém valida.
+        $conn = TTransaction::get();
+        $conn->prepare('SELECT pg_advisory_xact_lock(:chave)')->execute([':chave' => self::TRAVA_BANCA + $filtro_banca]);
+
+        $stmt = $conn->prepare(
+            'SELECT m.modalidade_id, m.apresentacao, m.ativo, m.qtd_dezenas_grade, m.multiplicador::int AS qtd,
+                    m.multiplicador_colocacao_01 AS c1, m.multiplicador_colocacao_02 AS c2, m.multiplicador_colocacao_03 AS c3
+               FROM cad_modalidade m JOIN int_jogo j ON j.jogo_id = m.jogo_id
+              WHERE j.filtro_banca = :filtro'
+        );
+        $stmt->execute([':filtro' => $filtro_banca]);
+        $linhas = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        if ($modalidade_id && !in_array($modalidade_id, array_map('intval', array_column($linhas, 'modalidade_id')), true)) {
+            throw new BusinessException('Modalidade não pertence a este jogo.');
+        }
+        $outras = array_values(array_filter($linhas, fn ($l) => (int) $l['modalidade_id'] !== $modalidade_id));
+        $gradeOutras = (int) max(array_merge([0], array_column($outras, 'qtd_dezenas_grade')));
+        $antes  = (int) max(array_merge([0], array_column($linhas, 'qtd_dezenas_grade')));
+        $depois = max($grade, $gradeOutras);
+
+        if ($ativa) {
+            CartelaDezenas::validarFaixas($sigla, $qtd, $depois, $premios);
+        }
+        if ($depois === $antes) {
+            return;
+        }
+        if ($depois < $antes) {
+            self::exigirSemApostaForaDoUniverso($filtro_banca, $depois);
+        }
+
+        foreach ($outras as $o) {
+            if (trim((string) $o['ativo']) !== 'S' || (int) $o['qtd'] < 1) {
+                continue;
+            }
+            $premiosOutra = [$o['c1'], $o['c2'], $o['c3']];
+            try {
+                CartelaDezenas::validarFaixas($sigla, (int) $o['qtd'], $antes, $premiosOutra);
+            } catch (BusinessException $e) {
+                continue; // já era incompatível: o diagnóstico lista, esta edição não é a causa
+            }
+            try {
+                CartelaDezenas::validarFaixas($sigla, (int) $o['qtd'], $depois, $premiosOutra);
+            } catch (BusinessException $e) {
+                throw new BusinessException(
+                    "Com {$grade} números na cartela, o sorteio passaria a sair de 01 a {$depois} e deixaria a modalidade "
+                    . "{$o['apresentacao']} inválida: " . $e->getMessage()
+                );
+            }
+        }
+    }
+
+    /** Dezena acima do novo universo numa aposta em aberto (sorteio aberto, bilhete não cancelado) impediria o prêmio. */
+    private static function exigirSemApostaForaDoUniverso(int $filtro_banca, int $universo): void
+    {
+        $stmt = TTransaction::get()->prepare(
+            "SELECT 1 FROM mov_jb_sort_palpite p
+               JOIN mov_jb b ON b.jb_id = p.jb_id AND b.cancelado = 'N'
+               JOIN mov_sorteio s ON s.sorteio_id = p.sorteio_id AND s.situacao = 'A'
+               JOIN cad_extracao e ON e.extracao_id = s.extracao_id AND e.filtro_banca = :filtro
+              WHERE EXISTS (SELECT 1 FROM unnest(string_to_array(replace(p.palpite, ' ', ''), ',')) d WHERE d::int > :universo)
+              LIMIT 1"
+        );
+        $stmt->execute([':filtro' => $filtro_banca, ':universo' => $universo]);
+        if ($stmt->fetchColumn()) {
+            throw new BusinessException(
+                "Há apostas em aberto com dezenas acima de {$universo}: reduzir a maior cartela da banca para esse "
+                . 'número impediria o resultado de sortear essas dezenas. Aguarde o encerramento desses sorteios.'
+            );
+        }
+    }
+
+    /**
+     * Somente leitura: modalidades de Quininha/Seninha/Lotinha cuja configuração hoje seria recusada
+     * por CartelaDezenas::validarFaixas (sem chance de prêmio, prêmio garantido ou universo menor que
+     * o sorteio). Roda antes de ativar o bloqueio na venda; não altera modalidade nem bilhete.
+     * Devolve [modalidade_id, sigla, apresentacao, ativo, qtd, grade, universo, problema]. Usa a transação aberta.
+     */
+    public static function diagnosticarCartelas(): array
+    {
+        $linhas = TTransaction::get()->query(
+            "SELECT trim(j.abreviacao) AS sigla, j.filtro_banca, m.modalidade_id, m.apresentacao, m.ativo,
+                    m.multiplicador::int AS qtd, m.qtd_dezenas_grade AS grade,
+                    m.multiplicador_colocacao_01 AS c1, m.multiplicador_colocacao_02 AS c2, m.multiplicador_colocacao_03 AS c3
+               FROM cad_modalidade m JOIN int_jogo j ON j.jogo_id = m.jogo_id
+              WHERE trim(j.abreviacao) IN ('QUI', 'SEN', 'LOT') ORDER BY j.filtro_banca, m.modalidade_id"
+        )->fetchAll(\PDO::FETCH_ASSOC);
+
+        $universo = [];
+        foreach ($linhas as $l) {
+            $universo[$l['filtro_banca']] = max($universo[$l['filtro_banca']] ?? 0, (int) $l['grade']);
+        }
+
+        $achados = [];
+        foreach ($linhas as $l) {
+            try {
+                CartelaDezenas::validarFaixas($l['sigla'], (int) $l['qtd'], $universo[$l['filtro_banca']], [$l['c1'], $l['c2'], $l['c3']]);
+            } catch (BusinessException $e) {
+                $achados[] = [
+                    'modalidade_id' => (int) $l['modalidade_id'], 'sigla' => $l['sigla'], 'apresentacao' => $l['apresentacao'],
+                    'ativo' => trim((string) $l['ativo']), 'qtd' => (int) $l['qtd'], 'grade' => (int) $l['grade'],
+                    'universo' => $universo[$l['filtro_banca']], 'problema' => $e->getMessage(),
+                ];
+            }
+        }
+        return $achados;
     }
 
     /**

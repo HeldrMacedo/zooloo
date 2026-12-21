@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Adianti\Database\TTransaction;
+
 /**
  * Venda de Quininha/Seninha/Lotinha pelo BilheteRestService::registrar contra o banco `teste`
  * e suas triggers: cartela validada, cobrada uma vez, colocações apuradas e extração do mesmo jogo.
@@ -68,7 +70,7 @@ function bd_registrar(int $sorteioId, int $modalidadeId, array $palpites, float 
 function bd_linha_palpite(PDO $pdo, int $jbSorteioId): array
 {
     $rows = $pdo->query(
-        "SELECT palpite, valor_palpite, premio_colocacao_01, jogou_colocacao_01, jogou_colocacao_02,
+        "SELECT palpite, valor_palpite, premio_colocacao_01, premio_colocacao_02, premio_colocacao_03, jogou_colocacao_01, jogou_colocacao_02,
                 jogou_colocacao_03, jogou_colocacao_04
          FROM mov_jb_sort_palpite WHERE jb_sorteio_id = {$jbSorteioId}"
     )->fetchAll(PDO::FETCH_ASSOC);
@@ -313,5 +315,103 @@ test('dezenas: recusa valor que arredonda para R$ 0,00', function () {
             fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13, 0.004),
             'Valor da aposta abaixo de R$ 0,01.'
         );
+    });
+});
+
+/** Roda $fn com as faixas da modalidade trocadas e devolve os valores originais. */
+function bd_com_faixas(PDO $pdo, int $modalidadeId, array $faixas, callable $fn): void
+{
+    $antes = $pdo->query(
+        "SELECT multiplicador_colocacao_01 AS a, multiplicador_colocacao_02 AS b, multiplicador_colocacao_03 AS c
+         FROM cad_modalidade WHERE modalidade_id = {$modalidadeId}"
+    )->fetch(PDO::FETCH_NUM);
+    $upd = $pdo->prepare(
+        'UPDATE cad_modalidade SET multiplicador_colocacao_01 = ?, multiplicador_colocacao_02 = ?, multiplicador_colocacao_03 = ?
+         WHERE modalidade_id = ?'
+    );
+    $upd->execute([...$faixas, $modalidadeId]);
+    try {
+        $fn();
+    } finally {
+        $upd->execute([...$antes, $modalidadeId]);
+    }
+}
+
+test('dezenas: registrar e validar recusam modalidade histórica sem faixa paga (Qtd 13 com tudo zerado)', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        bd_com_faixas($pdo, (int) $mod['modalidade_id'], [0, 0, 0], function () use ($pdo, $sorteioId, $mod) {
+            assertThrows(fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13), 'Qtd Números (13) nunca ganha');
+
+            $vendedor = fx_vendedor($pdo);
+            $r = BilheteRestService::validar([
+                '_auth' => ['id' => $vendedor['usuario_id']],
+                'data'  => ['terminal_id' => bm_terminal($pdo, $vendedor), 'jogos' => [[
+                    'sorteio_id' => $sorteioId, 'modalidade_id' => (int) $mod['modalidade_id'], 'palpites' => BD_CARTELA_13,
+                    'colocacao_inicial' => 1, 'colocacao_final' => 1, 'valor_palpite' => 2.00, 'rateado' => true,
+                ]]],
+            ]);
+            assertSameValue(false, $r['valido']);
+            assertContainsText('Qtd Números (13) nunca ganha', $r['erros'][0]['mensagem']);
+        });
+    });
+});
+
+test('dezenas: bilhete vendido antes continua intacto quando a modalidade passa a ser incompatível', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        $item = bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13, 1.00)['sorteios'][0];
+        $antes = bd_linha_palpite($pdo, (int) $item['jb_sorteio_id']);
+
+        bd_com_faixas($pdo, (int) $mod['modalidade_id'], [0, 0, 0], function () use ($pdo, $sorteioId, $mod, $item, $antes) {
+            assertThrows(fn () => bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13), 'nunca ganha');
+            // Nenhuma correção retroativa: o prêmio congelado na venda não muda.
+            assertSameValue($antes, bd_linha_palpite($pdo, (int) $item['jb_sorteio_id']));
+        });
+    });
+});
+
+test('dezenas: quadra zerada paga os 4 acertos pelo terno (precedência real da trigger)', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        bd_com_faixas($pdo, (int) $mod['modalidade_id'], [4000, 0, 15], function () use ($pdo, $sorteioId, $mod) {
+            $item = bd_registrar($sorteioId, (int) $mod['modalidade_id'], BD_CARTELA_13, 1.00)['sorteios'][0];
+            // Quatro da cartela + uma fora: a 2ª faixa está zerada, então a trigger paga a 3ª.
+            $pdo->prepare('UPDATE mov_sorteio SET numeros_sorteados = ? WHERE sorteio_id = ?')->execute(['01,05,09,13,02', $sorteioId]);
+            $r = $pdo->query("SELECT sorteado, sorteado_colocacao, sorteado_valor FROM mov_jb_sorteio WHERE jb_sorteio_id = {$item['jb_sorteio_id']}")->fetch(PDO::FETCH_ASSOC);
+            assertSameValue('S', $r['sorteado']);
+            assertSameValue('03', $r['sorteado_colocacao']);
+            assertSameValue(15.0, round((float) $r['sorteado_valor'], 2));
+            assertTrue(CartelaDezenas::pagaComAcertos('QUI', 4, [4000, 0, 15]), 'o modelo concorda com a trigger');
+        });
+    });
+});
+
+test('dezenas: reduzir a maior cartela é recusado se uma aposta em aberto usa dezena fora do novo universo', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = bd_modalidade($pdo, 25, 13);
+        $id = (int) $mod['modalidade_id'];
+        $outras = $pdo->query("SELECT modalidade_id, qtd_dezenas_grade FROM cad_modalidade WHERE jogo_id = 25 AND modalidade_id <> {$id}")
+            ->fetchAll(PDO::FETCH_KEY_PAIR);
+        $chamar = function () use ($id): void {
+            TTransaction::open('permission');
+            try {
+                // Só esta modalidade tem 80; as outras caem para 70: o universo passa de 80 a 70.
+                Modalidade::validarFaixasDaBanca('QUI', 2, $id, 3, 10, [4000, 120, 15]);
+            } finally {
+                TTransaction::rollback();
+            }
+        };
+        $pdo->exec("UPDATE cad_modalidade SET qtd_dezenas_grade = 70 WHERE jogo_id = 25 AND modalidade_id <> {$id}");
+        try {
+            $chamar(); // sem aposta em aberto: pode reduzir
+
+            bd_registrar($sorteioId, $id, BD_CARTELA_13, 1.00); // inclui a dezena 80
+            assertThrows($chamar, 'apostas em aberto');
+        } finally {
+            foreach ($outras as $mid => $grade) {
+                $pdo->exec("UPDATE cad_modalidade SET qtd_dezenas_grade = {$grade} WHERE modalidade_id = {$mid}");
+            }
+        }
     });
 });

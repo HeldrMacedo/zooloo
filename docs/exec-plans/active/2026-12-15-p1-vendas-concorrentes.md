@@ -22,8 +22,8 @@ PHP 8.2, Adianti 8.1 e PostgreSQL 15. Transações em `permission` com rollback 
 
 Pode começar junto com B2, B3 e A1. Não muda o formato do REST. Entregar antes da coordenação de descarte de B4. O app mantém a mesma chave ao reenviar.
 
-- [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](2026-12-15-p1-confirmacao-pagamento.md)
-- [B3 — P1 • Configurações de cartela e faixas de prêmio (CR-05)](2026-12-15-p1-cartelas-premiacao.md)
+- [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](../completed/2026-12-15-p1-confirmacao-pagamento.md)
+- [B3 — P1 • Configurações de cartela e faixas de prêmio (CR-05)](../completed/2026-12-15-p1-cartelas-premiacao.md)
 - [B4 — P2 • Venda, descarte e repetição (CR-07, 09, 10, 13, 15)](2026-12-15-p2-venda-reenvio-repeticao.md)
 - [A1 — P1 • Carrinho e pendências por operador (CR-02, 03)](../../../../app-zooloo/docs/exec-plans/active/2026-12-15-p1-isolamento-operador.md)
 

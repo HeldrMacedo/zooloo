@@ -85,8 +85,29 @@ aceita só 13 dezenas. Lotinha tem modalidades de 17 a 23 dezenas.
 
 - "Qtd Números" vai no máximo a 67: a cartela é gravada como `01,02,...` (3n−1 caracteres) em
   `mov_jb_sort_palpite.palpite varchar(200)` (`Modalidade::validarCartela`).
-- "Qtd Números" fica abaixo dos números da cartela (marcar todos sempre ganha) e não fica abaixo
+- "Qtd Números" fica abaixo dos números da cartela (marcar todos ganha sempre quando a cartela é a
+  maior da banca) e não fica abaixo
   do menor acerto premiado (`CartelaDezenas::minimoDezenas`: Quininha 3, Seninha 4, Lotinha 15).
+- **Faixa efetiva (CR-05).** O sorteio sai de 01 até a **maior** `qtd_dezenas_grade` da banca (o
+  universo, `Modalidade::gradeDaBanca`), mesmo para quem marca numa cartela menor. Com `q` marcadas
+  e `s` sorteadas, os acertos possíveis vão de `max(0, q + s − universo)` a `min(q, s)`. Paga
+  (`CartelaDezenas::pagaComAcertos`, espelho da trigger): `s` acertos = 1ª faixa; `s−1` = 2ª, ou 3ª
+  se a 2ª está zerada; `s−2` = 3ª; Lotinha só a 1ª. Multiplicador zerado ou nulo não paga (a 1ª
+  faixa ainda marca `ganhou_colocacao_01`, com prêmio R$ 0,00, e não cai para as de baixo). A configuração só
+  vale se ao menos um acerto possível paga **e** ao menos um não paga
+  (`CartelaDezenas::validarFaixas`: "nunca ganha" / "sempre ganha"); universo menor que `s`
+  também é recusado ("não sorteia N dezenas distintas"). Ex.: Quininha 3 sem terno nunca ganha;
+  cartela 6 com 5 marcadas e quina e quadra pagas sempre ganha.
+- Onde vale: forms de modalidade (só com `ativo = S`; modalidade inativa salva para poder
+  desligar uma histórica), `BilheteRestService::prepararJogo` (`validar` e `registrar`) e a edição
+  da grade, que recusa se o novo universo deixar **outra** modalidade ativa, hoje válida, inválida
+  (`Modalidade::validarFaixasDaBanca`, também ao desativar a modalidade: inativa conta no universo)
+  ou se uma aposta em aberto usa dezena acima do novo universo. As edições da mesma banca se
+  serializam por `pg_advisory_xact_lock`. Nada corrige bilhete já vendido: o prêmio fica congelado.
+- Diagnóstico antes de publicar o bloqueio (somente leitura):
+  `php scripts/diagnostico-cartelas.php` lista as modalidades que passam a ser recusadas
+  (`Modalidade::diagnosticarCartelas`). Modalidade incompatível já cadastrada deixa de vender até
+  ser corrigida ou desativada; apostas em aberto seguem apuradas normalmente.
 - Sorteadas por concurso: Quininha 5, Seninha 6, Lotinha 15 (`*ResultadoForm::DEZENAS`).
 - Prêmios (`func_trg_mv_sorteio_qui_sen`): 1º = todas as sorteadas na cartela, 2º = todas menos 1,
   3º = todas menos 2 (só com `multiplicador_colocacao_0N > 0`). Lotinha
