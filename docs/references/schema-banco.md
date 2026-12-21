@@ -165,6 +165,15 @@
   modalidade da Quininha, Seninha e Lotinha. Lotinha ainda no padrão 80 passa a 25. Ignorada no JB
   (idempotente; aplicada em `applications` e `teste`). **Aplicar antes de publicar o código**: `listar` e `registrar` leem a coluna.
 
+- **Sem migração (CR-05, 2026-12-21):** a faixa efetiva das cartelas (Quininha, Seninha, Lotinha)
+  é validada no PHP (`CartelaDezenas::validarFaixas`) sobre `cad_modalidade.multiplicador`,
+  `qtd_dezenas_grade` (maior da banca = universo do sorteio) e `multiplicador_colocacao_01..03`,
+  espelhando as condições de `func_trg_mv_sorteio_qui_sen` / `_lotinha`: a 2ª faixa exige
+  `multiplicador_colocacao_02 > 0`, a 3ª `> 0` e só pega quem ainda não ganhou (com a 2ª zerada,
+  "todas menos 1" cai na 3ª); a 1ª não tem condição de multiplicador. Nada muda no schema nem nas
+  triggers. Dados antigos: `php scripts/diagnostico-cartelas.php` (somente leitura) lista as
+  modalidades incompatíveis; não há correção retroativa de `mov_jb_sort_palpite`.
+
 - `app/migrations/2026-12-02_cfg_parametros_app_versao.sql` — atualização do app por APK próprio
   (não está na Play Store): `cfg_parametros` ganha `app_versao_minima integer`, `app_versao_atual
   integer` e `app_url_apk varchar(255)` (versões são o `versionCode` do Android). `app_versao_minima

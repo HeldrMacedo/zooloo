@@ -115,6 +115,7 @@ class QuininhaModalidadeForm extends TPage
             $this->form->validate();
             $this->form->setData($data);
             Modalidade::validarCartela($data->multiplicador, $data->qtd_dezenas_grade, CartelaDezenas::minimoDezenas('QUI'));
+            Modalidade::validarFaixasDaBanca('QUI', IntJogo::FILTRO_BANCA_QUINHA, (int) $data->modalidade_id, $data->multiplicador, $data->qtd_dezenas_grade, [$data->multiplicador_colocacao_01, $data->multiplicador_colocacao_02, $data->multiplicador_colocacao_03], $data->ativo == 'S');
 
             $modalidade = new Modalidade($data->modalidade_id);
             $modalidade->apresentacao               = strtoupper($data->apresentacao);

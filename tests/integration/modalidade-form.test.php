@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
 
 /**
@@ -324,5 +325,175 @@ test('modalidade: jogo com valores próprios recusa multiplicador vazio', functi
                             'multiplicador' => '', 'ativo' => 'S']);
         assertContainsText('Multiplicador é obrigatório', $saida);
         assertSameValue(0, (int) $pdo->query("SELECT COUNT(*) FROM cad_modalidade WHERE jogo_id = {$jogo}")->fetchColumn());
+    });
+});
+
+/** Roda $fn com a grade de todas as modalidades do jogo trocada e devolve cada uma ao valor original. */
+function mf_com_grades(PDO $pdo, int $jogoId, array $gradePorModalidade, callable $fn): void
+{
+    $antes = $pdo->query("SELECT modalidade_id, qtd_dezenas_grade FROM cad_modalidade WHERE jogo_id = {$jogoId}")
+        ->fetchAll(PDO::FETCH_KEY_PAIR);
+    $upd = $pdo->prepare('UPDATE cad_modalidade SET qtd_dezenas_grade = ? WHERE modalidade_id = ?');
+    foreach ($antes as $id => $grade) {
+        $upd->execute([$gradePorModalidade[$id] ?? $gradePorModalidade['*'] ?? $grade, $id]);
+    }
+    try {
+        $fn();
+    } finally {
+        foreach ($antes as $id => $grade) {
+            $upd->execute([$grade, $id]);
+        }
+    }
+}
+
+function mf_campo(PDO $pdo, int $id, string $coluna): string
+{
+    return (string) $pdo->query("SELECT {$coluna} FROM cad_modalidade WHERE modalidade_id = {$id}")->fetchColumn();
+}
+
+test('modalidade dezenas: Quininha de 3 marcadas com terno desativado é recusada e nada grava', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        $saida = mf_salvar_quininha($mod, ['multiplicador' => '3', 'multiplicador_colocacao_03' => '0,00']);
+        assertContainsText('Qtd Números (3) nunca ganha', $saida);
+        assertSameValue((string) (int) $mod['multiplicador'], (string) (int) mf_campo($pdo, (int) $mod['modalidade_id'], 'multiplicador'));
+
+        $saida = mf_salvar_quininha($mod, ['multiplicador' => '3']);
+        assertContainsText('Modalidade salva com sucesso!', $saida);
+    });
+});
+
+test('modalidade dezenas: todas as faixas zeradas é recusado', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        $saida = mf_salvar_quininha($mod, ['multiplicador_colocacao_01' => '0,00', 'multiplicador_colocacao_02' => '0,00', 'multiplicador_colocacao_03' => '0,00']);
+        assertContainsText('nunca ganha', $saida);
+    });
+});
+
+test('modalidade dezenas: grade 6 com cinco marcadas e quina e quadra pagas sempre ganha', function () {
+    $pdo = fx_pdo();
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        // Banca inteira em cartela de 6: o sorteio sai de 01 a 06 e 5 marcadas acertam 4 ou 5.
+        mf_com_grades($pdo, 25, ['*' => 6], function () use ($mod) {
+            $saida = mf_salvar_quininha($mod, ['multiplicador' => '5', 'qtd_dezenas_grade' => '6', 'multiplicador_colocacao_03' => '0,00']);
+            assertContainsText('Qtd Números (5) sempre ganha', $saida);
+        });
+    });
+});
+
+test('modalidade dezenas: grade menor que o sorteio é recusada', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        mf_com_grades($pdo, 25, ['*' => 4], function () use ($mod) {
+            $saida = mf_salvar_quininha($mod, ['multiplicador' => '3', 'qtd_dezenas_grade' => '4']);
+            assertContainsText('Cartela de 4 números não sorteia 5 dezenas distintas', $saida);
+        });
+    });
+});
+
+test('modalidade dezenas: limite de 67 números salva e 68 é recusado', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        assertContainsText('Modalidade salva com sucesso!', mf_salvar_quininha($mod, ['multiplicador' => '67', 'qtd_dezenas_grade' => '99']));
+        assertContainsText('passa do máximo de 67', mf_salvar_quininha($mod, ['multiplicador' => '68', 'qtd_dezenas_grade' => '99']));
+    });
+});
+
+test('modalidade dezenas: reduzir a maior grade que deixaria outra modalidade sempre premiada é recusado', function () {
+    $pdo = fx_pdo();
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        // Só a modalidade editada tem cartela de 80; as demais, 46. Sem ela, o universo cai para 46
+        // e a Quininha 45 passa a acertar 4 ou 5 sempre (as duas pagam).
+        mf_com_grades($pdo, 25, ['*' => 46, (int) $mod['modalidade_id'] => 80], function () use ($pdo, $mod) {
+            $saida = mf_salvar_quininha($mod, ['multiplicador' => '3', 'qtd_dezenas_grade' => '10']);
+            assertContainsText('deixaria a modalidade', $saida);
+            assertContainsText('sempre ganha', $saida);
+            assertSameValue('80', mf_campo($pdo, (int) $mod['modalidade_id'], 'qtd_dezenas_grade'));
+            assertSameValue('13', (string) (int) mf_campo($pdo, (int) $mod['modalidade_id'], 'multiplicador'));
+        });
+    });
+});
+
+test('modalidade dezenas: modalidade inativa salva mesmo com faixas incompatíveis', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        $saida = mf_salvar_quininha($mod, ['multiplicador' => '3', 'multiplicador_colocacao_03' => '0,00', 'ativo' => 'N']);
+        assertContainsText('Modalidade salva com sucesso!', $saida);
+        assertSameValue('N', trim(mf_campo($pdo, (int) $mod['modalidade_id'], 'ativo')));
+    });
+});
+
+test('modalidade dezenas: validarFaixasDaBanca usa o universo da banca e ignora a própria grade antiga', function () {
+    $pdo = fx_pdo();
+    TTransaction::open('permission');
+    try {
+        // Banca QUI tem 80 em todas: 3 marcadas com terno pago vale; sem terno, não.
+        Modalidade::validarFaixasDaBanca('QUI', 2, 5, 3, 80, [4000, 120, 15]);
+        assertThrows(fn () => Modalidade::validarFaixasDaBanca('QUI', 2, 5, 3, 80, [4000, 120, 0]), 'nunca ganha');
+    } finally {
+        TTransaction::rollback();
+    }
+});
+
+test('modalidade dezenas: diagnóstico lista só as configurações incompatíveis, sem gravar', function () {
+    $pdo = fx_pdo();
+    $listar = function (): array {
+        TTransaction::open('permission');
+        try {
+            return Modalidade::diagnosticarCartelas();
+        } finally {
+            TTransaction::rollback();
+        }
+    };
+    assertSameValue([], $listar(), 'banco de teste com cartelas válidas');
+
+    mf_com_quininha(function (PDO $pdo, array $mod) use ($listar) {
+        $pdo->exec("UPDATE cad_modalidade SET multiplicador_colocacao_01 = 0, multiplicador_colocacao_02 = 0, multiplicador_colocacao_03 = 0
+                     WHERE modalidade_id = {$mod['modalidade_id']}");
+        $achados = $listar();
+        assertSameValue(1, count($achados));
+        assertSameValue((int) $mod['modalidade_id'], (int) $achados[0]['modalidade_id']);
+        assertSameValue('QUI', $achados[0]['sigla']);
+        assertContainsText('nunca ganha', $achados[0]['problema']);
+    });
+});
+
+test('modalidade dezenas: desativar a modalidade que sustenta a maior grade também é recusado se invalidar outra ativa', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        mf_com_grades($pdo, 25, ['*' => 46, (int) $mod['modalidade_id'] => 80], function () use ($pdo, $mod) {
+            // Inativa continua contando no universo do sorteio (gradeDaBanca): reduzir a grade dela pesa igual.
+            $saida = mf_salvar_quininha($mod, ['multiplicador' => '3', 'qtd_dezenas_grade' => '10', 'ativo' => 'N']);
+            assertContainsText('deixaria a modalidade', $saida);
+            assertSameValue('80', mf_campo($pdo, (int) $mod['modalidade_id'], 'qtd_dezenas_grade'));
+        });
+    });
+});
+
+test('modalidade dezenas: validarFaixasDaBanca recusa modalidade de outra banca', function () {
+    TTransaction::open('permission');
+    try {
+        // Modalidade 25 é Lotinha (banca 4): o form da Quininha não pode validar nem gravar nela.
+        assertThrows(fn () => Modalidade::validarFaixasDaBanca('QUI', 2, 25, 3, 80, [4000, 120, 15]), 'não pertence');
+    } finally {
+        TTransaction::rollback();
+    }
+});
+
+test('modalidade dezenas: Qtd Números fracionada é recusada (a venda lê numeric::int)', function () {
+    assertThrows(fn () => Modalidade::validarCartela('4.9', 80, 3), 'Qtd Números deve ser um número inteiro');
+    Modalidade::validarCartela('13.00', 80, 3);
+});
+
+test('modalidade dezenas: a grade antiga da própria modalidade não conta no universo novo', function () {
+    mf_com_quininha(function (PDO $pdo, array $mod) {
+        // Esta modalidade tem 80 e as demais 46. Proposta: 45 marcadas em cartela 46 => universo 46
+        // (acertos 4 a 5, todos pagos). Se a grade antiga (80) entrasse na conta, a proposta passaria.
+        mf_com_grades($pdo, 25, ['*' => 46, (int) $mod['modalidade_id'] => 80], function () use ($mod) {
+            TTransaction::open('permission');
+            try {
+                assertThrows(
+                    fn () => Modalidade::validarFaixasDaBanca('QUI', 2, (int) $mod['modalidade_id'], 45, 46, [12, 0.36, 0]),
+                    'sempre ganha'
+                );
+            } finally {
+                TTransaction::rollback();
+            }
+        });
     });
 });

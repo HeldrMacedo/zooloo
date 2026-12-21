@@ -846,6 +846,14 @@ class BilheteRestService
         }
 
         $cartela   = CartelaDezenas::eh($jogo_info['abreviacao']);
+        if ($cartela)
+        {
+            // Compartilhada entre vendas e exclusiva na edição de cartela (Modalidade::validarFaixasDaBanca):
+            // a edição espera as vendas em curso e a venda relê a configuração já com a edição aplicada.
+            TTransaction::get()->prepare('SELECT pg_advisory_xact_lock_shared(:chave)')
+                ->execute([':chave' => Modalidade::TRAVA_BANCA + (int) $jogo_info['filtro_banca']]);
+            $jogo_info = self::getJogoDaModalidade($modalidade_id);
+        }
         $qtd_max   = $jogo_info['qtd_max_palpites'] !== null ? (int) $jogo_info['qtd_max_palpites'] : null;
         if ($instantaneo)
         {
@@ -873,6 +881,12 @@ class BilheteRestService
             self::validarJogoLigado($jogo_info);
             $palpites = CartelaDezenas::validar(
                 $palpites, (int) $jogo_info['qtd_dezenas'], (int) $jogo_info['qtd_dezenas_grade']
+            );
+            // CR-05: a configuração precisa ter chance de prêmio e de não ganhar. Modalidade histórica
+            // incompatível não vende; bilhete já vendido não muda.
+            CartelaDezenas::validarFaixas(
+                $jogo_info['abreviacao'], (int) $jogo_info['qtd_dezenas'], Modalidade::gradeDaBanca((int) $jogo_info['filtro_banca']),
+                [$jogo_info['multiplicador_colocacao_01'], $jogo_info['multiplicador_colocacao_02'], $jogo_info['multiplicador_colocacao_03']]
             );
             // Colocações que a trigger apura para o jogo; o app não escolhe.
             $col_ini = 1;
@@ -989,7 +1003,8 @@ class BilheteRestService
         $stmt = $conn->prepare(
             "SELECT trim(j.abreviacao) AS abreviacao, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio,
                     j.filtro_banca, j.tamanho_max, COALESCE(m.multiplicador, 0)::int AS qtd_dezenas, m.qtd_dezenas_grade,
-                    j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa, m.qtd_premios, m.qtd_max_palpites
+                    j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa, m.qtd_premios, m.qtd_max_palpites,
+                    m.multiplicador_colocacao_01, m.multiplicador_colocacao_02, m.multiplicador_colocacao_03
              FROM cad_modalidade m
              JOIN int_jogo j ON j.jogo_id = m.jogo_id
              WHERE m.modalidade_id = :mid"
