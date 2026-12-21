@@ -16,6 +16,9 @@ class BilheteRestService
     /** Índice único (vendedor_id, chave_idempotencia) de mov_jb. */
     private const INDICE_CHAVE = 'uq_mov_jb_chave_idempotencia';
 
+    /** Primeiro argumento de `pg_advisory_xact_lock(int, int)` da venda por vendedor (70001 é o fechamento, 70002 a coleta). */
+    private const LOCK_NUMERACAO = 70003;
+
     /**
      * Registra um novo bilhete JB.
      *
@@ -72,14 +75,42 @@ class BilheteRestService
                 return self::respostaRegistro($param, $jb_existente, true);
             }
 
-            // APK abaixo da versão mínima do painel não vende (o app só antecipa para a UX). Só
-            // se aplica a venda nova: o reenvio acima já devolveu o bilhete gravado antes daqui.
-            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
-
             // Lock compartilhado com `fechar`: a venda ou entra antes do fechamento (e no retrato
             // do comprovante) ou enxerga o dia fechado. Ver FechamentoDia.
             FechamentoDia::travarVenda(TTransaction::get(), (int) $vendedor->vendedor_id);
-            if (FechamentoDia::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id))
+
+            // Vendas do mesmo vendedor entram uma por vez (número diário sem repetição). A trava vem
+            // antes das validações: a espera pode ter durado o commit de outra tentativa com a mesma
+            // chave (e do fechamento que veio depois), então a chave é relida antes de recusar como
+            // venda nova e as regras (sorteio aberto, limites) valem para o estado já confirmado.
+            TTransaction::get()->prepare('SELECT pg_advisory_xact_lock(:ns, :vid)')
+                ->execute([':ns' => self::LOCK_NUMERACAO, ':vid' => (int) $vendedor->vendedor_id]);
+
+            // Um único instante local (depois das esperas) para o dia fechado, o número e a gravação.
+            $agora = date('Y-m-d H:i:s');
+            $dia   = substr($agora, 0, 10);
+
+            $jb_existente = $chave !== null ? self::bilhetePorChave((int) $vendedor->vendedor_id, $chave) : null;
+            if ($jb_existente)
+            {
+                TTransaction::close();
+                return self::respostaRegistro($param, $jb_existente, true);
+            }
+
+            // Só venda nova: o reenvio acima já devolveu o bilhete gravado, mesmo que a versão mínima
+            // tenha subido depois. APK abaixo da mínima do painel não vende (o app só antecipa para a UX).
+            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
+
+            // Relê o vendedor depois das esperas: limite de venda ou desativação mudados nesse meio tempo valem.
+            $recarregado = self::getVendedor($usuario_id);
+            if ((int) $recarregado->vendedor_id !== (int) $vendedor->vendedor_id)
+            {
+                // As travas acima são deste vendedor; outro vendedor do usuário não as tem.
+                throw new BusinessException('Vendedor do usuário mudou durante a venda. Tente de novo.');
+            }
+            $vendedor = $recarregado;
+
+            if (FechamentoDia::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id, $dia))
             {
                 throw new BusinessException('Dia fechado. Novas vendas só a partir do próximo dia.');
             }
@@ -126,9 +157,9 @@ class BilheteRestService
                 $sorteios_ids  = implode(',', array_keys($sorteiosMap));
                 $sorteios_qtde = count($sorteiosMap);
             }
-            $bilhete_numero    = self::proximoBilheteNumero($vendedor->vendedor_id);
+            // Sob a trava de numeração (acima): só uma venda do vendedor por vez calcula e grava o número.
+            $bilhete_numero    = self::proximoBilheteNumero((int) $vendedor->vendedor_id, $dia);
             $string_autorizacao = self::gerarAutorizacao();
-            $agora             = date('Y-m-d H:i:s');
 
             // Insere cabeçalho do bilhete
             $jb                     = new MovJb;
@@ -1128,7 +1159,14 @@ class BilheteRestService
         }
     }
 
-    private static function proximoBilheteNumero($vendedor_id)
+    /**
+     * Número visível do bilhete: sequência por vendedor e dia local. Chamar com a trava de numeração
+     * do vendedor já obtida em `registrar` (advisory de transação, liberada no commit/rollback), para
+     * duas vendas do mesmo vendedor não lerem o mesmo MAX. A trava vem depois da do fechamento
+     * (compartilhada) e o fechamento não espera por ela, então não há ciclo. Vendedores diferentes
+     * não se esperam; do mesmo vendedor se serializam até o commit.
+     */
+    private static function proximoBilheteNumero(int $vendedor_id, string $dia): int
     {
         $conn = TTransaction::get();
         $stmt = $conn->prepare(
@@ -1138,8 +1176,8 @@ class BilheteRestService
         // Dia local (America/Sao_Paulo), como data_hora é gravada; o banco roda em UTC.
         $stmt->execute([
             ':vid'    => $vendedor_id,
-            ':hoje'   => date('Y-m-d'),
-            ':amanha' => date('Y-m-d', strtotime('+1 day')),
+            ':hoje'   => $dia,
+            ':amanha' => date('Y-m-d', strtotime($dia . ' +1 day')),
         ]);
         return (int) $stmt->fetchColumn();
     }

@@ -132,7 +132,7 @@ class PagamentoPremio
      */
     public static function pagar(
         PDO $conn, int $jb_id, int $vendedor_id, int $usuario_id, $chave, string $agora,
-        bool $pode_pagar = true, ?string $versao = null, ?bool $exigir = null
+        bool $pode_pagar = true, $versao = null, ?bool $exigir = null
     ): array
     {
         if (!$conn->inTransaction())
@@ -149,6 +149,8 @@ class PagamentoPremio
         {
             return self::comprovante($conn, $jb, $chave, true);
         }
+        // Só pagamento novo olha a versão: o reenvio de chave já paga devolve o comprovante acima.
+        $versao = self::validarVersao($versao);
         if (!$pode_pagar) throw new BusinessException(self::SEM_PERMISSAO);
 
         // O pagamento entra no caixa do dia (`pago_em`): mesmo lock e mesma trava da venda, para não
@@ -167,12 +169,11 @@ class PagamentoPremio
         $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), substr($agora, 0, 10));
         $motivo = self::motivo($jb['cancelado'], $itens);
         // Correção que tirou todos os prêmios: para quem confirmou uma versão, o conjunto mudou.
-        if ($motivo === self::NAO_PREMIADO && trim((string) $versao) !== '') $motivo = self::PREMIO_ALTERADO;
+        if ($motivo === self::NAO_PREMIADO && $versao !== null) $motivo = self::PREMIO_ALTERADO;
         if ($motivo !== null) throw new BusinessException($motivo);
 
         $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
-        $versao = trim((string) $versao);
-        if ($versao === '')
+        if ($versao === null)
         {
             if ($exigir ?? self::exigeVersao()) throw new BusinessException(self::VERSAO_OBRIGATORIA);
         }

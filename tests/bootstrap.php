@@ -60,7 +60,11 @@ function assertThrows(callable $fn, string $expectedMessage): void
 
 function runTests(): int
 {
+    $filtro = (string) getenv('TEST_FILTER'); // só os testes cujo nome contém o texto (rodar um caso isolado)
     foreach ($GLOBALS['__tests'] as $test) {
+        if ($filtro !== '' && strpos($test['name'], $filtro) === false) {
+            continue;
+        }
         try {
             ($test['fn'])();
             $GLOBALS['__test_results']['passed']++;
@@ -74,6 +78,11 @@ function runTests(): int
     $passed = $GLOBALS['__test_results']['passed'];
     $failed = $GLOBALS['__test_results']['failed'];
     $total = $passed + $failed;
+
+    if ($filtro !== '' && $total === 0) {
+        echo "TEST_FILTER '{$filtro}' não casou com nenhum teste" . PHP_EOL;
+        return 1;
+    }
 
     echo PHP_EOL;
     echo "Total: {$total} | Passed: {$passed} | Failed: {$failed}" . PHP_EOL;

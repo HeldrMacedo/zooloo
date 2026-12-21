@@ -648,3 +648,20 @@ test('versão de pagamento: REST recusa sem versão, paga com ela e recupera ree
         putenv($antes === false ? 'PAGAMENTO_EXIGE_VERSAO' : "PAGAMENTO_EXIGE_VERSAO={$antes}");
     }
 });
+
+test('versão de pagamento: reenvio de chave já paga ignora a versão, mesmo de tipo inválido', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 100.00);
+        $auth = fd_auth();
+        $chave = bi_chave();
+        $versao = PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']])['versao_pagamento'];
+        PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave, 'versao_pagamento' => $versao]);
+
+        foreach ([false, 0, [], 'outra-versao', null] as $qualquer) {
+            $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave, 'versao_pagamento' => $qualquer]);
+            assertSameValue(true, $r['reenvio']);
+            assertSameValue(100.0, $r['total_pago']);
+        }
+    });
+});

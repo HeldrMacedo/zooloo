@@ -206,3 +206,71 @@ test('fechamento: lock do fechamento bloqueia a venda; o da venda não bloqueia 
         $b->rollBack();
     }
 });
+
+// ─── CR-01: venda x fechamento em processos reais (helpers cc_* de bilhete-idempotencia.test.php) ───
+
+/**
+ * Segura o fechamento do dia numa transação aberta (lock exclusivo, dia já marcado fechado e, se
+ * $chave, o bilhete dessa chave gravado), dispara a venda num processo à parte, espera ela bloquear no
+ * lock de venda e só então confirma o fechamento. Devolve [resposta do filho, jb_id do bilhete gravado ou null].
+ */
+function fd_venda_espera_fechamento(PDO $pdo, int $sorteioId, string $chaveVenda, ?string $chaveGravada): array
+{
+    $v = fx_vendedor($pdo);
+    $v['terminal_id'] = bm_terminal($pdo, $v);
+    $c = fd_outra_conexao();
+    $jbId = null;
+    $filho = null;
+    $c->beginTransaction();
+    try {
+        FechamentoDia::travarFechamento($c, $v['vendedor_id']);
+        if ($chaveGravada !== null) {
+            $ins = $c->prepare(
+                "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
+                                     bilhete_numero, data_hora, total_bilhete, comissao_valor, chave_idempotencia)
+                 VALUES (?, ?, ?, '0', 1, ?, 999997, now(), 1, 0, ?) RETURNING jb_id"
+            );
+            $ins->execute([$v['area_id'], $v['coletor_id'], $v['terminal_id'], $v['vendedor_id'], $chaveGravada]);
+            $jbId = (int) $ins->fetchColumn();
+        }
+        FechamentoDia::inserir($c, $v['vendedor_id'], fx_hoje(), date('Y-m-d H:i:s'));
+
+        $filho = cc_iniciar(cc_param_venda($v, $sorteioId, fd_modalidade_mb($pdo), $chaveVenda, [['1234']]));
+        cc_esperar($pdo, [$filho], 70001, $v['vendedor_id'], 2, 1);
+        assertSameValue(1, cc_esperando($pdo, 70001, $v['vendedor_id'], 2), 'a venda espera o fechamento');
+        $c->commit();
+    } catch (Throwable $e) {
+        if ($filho !== null) {
+            cc_encerrar($filho); // antes de soltar a trava: o filho não vende depois do rollback e suja a limpeza
+        }
+        $c->rollBack();
+        throw $e;
+    }
+    return [cc_colher($filho), $jbId];
+}
+
+test('concorrência: venda que perde a corrida para o fechamento é recusada sem gravar nada', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = bi_chave();
+        [$r] = fd_venda_espera_fechamento($pdo, $sorteioId, $chave, null);
+        assertSameValue(false, $r['ok']);
+        assertContainsText('Dia fechado', $r['erro']);
+        assertSameValue(0, bi_qtde_com_chave($pdo, $chave));
+    });
+});
+
+test('concorrência: retry com a chave de um bilhete gravado durante a espera devolve o bilhete, mesmo com o dia fechado', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = bi_chave();
+        try {
+            [$r, $jbId] = fd_venda_espera_fechamento($pdo, $sorteioId, $chave, $chave);
+            assertSameValue(true, $r['ok'], json_encode($r));
+            assertSameValue(true, $r['reenvio']);
+            assertSameValue($jbId, $r['jb_id']);
+            assertSameValue(999997, $r['bilhete_numero']);
+            assertSameValue(1, bi_qtde_com_chave($pdo, $chave));
+        } finally {
+            $pdo->prepare('DELETE FROM mov_jb WHERE chave_idempotencia = ?')->execute([$chave]);
+        }
+    });
+});

@@ -168,3 +168,448 @@ test('bilhete idempotente: venda sem chave continua funcionando e não grava cha
         assertSameValue(null, $stmt->fetchColumn());
     });
 });
+
+// ─── CR-01: vendas concorrentes (processos reais, conexões próprias) ─────────────────────────────
+
+const CC_BARREIRA_JB      = 99001;
+const CC_BARREIRA_SORTEIO = 99002;
+
+/** Segundo vendedor da mesma área, com terminal próprio, só para os testes de corrida. */
+function cc_criar_vendedor2(PDO $pdo): array
+{
+    $v = fx_vendedor($pdo);
+    $usuario = (int) $pdo->query(
+        'SELECT id FROM system_users WHERE id NOT IN (SELECT usuario_id FROM cad_vendedor WHERE usuario_id IS NOT NULL)
+         ORDER BY id DESC LIMIT 1'
+    )->fetchColumn();
+    assertTrue($usuario > 0, 'banco teste sem system_users livre para o segundo vendedor');
+
+    $pdo->exec("SELECT setval(pg_get_serial_sequence('cad_vendedor', 'vendedor_id'), GREATEST((SELECT MAX(vendedor_id) FROM cad_vendedor), 1))");
+    $pdo->exec("SELECT setval(pg_get_serial_sequence('cad_terminal', 'terminal_id'), GREATEST((SELECT MAX(terminal_id) FROM cad_terminal), 1))");
+    $ins = $pdo->prepare(
+        "INSERT INTO cad_vendedor (area_id, coletor_id, nome, comissao, pode_cancelar, limite_venda, exibe_comissao,
+                                   exibe_premiacao, treinamento, usuario_id, ativo)
+         SELECT area_id, coletor_id, 'CC teste 2', comissao, pode_cancelar, limite_venda, exibe_comissao,
+                exibe_premiacao, treinamento, ?, 'S'
+         FROM cad_vendedor WHERE vendedor_id = ? RETURNING vendedor_id"
+    );
+    $ins->execute([$usuario, $v['vendedor_id']]);
+    $vendedorId = (int) $ins->fetchColumn();
+
+    $term = $pdo->prepare(
+        "INSERT INTO cad_terminal (vendedor_id, tipo, serial, multi_usuario, ativo) VALUES (?, 'APP', ?, 'N', 'S') RETURNING terminal_id"
+    );
+    $term->execute([$vendedorId, 'cc-' . bin2hex(random_bytes(6))]);
+
+    return [
+        'usuario_id' => $usuario, 'area_id' => $v['area_id'], 'coletor_id' => $v['coletor_id'],
+        'vendedor_id' => $vendedorId, 'terminal_id' => (int) $term->fetchColumn(),
+    ];
+}
+
+function cc_remover_vendedor2(PDO $pdo, int $vendedorId): void
+{
+    $pdo->prepare('DELETE FROM mov_jb WHERE vendedor_id = ?')->execute([$vendedorId]);
+    $pdo->prepare('DELETE FROM mov_fechamento_dia WHERE vendedor_id = ?')->execute([$vendedorId]);
+    $pdo->prepare('DELETE FROM cad_terminal WHERE vendedor_id = ?')->execute([$vendedorId]);
+    $pdo->prepare('DELETE FROM cad_vendedor WHERE vendedor_id = ?')->execute([$vendedorId]);
+}
+
+/** Barreira nos INSERTs de vendas com chave `barreira-*`: cada um espera o advisory lock do teste. */
+function cc_criar_barreira(PDO $pdo): void
+{
+    $pdo->exec(
+        "CREATE OR REPLACE FUNCTION tst_barreira_venda() RETURNS trigger LANGUAGE plpgsql AS \$\$
+         BEGIN
+           IF TG_TABLE_NAME = 'mov_jb' THEN
+             IF NEW.chave_idempotencia LIKE 'barreira-%' THEN PERFORM pg_advisory_xact_lock_shared(" . CC_BARREIRA_JB . "); END IF;
+           ELSIF EXISTS (SELECT 1 FROM mov_jb WHERE jb_id = NEW.jb_id AND chave_idempotencia LIKE 'barreira-%') THEN
+             PERFORM pg_advisory_xact_lock_shared(" . CC_BARREIRA_SORTEIO . ");
+           END IF;
+           RETURN NEW;
+         END \$\$"
+    );
+    foreach (['mov_jb', 'mov_jb_sorteio'] as $tabela) {
+        $pdo->exec("DROP TRIGGER IF EXISTS tst_barreira ON {$tabela}");
+        $pdo->exec("CREATE TRIGGER tst_barreira BEFORE INSERT ON {$tabela} FOR EACH ROW EXECUTE FUNCTION tst_barreira_venda()");
+    }
+}
+
+function cc_remover_barreira(PDO $pdo): void
+{
+    $pdo->exec('DROP TRIGGER IF EXISTS tst_barreira ON mov_jb');
+    $pdo->exec('DROP TRIGGER IF EXISTS tst_barreira ON mov_jb_sorteio');
+    $pdo->exec('DROP FUNCTION IF EXISTS tst_barreira_venda()');
+    $pdo->exec("DELETE FROM mov_jb WHERE chave_idempotencia LIKE 'barreira-%'");
+}
+
+/** Sessões esperando um advisory lock (chave `bigint` ou par de `int`). */
+function cc_esperando(PDO $pdo, int $classid, int $objid, int $objsubid): int
+{
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+         AND classid = ? AND objid = ? AND objsubid = ?"
+    );
+    $stmt->execute([$classid, $objid, $objsubid]);
+    return (int) $stmt->fetchColumn();
+}
+
+/**
+ * Espera até $minimo sessões bloqueadas no advisory lock. Falha se o prazo vence ou se todos os filhos
+ * terminam antes (barreira que não fechou não pode virar teste verde por execução sequencial).
+ */
+function cc_esperar(PDO $pdo, array $filhos, int $classid, int $objid, int $objsubid, int $minimo, float $prazo = 30.0): void
+{
+    $limite = microtime(true) + $prazo;
+    while (cc_esperando($pdo, $classid, $objid, $objsubid) < $minimo) {
+        $vivo = false;
+        foreach ($filhos as $f) {
+            $vivo = $vivo || proc_get_status($f['proc'])['running'];
+        }
+        if (!$vivo) {
+            throw new RuntimeException("barreira {$classid}/{$objid}: os filhos terminaram sem chegar a {$minimo} sessão(ões) bloqueada(s)");
+        }
+        if (microtime(true) > $limite) {
+            throw new RuntimeException("barreira {$classid}/{$objid}: {$minimo} sessão(ões) não chegaram em {$prazo}s");
+        }
+        usleep(50_000);
+    }
+}
+
+function cc_param_venda(array $vendedor, int $sorteioId, int $modalidadeId, ?string $chave, array $palpites = [['1234'], ['5678']]): array
+{
+    return [
+        '_auth' => ['id' => $vendedor['usuario_id']],
+        'data'  => [
+            'terminal_id'        => $vendedor['terminal_id'],
+            'chave_idempotencia' => $chave,
+            'jogos'              => array_map(fn(array $p) => [
+                'sorteio_id' => $sorteioId, 'modalidade_id' => $modalidadeId, 'palpites' => $p,
+                'colocacao_inicial' => 1, 'colocacao_final' => 1, 'valor_palpite' => 1.00,
+            ], $palpites),
+        ],
+    ];
+}
+
+function cc_iniciar(array $param): array
+{
+    $script = __DIR__ . '/support/venda-filho.php';
+    $proc = proc_open(
+        [PHP_BINARY, $script, base64_encode((string) json_encode($param))],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes
+    );
+    return ['proc' => $proc, 'pipes' => $pipes];
+}
+
+/** Encerra o filho se ainda vivo e fecha os pipes (idempotente). */
+function cc_encerrar(array $filho): void
+{
+    if (is_resource($filho['proc'])) {
+        if (proc_get_status($filho['proc'])['running']) {
+            proc_terminate($filho['proc']);
+        }
+        foreach ($filho['pipes'] as $p) {
+            if (is_resource($p)) {
+                fclose($p);
+            }
+        }
+        proc_close($filho['proc']);
+    }
+}
+
+/** Resposta do filho (a última linha JSON); filho que passa de $prazo é morto e vira erro. */
+function cc_colher(array $filho, float $prazo = 60.0): array
+{
+    $limite = microtime(true) + $prazo;
+    while (proc_get_status($filho['proc'])['running'] && microtime(true) < $limite) {
+        usleep(50_000);
+    }
+    if (proc_get_status($filho['proc'])['running']) {
+        cc_encerrar($filho);
+        return ['ok' => false, 'erro' => "filho não terminou em {$prazo}s"];
+    }
+    $saida = trim((string) stream_get_contents($filho['pipes'][1]));
+    $erro  = (string) stream_get_contents($filho['pipes'][2]);
+    cc_encerrar($filho);
+    $r = json_decode((string) strrchr("\n" . $saida, "\n"), true);
+    return is_array($r) ? $r : ['ok' => false, 'erro' => "filho sem resposta: {$saida} {$erro}"];
+}
+
+/**
+ * Dispara as vendas em processos próprios, segura $naBarreira no INSERT do cabeçalho e do item
+ * (barreira) e solta juntas. As demais, do mesmo vendedor, esperam a trava de venda do vendedor
+ * ($vendedorFila): o teste exige que cheguem lá antes de soltar a barreira.
+ */
+function cc_vender_em_paralelo(PDO $pdo, array $params, int $naBarreira, ?int $vendedorFila = null): array
+{
+    $trava = fd_outra_conexao();
+    $trava->exec('SELECT pg_advisory_lock(' . CC_BARREIRA_JB . ')');
+    $trava->exec('SELECT pg_advisory_lock(' . CC_BARREIRA_SORTEIO . ')');
+    $filhos = [];
+    try {
+        foreach ($params as $p) {
+            $filhos[] = cc_iniciar($p);
+        }
+        cc_esperar($pdo, $filhos, 0, CC_BARREIRA_JB, 1, $naBarreira);
+        if ($vendedorFila !== null) {
+            cc_esperar($pdo, $filhos, 70003, $vendedorFila, 2, count($params) - $naBarreira);
+        }
+        usleep(500_000); // a espera acima prova a chegada; o respiro cobre o resto da fila
+        $trava->exec('SELECT pg_advisory_unlock(' . CC_BARREIRA_JB . ')');
+        cc_esperar($pdo, $filhos, 0, CC_BARREIRA_SORTEIO, 1, $naBarreira, 10.0);
+        $trava->exec('SELECT pg_advisory_unlock_all()');
+        return array_map('cc_colher', $filhos);
+    } finally {
+        array_map('cc_encerrar', $filhos); // primeiro os filhos, depois as travas: nenhum vende na limpeza
+        $trava->exec('SELECT pg_advisory_unlock_all()');
+    }
+}
+
+/** Sorteio aberto + barreira + segundo vendedor; limpa tudo no fim. */
+function cc_cenario(callable $fn): void
+{
+    $pdo = fx_pdo();
+    $v2 = null;
+    cc_remover_barreira($pdo);
+    try {
+        $v2 = cc_criar_vendedor2($pdo);
+        cc_criar_barreira($pdo);
+        bi_com_sorteio(function (PDO $pdo, int $sorteioId) use ($fn, $v2) {
+            $v1 = fx_vendedor($pdo) + ['terminal_id' => bm_terminal($pdo, fx_vendedor($pdo))];
+            $fn($pdo, $sorteioId, $v1, $v2);
+        });
+    } finally {
+        cc_remover_barreira($pdo);
+        if ($v2) {
+            cc_remover_vendedor2($pdo, $v2['vendedor_id']);
+        }
+    }
+}
+
+/** Mantém texto como está e números inteiros como int (para comparar linha do banco). */
+function intval_ou_texto($v)
+{
+    return is_numeric($v) ? (int) $v : $v;
+}
+
+function cc_chave(): string
+{
+    return 'barreira-' . bin2hex(random_bytes(8));
+}
+
+test('concorrência: duas vendas simultâneas de vendedores diferentes têm IDs únicos e itens no cabeçalho certo', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1, array $v2) {
+        $mod = fd_modalidade_mb($pdo);
+        $chaves = [cc_chave(), cc_chave()];
+        $palpites = [[['1111'], ['2222']], [['3333'], ['4444']]];
+        $r = cc_vender_em_paralelo($pdo, [
+            cc_param_venda($v1, $sorteioId, $mod, $chaves[0], $palpites[0]),
+            cc_param_venda($v2, $sorteioId, $mod, $chaves[1], $palpites[1]),
+        ], 2);
+
+        assertSameValue([true, true], [$r[0]['ok'], $r[1]['ok']], json_encode($r));
+        assertTrue($r[0]['jb_id'] !== $r[1]['jb_id'], 'jb_id repetido');
+
+        $stmt = $pdo->prepare(
+            'SELECT jb_id, COUNT(*) qtde, COUNT(DISTINCT jb_sorteio_id) distintos FROM mov_jb_sorteio WHERE jb_id IN (?, ?) GROUP BY jb_id'
+        );
+        $stmt->execute([$r[0]['jb_id'], $r[1]['jb_id']]);
+        $itens = $stmt->fetchAll();
+        assertSameValue(2, count($itens), 'cada bilhete tem os seus itens');
+        foreach ($itens as $i) {
+            assertSameValue([2, 2], [(int) $i['qtde'], (int) $i['distintos']]);
+        }
+        $total = $pdo->prepare('SELECT COUNT(DISTINCT jb_sorteio_id) FROM mov_jb_sorteio WHERE jb_id IN (?, ?)');
+        $total->execute([$r[0]['jb_id'], $r[1]['jb_id']]);
+        assertSameValue(4, (int) $total->fetchColumn(), 'jb_sorteio_id único entre os dois bilhetes');
+
+        $pal = $pdo->prepare('SELECT COUNT(*) FROM mov_jb_sort_palpite WHERE jb_id IN (?, ?)');
+        $pal->execute([$r[0]['jb_id'], $r[1]['jb_id']]);
+        assertSameValue(4, (int) $pal->fetchColumn(), 'a apuração não duplica palpites');
+
+        // cada item e cada palpite apurado pertence ao cabeçalho (chave, vendedor) que o vendeu
+        foreach ([0 => $v1, 1 => $v2] as $k => $vend) {
+            $cab = $pdo->prepare('SELECT chave_idempotencia, vendedor_id FROM mov_jb WHERE jb_id = ?');
+            $cab->execute([$r[$k]['jb_id']]);
+            assertSameValue([$chaves[$k], $vend['vendedor_id']], array_values(array_map('intval_ou_texto', $cab->fetch())));
+            $itens = $pdo->prepare('SELECT palpites FROM mov_jb_sorteio WHERE jb_id = ? ORDER BY palpites');
+            $itens->execute([$r[$k]['jb_id']]);
+            assertSameValue(array_merge(...$palpites[$k]), $itens->fetchAll(PDO::FETCH_COLUMN), 'itens do bilhete ' . $k);
+            $ap = $pdo->prepare('SELECT palpite FROM mov_jb_sort_palpite WHERE jb_id = ? ORDER BY palpite');
+            $ap->execute([$r[$k]['jb_id']]);
+            assertSameValue(array_merge(...$palpites[$k]), $ap->fetchAll(PDO::FETCH_COLUMN), 'palpites apurados do bilhete ' . $k);
+        }
+    });
+});
+
+test('concorrência: mesmo vendedor, chaves diferentes, números distintos e consecutivos no dia', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1) {
+        $mod = fd_modalidade_mb($pdo);
+        $r = cc_vender_em_paralelo($pdo, [
+            cc_param_venda($v1, $sorteioId, $mod, cc_chave(), [['1234']]),
+            cc_param_venda($v1, $sorteioId, $mod, cc_chave(), [['5678']]),
+        ], 1, $v1['vendedor_id']);
+
+        assertSameValue([true, true], [$r[0]['ok'], $r[1]['ok']], json_encode($r));
+        assertTrue($r[0]['jb_id'] !== $r[1]['jb_id'], 'dois bilhetes');
+        $numeros = [$r[0]['bilhete_numero'], $r[1]['bilhete_numero']];
+        sort($numeros);
+        assertSameValue($numeros[0] + 1, $numeros[1], 'números consecutivos: ' . json_encode($numeros));
+    });
+});
+
+test('concorrência: mesmo vendedor e mesma chave simultâneos gravam um bilhete só e devolvem o mesmo comprovante', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1) {
+        $mod = fd_modalidade_mb($pdo);
+        $chave = cc_chave();
+        $r = cc_vender_em_paralelo($pdo, [
+            cc_param_venda($v1, $sorteioId, $mod, $chave, [['1234']]),
+            cc_param_venda($v1, $sorteioId, $mod, $chave, [['1234']]),
+        ], 1, $v1['vendedor_id']);
+
+        assertSameValue([true, true], [$r[0]['ok'], $r[1]['ok']], json_encode($r));
+        assertSameValue($r[0]['jb_id'], $r[1]['jb_id']);
+        $a = $r[0]['resposta'];
+        $b = $r[1]['resposta'];
+        unset($a['reenvio'], $b['reenvio']);
+        assertSameValue($a, $b, 'mesmo comprovante nas duas respostas');
+        assertSameValue($r[0]['bilhete_numero'], $r[1]['bilhete_numero']);
+        assertSameValue(1, count(array_filter($r, fn($x) => $x['reenvio'] === false)), 'só uma grava; a outra é reenvio');
+        assertSameValue(1, bi_qtde_com_chave($pdo, $chave));
+        $itens = $pdo->prepare('SELECT COUNT(*) FROM mov_jb_sorteio WHERE jb_id = ?');
+        $itens->execute([$r[0]['jb_id']]);
+        assertSameValue(1, (int) $itens->fetchColumn(), 'um único conjunto de sorteios');
+    });
+});
+
+test('concorrência: número diário recomeça no dia seguinte e ignora bilhetes de outros dias', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $v = fx_vendedor($pdo);
+        $term = bm_terminal($pdo, $v);
+        $ontem = $pdo->prepare(
+            "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
+                                 bilhete_numero, data_hora, total_bilhete, comissao_valor, chave_idempotencia)
+             VALUES (?, ?, ?, '0', 1, ?, 4321, ?, 1, 0, ?) RETURNING jb_id"
+        );
+        $ontem->execute([$v['area_id'], $v['coletor_id'], $term, $v['vendedor_id'], fx_hoje(-1) . ' 12:00:00', bi_chave()]);
+        $ontemId = (int) $ontem->fetchColumn();
+        try {
+            $max = $pdo->prepare('SELECT COALESCE(MAX(bilhete_numero), 0) FROM mov_jb WHERE vendedor_id = ? AND data_hora >= ?');
+            $max->execute([$v['vendedor_id'], fx_hoje()]);
+            $esperado = (int) $max->fetchColumn() + 1;
+
+            $venda = bi_vender($pdo, $sorteioId, bi_chave());
+            assertSameValue($esperado, $venda['bilhete_numero']);
+            assertTrue($venda['bilhete_numero'] < 4321, 'não herda o número de ontem');
+        } finally {
+            $pdo->prepare('DELETE FROM mov_jb WHERE jb_id = ?')->execute([$ontemId]);
+        }
+    });
+});
+
+function cc_proximo_id(PDO $pdo, string $tabela, string $pk): int
+{
+    return (int) $pdo->query("SELECT nextval(pg_get_serial_sequence('{$tabela}', '{$pk}'))")->fetchColumn();
+}
+
+test('concorrência: migration das sequências sobe acima do maior ID, não recua e é idempotente', function () {
+    $pdo = fx_pdo();
+    $sql = (string) file_get_contents(dirname(__DIR__, 2) . '/app/migrations/2026-12-21_mov_jb_sequencias.sql');
+    $v = fx_vendedor($pdo);
+    $alto = cc_proximo_id($pdo, 'mov_jb', 'jb_id') + 5000;
+    $pdo->prepare(
+        "INSERT INTO mov_jb (jb_id, area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
+                             bilhete_numero, data_hora, total_bilhete, comissao_valor)
+         VALUES (?, ?, ?, ?, '0', 1, ?, 999996, now(), 1, 0)"
+    )->execute([$alto, $v['area_id'], $v['coletor_id'], bm_terminal($pdo, $v), $v['vendedor_id']]);
+    try {
+        // ID explícito acima da sequência (o que o MAX+1 antigo deixava): a migration alinha acima dele
+        $pdo->exec($sql);
+        $depois = cc_proximo_id($pdo, 'mov_jb', 'jb_id');
+        assertSameValue($alto + 1, $depois, 'próxima emissão logo acima do maior ID existente');
+
+        // reaplicar não recua nem avança além do que foi emitido
+        $pdo->exec($sql);
+        assertSameValue($depois + 1, cc_proximo_id($pdo, 'mov_jb', 'jb_id'));
+
+        // transação desfeita não repete ID: a sequência segue em frente
+        $pdo->beginTransaction();
+        $dentro = cc_proximo_id($pdo, 'mov_jb', 'jb_id');
+        $pdo->rollBack();
+        assertTrue(cc_proximo_id($pdo, 'mov_jb', 'jb_id') > $dentro, 'ID de transação desfeita não volta');
+    } finally {
+        $pdo->prepare('DELETE FROM mov_jb WHERE jb_id = ?')->execute([$alto]);
+    }
+});
+
+test('concorrência: migration alinha mov_jb_sorteio e mov_jb_sort_palpite atrás do MAX e não recua a que está adiante', function () {
+    $pdo = fx_pdo();
+    $sql = (string) file_get_contents(dirname(__DIR__, 2) . '/app/migrations/2026-12-21_mov_jb_sequencias.sql');
+    try {
+        // venda própria: garante itens e palpites (MAX > 0) mesmo num banco sem movimento; o sorteio é removido no fim
+        bi_com_sorteio(function (PDO $pdo, int $sorteioId) use ($sql) {
+            bi_vender($pdo, $sorteioId, bi_chave());
+            foreach ([['mov_jb_sorteio', 'jb_sorteio_id'], ['mov_jb_sort_palpite', 'jb_palpites_id']] as [$tabela, $pk]) {
+                $maior = (int) $pdo->query("SELECT COALESCE(MAX({$pk}), 0) FROM {$tabela}")->fetchColumn();
+                assertTrue($maior > 0, "{$tabela} sem linhas");
+                // sequência atrás do MAX (o que o MAX+1 explícito deixa): a migration sobe acima dele
+                $pdo->exec("SELECT setval(pg_get_serial_sequence('{$tabela}', '{$pk}'), 1, false)");
+                $pdo->exec($sql);
+                assertSameValue($maior + 1, cc_proximo_id($pdo, $tabela, $pk), "{$tabela}: sequência atrasada volta a ficar acima do MAX");
+
+                // sequência adiante do MAX: não recua
+                $alto = $maior + 9000;
+                $pdo->exec("SELECT setval(pg_get_serial_sequence('{$tabela}', '{$pk}'), {$alto})");
+                $pdo->exec($sql);
+                assertSameValue($alto + 1, cc_proximo_id($pdo, $tabela, $pk), "{$tabela}: sequência adiantada não recua");
+            }
+        });
+    } finally {
+        $pdo->exec($sql); // se uma asserção falhou com a sequência atrasada, deixa o banco alinhado
+    }
+});
+
+test('concorrência: venda que falha depois do cabeçalho não deixa registro parcial e a próxima venda grava', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = 'falha-' . bin2hex(random_bytes(6));
+        $pdo->exec(
+            "CREATE OR REPLACE FUNCTION tst_falha_item() RETURNS trigger LANGUAGE plpgsql AS \$\$
+             BEGIN
+               IF EXISTS (SELECT 1 FROM mov_jb WHERE jb_id = NEW.jb_id AND chave_idempotencia LIKE 'falha-%') THEN
+                 RAISE EXCEPTION 'falha de teste no item';
+               END IF;
+               RETURN NEW;
+             END \$\$"
+        );
+        $pdo->exec('DROP TRIGGER IF EXISTS tst_falha ON mov_jb_sorteio');
+        $pdo->exec('CREATE TRIGGER tst_falha BEFORE INSERT ON mov_jb_sorteio FOR EACH ROW EXECUTE FUNCTION tst_falha_item()');
+        try {
+            assertThrows(fn() => bi_vender($pdo, $sorteioId, $chave), 'falha de teste no item');
+            assertSameValue(0, bi_qtde_com_chave($pdo, $chave), 'cabeçalho desfeito junto com o item');
+        } finally {
+            $pdo->exec('DROP TRIGGER IF EXISTS tst_falha ON mov_jb_sorteio');
+            $pdo->exec('DROP FUNCTION IF EXISTS tst_falha_item()');
+        }
+        $depois = bi_vender($pdo, $sorteioId, bi_chave());
+        assertSameValue(false, $depois['reenvio']);
+    });
+});
+
+test('concorrência: venda depois de ID explícito alto usa ID acima dele (sequência adiantada pela migration)', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $v = fx_vendedor($pdo);
+        $alto = cc_proximo_id($pdo, 'mov_jb', 'jb_id') + 7000;
+        $pdo->prepare(
+            "INSERT INTO mov_jb (jb_id, area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
+                                 bilhete_numero, data_hora, total_bilhete, comissao_valor)
+             VALUES (?, ?, ?, ?, '0', 1, ?, 999995, now(), 1, 0)"
+        )->execute([$alto, $v['area_id'], $v['coletor_id'], bm_terminal($pdo, $v), $v['vendedor_id']]);
+        try {
+            $pdo->exec((string) file_get_contents(dirname(__DIR__, 2) . '/app/migrations/2026-12-21_mov_jb_sequencias.sql'));
+            $venda = bi_vender($pdo, $sorteioId, bi_chave());
+            assertTrue($venda['jb_id'] > $alto, 'ID da venda acima do ID explícito');
+        } finally {
+            $pdo->prepare('DELETE FROM mov_jb WHERE jb_id = ?')->execute([$alto]);
+        }
+    });
+});

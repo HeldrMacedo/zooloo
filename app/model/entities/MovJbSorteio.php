@@ -6,7 +6,7 @@ class MovJbSorteio extends TRecord
 {
     const TABLENAME = 'mov_jb_sorteio';
     const PRIMARYKEY = 'jb_sorteio_id';
-    const IDPOLICY = 'max';
+    const IDPOLICY = 'serial';
 
     public function __construct($id = null, $callObjectLoad = TRUE)
     {

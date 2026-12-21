@@ -100,8 +100,8 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   configuração nova, não as cartelas já vendidas: reduzir o universo ou trocar a Qtd Números pode
   tornar o prêmio garantido (ou impossível) para um bilhete aberto sem tocar nos multiplicadores. Só
   dezena acima do novo universo é bloqueada hoje. Decidir com o negócio travar a edição com apostas
-  abertas daquela modalidade. Sem teste com duas conexões para a trava venda × edição (o plano de
-  concorrência B1 cobre o harness).
+  abertas daquela modalidade. Sem teste com duas conexões para a trava venda × edição (o harness de
+  corrida de B1/CR-01 existe: `cc_vender_em_paralelo` em `bilhete-idempotencia.test.php`; falta o caso da edição).
 - [ ] **Faixa positiva que arredonda para R$ 0,00 (CR-05).** `validarFaixas` trata qualquer
   multiplicador > 0 como faixa paga; prêmio = multiplicador × valor em `numeric(15,2)`, então Terno
   0,10 com aposta de R$ 0,01 paga R$ 0,00. Só aparece com multiplicador menor que 1 e aposta mínima.
@@ -242,4 +242,31 @@ Não mudam sem resposta do negócio.
 - [ ] **Comprovante do reenvio não é imutável (B2/CR-04):** o reenvio por chave devolve o valor pago
       original, mas nome do vendedor e descrição da extração vêm do cadastro atual (mudam se
       editados). Se o negócio exigir comprovante imutável, gravar os dados do comprovante no
-      pagamento. Também: o app não foi testado em aparelho/APK com a versão obrigatória (só Jest).
+      pagamento.
+- [ ] **`pode_pagar` do vendedor é lido antes das travas de `PagamentoPremio::pagar`:** o REST carrega a
+      permissão fora da transação e repassa o booleano. Se um administrador a revoga enquanto o
+      pagamento espera a trava do bilhete, ele ainda paga. Reler `cad_vendedor.pode_pagar` dentro da
+      transação (depois do reconhecimento do reenvio), preservando o painel (que ignora a flag), com
+      teste de duas conexões. Anterior ao CR-04; achado da revisão Codex de 2026-12-21.
+- [ ] **Vendas do mesmo vendedor entram em fila até o commit (B1/CR-01).** A trava
+      `pg_advisory_xact_lock(70003, vendedor_id)` é pega depois do lock do fechamento e antes das
+      validações (a releitura da chave e as regras valem para o estado já confirmado) e segurada até o
+      commit, junto com a gravação dos itens e a trigger do instantâneo. Terminais do mesmo vendedor
+      vendem em fila. Se virar gargalo: contador por vendedor e dia (tabela com `UPDATE ... RETURNING`)
+      ou coluna única `(vendedor_id, dia, bilhete_numero)` com retry. Não há unicidade no banco para o
+      número (só a trava garante); bilhetes antigos podem ter número repetido.
+- [ ] **`MovJbSortPalpite` ainda usa `IDPOLICY = max` (B1/CR-01).** A trigger grava
+      `mov_jb_sort_palpite` pela sequência; o model só é usado em leitura/testes. Trocar para `serial`
+      se algum código passar a gravar por ele.
+- [ ] **Venda × lançamento de resultado no mesmo sorteio (achado da revisão Codex de B1, anterior ao CR-01).**
+      `registrar` valida o sorteio aberto e grava os itens sem travar a linha de `mov_sorteio`;
+      `ResultadoGravacao` usa `FOR NO KEY UPDATE`, que não conflita com o `FOR KEY SHARE` da FK dos itens.
+      Um resultado lançado e apurado entre a validação e o commit da venda deixa item novo num sorteio já
+      encerrado e fora da apuração. Travar o sorteio com `FOR SHARE` (ordem de `sorteio_id`) na venda, ou
+      reapurar no commit, com teste de duas conexões. Fica no plano B4.
+- [ ] **Cadastro do vendedor lido antes de esperas dentro da venda (achado da revisão Codex de B1).**
+      `registrar` relê o vendedor depois das travas de fechamento e de venda, mas a edição de cartela
+      (`TRAVA_BANCA`) ainda é esperada depois; desativar o vendedor ou reduzir `limite_venda` nesse
+      intervalo não vale para a venda em curso (vale para a seguinte). Mesmo comportamento de qualquer
+      leitura em READ COMMITTED; se o negócio exigir, `SELECT ... FOR SHARE` do vendedor depois de todas as
+      travas, com teste de duas conexões.

@@ -325,6 +325,15 @@ limite nem limites (podem ter mudado desde a venda). A resposta sempre traz `ree
 bilhete criado agora, `true` = bilhete já existia. Duas tentativas simultâneas com a mesma chave
 gravam um bilhete só (índice único `uq_mov_jb_chave_idempotencia`; a que perde devolve o da
 outra). Chave fora do formato: 422 `chave_idempotencia inválida`. Sem chave, nada muda.
+
+**Concorrência (CR-01).** Sem mudança de formato. `mov_jb.jb_id` e `mov_jb_sorteio.jb_sorteio_id` vêm da
+sequência do PostgreSQL (`IDPOLICY = serial`): duas vendas simultâneas não colidem na PK. O
+`bilhete_numero` é por vendedor e dia local; `registrar` serializa as vendas do mesmo vendedor numa trava
+de venda do vendedor (`pg_advisory_xact_lock(70003, vendedor_id)`, pega logo depois do lock do fechamento
+e antes das validações; liberada no commit) e usa o mesmo instante para dia fechado, número e `data_hora`. Depois de esperar o lock de venda (vendas e fechamento do mesmo
+vendedor se serializam), a chave é relida **antes** de recusar por dia fechado: o retry de uma venda que
+gravou durante a espera devolve o bilhete (`reenvio: true`), também com o dia já fechado. A venda que
+perde a corrida para o fechamento recebe 422 `Dia fechado...` sem nenhuma gravação.
 Política do app (não vende offline, reenvio após timeout):
 `../app-zooloo/docs/design-docs/adr/ADR-001-venda-sem-offline.md`.
 
@@ -530,10 +539,10 @@ Antes → depois, bilhete com R$ 100 consultado e mais R$ 50 apurados em seguida
 
 ```
 situacao  → { total_a_pagar: 100.0, versao_pagamento: "a1…" }
-pagar     { bilhete_id, chave_idempotencia: "k2", versao_pagamento: "a1…" }
+pagar     { bilhete_id, chave_idempotencia: "p-00000002", versao_pagamento: "a1…" }
           → 422 "Prêmio alterado, consulte novamente"   (nada pago)
 situacao  → { total_a_pagar: 150.0, versao_pagamento: "b7…" }
-pagar     { …, chave_idempotencia: "k3", versao_pagamento: "b7…" } → comprovante de R$ 150
+pagar     { …, chave_idempotencia: "p-00000003", versao_pagamento: "b7…" } → comprovante de R$ 150
 ```
 
 **Obrigatória por padrão (2026-12-21).** Ainda não há vendedores em produção, então não há app

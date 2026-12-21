@@ -152,6 +152,18 @@
   simultâneas. `CREATE INDEX CONCURRENTLY`, sem transação (idempotente; aplicada em `applications`
   e `teste`). **Aplicar antes de publicar o código**: sem a coluna, todo `registrar` falha.
 
+- `app/migrations/2026-12-21_mov_jb_sequencias.sql` — CR-01, vendas concorrentes: `MovJb` e `MovJbSorteio`
+  passam a `IDPOLICY = serial` (o `max` lia o mesmo `MAX(id)+1` em duas vendas simultâneas). A migration
+  só **avança** as sequências `mov_jb_jb_id_seq`, `mov_jb_sorteio_jb_sorteio_id_seq` e
+  `mov_jb_sort_palpite_jb_palpites_id_seq` até o `MAX(id)` (nunca recua; em `applications`, `jb_id` estava
+  com sequência em 1 e `MAX` 12). Idempotente, com `LOCK TABLE ... SHARE ROW EXCLUSIVE` (escritas
+  suspensas durante a migration). `mov_jb_sort_palpite` e `mov_sorteio` já usam a sequência: as triggers
+  inserem sem informar o ID. **Publicação coordenada:** parar as vendas → aplicar a migration → publicar o
+  backend novo → reabrir; backend antigo (`max`) e novo (sequência) nunca gravam juntos. **Reversão:** voltar
+  o backend para `max`; a sequência adiantada não atrapalha. Número diário do bilhete: sem coluna nova, a
+  trava `pg_advisory_xact_lock(70003, vendedor_id)` (`BilheteRestService::proximoBilheteNumero`) serializa
+  o `MAX(bilhete_numero)+1` do vendedor e dia. Aplicada em `applications` e `teste` em 2026-12-21.
+
 - `app/migrations/2026-12-01_mov_jb_vendedor_autorizacao_idx.sql` — índice comum
   `idx_mov_jb_vendedor_autorizacao (vendedor_id, string_autorizacao)` para
   `BilheteRestService::porAutorizacao` (leitura do QR Code do pule). Não é único: o legado não

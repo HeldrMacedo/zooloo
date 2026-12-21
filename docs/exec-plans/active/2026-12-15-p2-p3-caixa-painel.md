@@ -22,7 +22,7 @@ PHP 8.2, Adianti 8.1 e PostgreSQL 15. Transações em `permission` com rollback 
 
 Depois dos P1. Alinhar travas com B1 e B2. A4 precisa consumir campos anuláveis antes de o backend mudar o perfil. CR-12 depende de decisão contábil documentada.
 
-- [B1 — P1 • Gravação concorrente de vendas (CR-01)](2026-12-15-p1-vendas-concorrentes.md)
+- [B1 — P1 • Gravação concorrente de vendas (CR-01)](../completed/2026-12-15-p1-vendas-concorrentes.md)
 - [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](../completed/2026-12-15-p1-confirmacao-pagamento.md)
 - [A4 — P2 e P3 • Comissão, Resetar e cobertura (CR-06, 16, 17)](../../../../app-zooloo/docs/exec-plans/active/2026-12-15-p2-p3-comissao-premios-cobertura.md)
 

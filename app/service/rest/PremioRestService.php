@@ -51,14 +51,13 @@ class PremioRestService
             $jb_id = (int) ($param['bilhete_id'] ?? 0);
             if (!$jb_id) throw new BusinessException('bilhete_id é obrigatório');
             $chave = PagamentoPremio::validarChave($param['chave_idempotencia'] ?? null);
-            $versao = PagamentoPremio::validarVersao($param['versao_pagamento'] ?? null);
 
             TTransaction::open('permission');
             $vendedor = self::getVendedor($usuario_id);
             $comprovante = PagamentoPremio::pagar(
                 TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, (int) $usuario_id, $chave,
                 self::agora()->format('Y-m-d H:i:s'), self::podePagar($vendedor),
-                $versao
+                $param['versao_pagamento'] ?? null
             );
             TTransaction::close();
             return $comprovante;

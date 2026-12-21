@@ -22,7 +22,7 @@ PHP 8.2, Adianti 8.1 e PostgreSQL 15. Transações em `permission` com rollback 
 
 CR-07 depende da coordenação de B1. Especificar os contratos abaixo antes da integração A3. CR-13 depende de decisão comercial com base no app-base. Os demais itens podem avançar separadamente.
 
-- [B1 — P1 • Gravação concorrente de vendas (CR-01)](2026-12-15-p1-vendas-concorrentes.md)
+- [B1 — P1 • Gravação concorrente de vendas (CR-01)](../completed/2026-12-15-p1-vendas-concorrentes.md)
 - [A3 — P2 • Pendência, repetição e validação (CR-07, 08, 09, 10, 13, 15)](../../../../app-zooloo/docs/exec-plans/active/2026-12-15-p2-recuperacao-repeticao.md)
 
 Contratos descritos aqui são propostas. Para cada mudança, o backend define o contrato e os testes antes da adoção no app. Sincronizar `zooloo/docs/references/api-contract.md` e `app-zooloo/docs/references/backend-zooloo.md` no mesmo ciclo.

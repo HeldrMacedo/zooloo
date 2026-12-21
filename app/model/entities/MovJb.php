@@ -6,7 +6,7 @@ class MovJb extends TRecord
 {
     const TABLENAME = 'mov_jb';
     const PRIMARYKEY = 'jb_id';
-    const IDPOLICY = 'max';
+    const IDPOLICY = 'serial';
 
     public function __construct($id = null, $callObjectLoad = TRUE)
     {

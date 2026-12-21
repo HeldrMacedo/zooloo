@@ -31,9 +31,8 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
-Priorizar B1 (B2 e B3 concluídos). O app inicia A1 em paralelo.
+B1, B2 e B3 concluídos. Próximo: B4 (o app inicia A1 em paralelo).
 
-- [B1 — P1 • Gravação concorrente de vendas (CR-01)](active/2026-12-15-p1-vendas-concorrentes.md)
 - [B4 — P2 • Venda, descarte e repetição (CR-07, 09, 10, 13, 15)](active/2026-12-15-p2-venda-reenvio-repeticao.md)
 - [B5 — P2 e P3 • Caixa, pós-venda e painel (CR-06, 11, 12, 14, 18)](active/2026-12-15-p2-p3-caixa-painel.md)
 
@@ -41,6 +40,10 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-15-p1-vendas-concorrentes](completed/2026-12-15-p1-vendas-concorrentes.md) — CR-01: IDs de
+  `mov_jb`/`mov_jb_sorteio` pela sequência (migration alinha as 3 sequências), número diário e retry
+  serializados por vendedor (`pg_advisory_xact_lock(70003, vendedor_id)`), testes de corrida em processos
+  reais; sem mudança de contrato REST
 - [2026-12-15-p1-confirmacao-pagamento](completed/2026-12-15-p1-confirmacao-pagamento.md) — CR-04: pagamento
   só liquida a `versao_pagamento` confirmada (obrigatória por padrão; `PAGAMENTO_EXIGE_VERSAO=0` volta
   ao compatível); painel confirma o total; app (A2) reenvia a versão e reconfirma se o prêmio mudou

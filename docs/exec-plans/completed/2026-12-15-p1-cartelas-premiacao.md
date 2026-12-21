@@ -22,7 +22,7 @@ PHP 8.2, Adianti 8.1 e PostgreSQL 15. Transações em `permission` com rollback 
 
 Independente de B1 e B2. Conferir com o negócio o tratamento de grades diferentes e de modalidades já vendidas antes de restringir dados. A3 valida as mensagens. Nenhum cálculo de prêmio novo no app.
 
-- [B1 — P1 • Gravação concorrente de vendas (CR-01)](../active/2026-12-15-p1-vendas-concorrentes.md)
+- [B1 — P1 • Gravação concorrente de vendas (CR-01)](2026-12-15-p1-vendas-concorrentes.md)
 - [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](2026-12-15-p1-confirmacao-pagamento.md)
 - [A3 — P2 • Pendência, repetição e validação (CR-07, 08, 09, 10, 13, 15)](../../../../app-zooloo/docs/exec-plans/active/2026-12-15-p2-recuperacao-repeticao.md)
 
