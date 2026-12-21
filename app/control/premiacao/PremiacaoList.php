@@ -262,6 +262,14 @@ class PremiacaoList extends TPage
             TTransaction::open('permission');
             $item = new MovJbSorteio($jb_sorteio_id);
             $jb   = !empty($item->jb_id) ? new MovJb($item->jb_id) : null;
+            $situacao = null;
+            if ($item && $jb && EscopoAcesso::podeArea($jb->area_id) && $item->sorteado_pago !== 'S' && (float) $item->sorteado_valor > 0) {
+                // Consulta do que será pago: o operador confirma este total e esta versão.
+                $situacao = PagamentoPremio::situacao(
+                    TTransaction::get(), (int) $jb->jb_id, (int) $jb->vendedor_id,
+                    (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d')
+                );
+            }
             TTransaction::close();
 
             if (!$item || empty($item->jb_sorteio_id) || !$jb || !EscopoAcesso::podeArea($jb->area_id)) {
@@ -278,9 +286,16 @@ class PremiacaoList extends TPage
                 return;
             }
 
+            if (!$situacao['pode_pagar']) {
+                new TMessage('warning', $situacao['motivo']);
+                return;
+            }
+
             $action = new TAction([$this, 'onConfirmPagar']);
             $action->setParameter('jb_sorteio_id', $jb_sorteio_id);
-            new TQuestion('Deseja pagar todos os prêmios deste bilhete?', $action);
+            $action->setParameter('versao_pagamento', $situacao['versao_pagamento']);
+            new TQuestion('Deseja pagar todos os prêmios deste bilhete? Total a pagar: R$ '
+                . number_format($situacao['total_a_pagar'], 2, ',', '.'), $action);
 
         } catch (Exception $e) {
             TTransaction::rollback();
@@ -296,14 +311,19 @@ class PremiacaoList extends TPage
             $jb   = new MovJb($item->jb_id);
             EscopoAcesso::exigirArea($jb->area_id);
 
-            // Mesma regra do app (prazo, cancelado, já pago); paga todos os premiados do bilhete.
+            // Mesma regra do app (prazo, cancelado, já pago); paga todos os premiados do bilhete, se
+            // ainda forem os que o operador viu na confirmação (`versao_pagamento`). O painel sempre
+            // envia a versão: não depende do modo compatível do app.
             $comprovante = PagamentoPremio::pagar(
                 TTransaction::get(),
                 (int) $jb->jb_id,
                 (int) $jb->vendedor_id,
                 (int) TSession::getValue('userid'),
                 'web-' . bin2hex(random_bytes(12)),
-                (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d H:i:s')
+                (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d H:i:s'),
+                true,
+                (string) ($param['versao_pagamento'] ?? ''),
+                true
             );
             TTransaction::close();
 

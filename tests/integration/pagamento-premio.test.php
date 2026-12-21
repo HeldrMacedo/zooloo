@@ -59,7 +59,9 @@ function pp_tx(PDO $pdo, callable $fn)
 function pp_pagar(PDO $pdo, array $bilhete, string $chave, ?string $agora = null): array
 {
     $v = fx_vendedor($pdo);
-    return pp_tx($pdo, fn () => PagamentoPremio::pagar($pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora()));
+    // Como o app e o painel: confirma a versão da consulta feita agora (null se nada a pagar).
+    $versao = PagamentoPremio::situacao($pdo, $bilhete['jb_id'], $v['vendedor_id'], fx_hoje())['versao_pagamento'];
+    return pp_tx($pdo, fn () => PagamentoPremio::pagar($pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora(), true, $versao));
 }
 
 test('pagamento de prêmio: situacao lista os premiados e o total a pagar', function () {
@@ -225,9 +227,9 @@ test('pagamento de prêmio: REST situacao, pagar e detalhe com sorteado_pago', f
         assertSameValue(50.0, $s['total_a_pagar']);
 
         $chave = bi_chave();
-        $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave]);
+        $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave, 'versao_pagamento' => $s['versao_pagamento']]);
         assertSameValue(50.0, $r['total_pago']);
-        $r2 = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave]);
+        $r2 = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave, 'versao_pagamento' => $s['versao_pagamento']]);
         assertSameValue(true, $r2['reenvio']);
 
         $d = BilheteRestService::detalhe(['_auth' => $auth, 'bilhete_id' => $b['jb_id']]);
@@ -346,7 +348,7 @@ test('pagamento de prêmio: vendedor sem pode_pagar vê o motivo e não consegue
             assertSameValue(0.0, $s['total_a_pagar']);
 
             assertThrows(
-                fn () => PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => bi_chave()]),
+                fn () => PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => bi_chave(), 'versao_pagamento' => 'x']),
                 'Vendedor sem permissão para pagar prêmios'
             );
             $pagos = (int) $pdo->query("SELECT COUNT(*) FROM mov_jb_sorteio WHERE jb_id = {$b['jb_id']} AND sorteado_pago = 'S'")->fetchColumn();
@@ -355,8 +357,9 @@ test('pagamento de prêmio: vendedor sem pode_pagar vê o motivo e não consegue
 
         $chave = bi_chave();
         pv_com_flags(['pode_pagar' => 'S'], function () use ($b, $auth, $chave) {
-            assertSameValue(true, PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']])['pode_pagar']);
-            $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave]);
+            $s = PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']]);
+            assertSameValue(true, $s['pode_pagar']);
+            $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave, 'versao_pagamento' => $s['versao_pagamento']]);
             assertSameValue(50.0, $r['total_pago']);
         });
 
@@ -367,4 +370,281 @@ test('pagamento de prêmio: vendedor sem pode_pagar vê o motivo e não consegue
             assertSameValue(50.0, $r['total_pago']);
         });
     });
+});
+
+/** Paga com a versão devolvida pela consulta (como o app/painel). `$exigir` força o modo obrigatório. */
+function pp_pagar_versao(PDO $pdo, array $bilhete, string $chave, ?string $versao, ?bool $exigir = false, ?string $agora = null): array
+{
+    $v = fx_vendedor($pdo);
+    return pp_tx($pdo, fn () => PagamentoPremio::pagar(
+        $pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora(), true, $versao, $exigir
+    ));
+}
+
+function pp_versao(PDO $pdo, array $bilhete): ?string
+{
+    return PagamentoPremio::situacao($pdo, $bilhete['jb_id'], fx_vendedor($pdo)['vendedor_id'], fx_hoje())['versao_pagamento'];
+}
+
+function pp_pagos(PDO $pdo, array $bilhete): int
+{
+    return (int) $pdo->query("SELECT COUNT(*) FROM mov_jb_sorteio WHERE jb_id = {$bilhete['jb_id']} AND sorteado_pago = 'S'")->fetchColumn();
+}
+
+test('versão de pagamento: situacao devolve versão opaca só quando há o que pagar', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        assertSameValue(null, pp_versao($pdo, $b), 'sem prêmio não há versão');
+
+        [$a] = pp_ids($b);
+        pp_premiar($pdo, $a, 100.00);
+        $v = pp_versao($pdo, $b);
+        assertTrue(is_string($v) && preg_match('/^[a-f0-9]{64}$/', $v) === 1, 'versão é um hash opaco');
+        assertSameValue($v, pp_versao($pdo, $b), 'mesma situação, mesma versão');
+
+        pp_pagar_versao($pdo, $b, bi_chave(), $v);
+        assertSameValue(null, pp_versao($pdo, $b), 'pago não tem versão');
+    });
+});
+
+test('versão de pagamento: consulta antiga não paga prêmio apurado depois; nova consulta mostra R$ 150', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 100.00);
+        $antiga = pp_versao($pdo, $b);
+
+        pp_premiar($pdo, $c, 50.00);
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), $antiga), 'Prêmio alterado, consulte novamente');
+        assertSameValue(0, pp_pagos($pdo, $b), 'nada liquidado');
+
+        $s = PagamentoPremio::situacao($pdo, $b['jb_id'], fx_vendedor($pdo)['vendedor_id'], fx_hoje());
+        assertSameValue(150.0, $s['total_a_pagar']);
+        assertTrue($s['versao_pagamento'] !== $antiga, 'versão muda com o conjunto');
+        $r = pp_pagar_versao($pdo, $b, bi_chave(), $s['versao_pagamento']);
+        assertSameValue(150.0, $r['total_pago']);
+    });
+});
+
+test('versão de pagamento: trocar itens sem mudar a soma ou mudar valores muda a versão', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 100.00);
+        $v1 = pp_versao($pdo, $b);
+
+        $pdo->prepare("UPDATE mov_jb_sorteio SET sorteado = 'N', sorteado_valor = 0 WHERE jb_sorteio_id = ?")->execute([$a]);
+        pp_premiar($pdo, $c, 100.00);
+        $v2 = pp_versao($pdo, $b);
+        assertTrue($v1 !== $v2, 'mesma soma, outro item');
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), $v1), 'Prêmio alterado, consulte novamente');
+
+        pp_premiar($pdo, $c, 99.99);
+        assertTrue(pp_versao($pdo, $b) !== $v2, 'mesmo item, outro valor');
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), $v2), 'Prêmio alterado, consulte novamente');
+        assertSameValue(0, pp_pagos($pdo, $b));
+    });
+});
+
+test('versão de pagamento: prazo vencido depois da consulta recusa com o motivo do prazo', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 100.00);
+        $v = pp_versao($pdo, $b);
+        $velha = (new DateTimeImmutable(fx_hoje()))->modify('-30 day')->format('Y-m-d');
+        $pdo->prepare('UPDATE mov_sorteio SET data_sorteio = ? WHERE sorteio_id = ?')->execute([$velha, $sorteioId]);
+        try {
+            assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), $v), 'Prazo de pagamento expirado');
+            assertSameValue(0, pp_pagos($pdo, $b));
+        } finally {
+            $pdo->prepare('UPDATE mov_sorteio SET data_sorteio = ? WHERE sorteio_id = ?')->execute([fx_hoje(), $sorteioId]);
+        }
+    });
+});
+
+test('versão de pagamento: mesma chave devolve o comprovante original mesmo com a situação mudada', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 100.00);
+        $v1 = pp_versao($pdo, $b);
+        $chave = bi_chave();
+        $primeiro = pp_pagar_versao($pdo, $b, $chave, $v1, true, '2026-12-04 10:05:33');
+
+        pp_premiar($pdo, $c, 50.00);
+        $reenvio = pp_pagar_versao($pdo, $b, $chave, $v1, true, '2026-12-04 10:09:00');
+        assertSameValue(true, $reenvio['reenvio']);
+        $reenvio['reenvio'] = false;
+        assertSameValue($primeiro, $reenvio);
+
+        // Nova chave com a versão antiga: o item novo continua sem pagar.
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), $v1), 'Prêmio alterado, consulte novamente');
+        assertSameValue(1, pp_pagos($pdo, $b));
+    });
+});
+
+test('versão de pagamento: sem versão paga no modo compatível e recusa no modo obrigatório', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 100.00);
+
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), null, true), 'versao_pagamento é obrigatória');
+        assertSameValue(0, pp_pagos($pdo, $b), 'obrigatório não liquida sem versão');
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), '', true), 'versao_pagamento é obrigatória');
+
+        $chave = bi_chave();
+        $r = pp_pagar_versao($pdo, $b, $chave, null, false);
+        assertSameValue(100.0, $r['total_pago'], 'app anterior ainda paga no modo compatível');
+
+        // Reenvio antigo já pago continua recuperável no modo obrigatório.
+        $re = pp_pagar_versao($pdo, $b, $chave, null, true);
+        assertSameValue(true, $re['reenvio']);
+        assertSameValue(100.0, $re['total_pago']);
+    });
+});
+
+test('versão de pagamento: obrigatória por padrão; PAGAMENTO_EXIGE_VERSAO=0 volta ao compatível', function () {
+    $antes = getenv('PAGAMENTO_EXIGE_VERSAO');
+    try {
+        putenv('PAGAMENTO_EXIGE_VERSAO');
+        assertSameValue(true, PagamentoPremio::exigeVersao(), 'padrão: obrigatória');
+        putenv('PAGAMENTO_EXIGE_VERSAO=0');
+        assertSameValue(false, PagamentoPremio::exigeVersao(), '0 volta ao modo compatível');
+        putenv('PAGAMENTO_EXIGE_VERSAO=1');
+        assertSameValue(true, PagamentoPremio::exigeVersao());
+    } finally {
+        putenv($antes === false ? 'PAGAMENTO_EXIGE_VERSAO' : "PAGAMENTO_EXIGE_VERSAO={$antes}");
+    }
+});
+
+test('versão de pagamento: dia fechado recusa antes da versão', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        pp_premiar($pdo, pp_ids($b)[0], 100.00);
+        $v = pp_versao($pdo, $b);
+        $agora = pp_agora();
+        FechamentoDia::inserir($pdo, fx_vendedor($pdo)['vendedor_id'], substr($agora, 0, 10), $agora);
+
+        assertSameValue(null, pp_versao($pdo, $b), 'dia fechado não é pagável, sem versão');
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), $v, true, $agora), PagamentoPremio::DIA_FECHADO);
+    });
+});
+
+test('versão de pagamento: REST situacao devolve a versão e pagar a exige igual', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 100.00);
+        $auth = fd_auth();
+
+        $s = PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']]);
+        assertTrue(is_string($s['versao_pagamento']), 'REST devolve versao_pagamento');
+
+        pp_premiar($pdo, $c, 50.00);
+        assertThrows(
+            fn () => PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => bi_chave(), 'versao_pagamento' => $s['versao_pagamento']]),
+            'Prêmio alterado, consulte novamente'
+        );
+        $s2 = PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']]);
+        $r = PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => bi_chave(), 'versao_pagamento' => $s2['versao_pagamento']]);
+        assertSameValue(150.0, $r['total_pago']);
+    });
+});
+
+test('versão de pagamento: painel confirma o total consultado e recusa confirmação vencida', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 100.00);
+        TSession::setValue('userid', fx_vendedor($pdo)['usuario_id']);
+        $saida = function (callable $fn): string {
+            ob_start();
+            try { $fn(); } finally { $out = (string) ob_get_clean(); }
+            return $out;
+        };
+
+        // A pergunta mostra o total e carrega a versão consultada na ação de confirmar.
+        $pergunta = $saida(fn () => (new PremiacaoList())->onPagar(['jb_sorteio_id' => $a]));
+        assertContainsText('R$ 100,00', $pergunta);
+        $versao = pp_versao($pdo, $b);
+        assertContainsText($versao, $pergunta);
+
+        // Prêmio novo apurado depois da pergunta: a confirmação vencida não paga nada.
+        pp_premiar($pdo, $c, 50.00);
+        $msg = $saida(fn () => (new PremiacaoList())->onConfirmPagar(['jb_sorteio_id' => $a, 'versao_pagamento' => $versao]));
+        assertContainsText('Prêmio alterado, consulte novamente', $msg);
+        assertSameValue(0, pp_pagos($pdo, $b));
+
+        // Sem versão (confirmação antiga) o painel também recusa; com a nova consulta paga os R$ 150.
+        assertContainsText('versao_pagamento é obrigatória', $saida(fn () => (new PremiacaoList())->onConfirmPagar(['jb_sorteio_id' => $a])));
+        assertSameValue(0, pp_pagos($pdo, $b));
+        $pergunta = $saida(fn () => (new PremiacaoList())->onPagar(['jb_sorteio_id' => $a]));
+        assertContainsText('R$ 150,00', $pergunta);
+        $msg = $saida(fn () => (new PremiacaoList())->onConfirmPagar(['jb_sorteio_id' => $a, 'versao_pagamento' => pp_versao($pdo, $b)]));
+        assertContainsText('Prêmio pago: R$ 150,00', $msg);
+        assertSameValue(2, pp_pagos($pdo, $b));
+        TSession::setValue('userid', null);
+    });
+});
+
+test('versão de pagamento: versão que não é texto é recusada, nunca tratada como ausente', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        [$a, $c] = pp_ids($b);
+        pp_premiar($pdo, $a, 100.00);
+        $auth = fd_auth();
+        pp_premiar($pdo, $c, 50.00);
+        foreach ([false, true, 0, 1, [], ['x']] as $invalida) {
+            assertThrows(
+                fn () => PremioRestService::pagar(['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => bi_chave(), 'versao_pagamento' => $invalida]),
+                'versao_pagamento inválida'
+            );
+        }
+        assertSameValue(0, pp_pagos($pdo, $b));
+    });
+});
+
+test('versão de pagamento: correção que tira todos os prêmios devolve "Prêmio alterado" para quem tem versão', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $b = pp_vender2($pdo, $sorteioId);
+        $a = pp_ids($b)[0];
+        pp_premiar($pdo, $a, 100.00);
+        $versao = pp_versao($pdo, $b);
+        $pdo->prepare("UPDATE mov_jb_sorteio SET sorteado = 'N', sorteado_valor = 0 WHERE jb_sorteio_id = ?")->execute([$a]);
+
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), $versao, true), 'Prêmio alterado, consulte novamente');
+        assertThrows(fn () => pp_pagar_versao($pdo, $b, bi_chave(), null, false), 'Bilhete não premiado');
+    });
+});
+
+test('versão de pagamento: REST recusa sem versão, paga com ela e recupera reenvio; =0 aceita sem versão', function () {
+    $antes = getenv('PAGAMENTO_EXIGE_VERSAO');
+    putenv('PAGAMENTO_EXIGE_VERSAO');
+    try {
+        bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+            $b = pp_vender2($pdo, $sorteioId);
+            pp_premiar($pdo, pp_ids($b)[0], 100.00);
+            $auth = fd_auth();
+            $corpo = fn (string $chave, ?string $versao) => ['_auth' => $auth, 'bilhete_id' => $b['jb_id'], 'chave_idempotencia' => $chave]
+                + ($versao === null ? [] : ['versao_pagamento' => $versao]);
+
+            assertThrows(fn () => PremioRestService::pagar($corpo(bi_chave(), null)), 'versao_pagamento é obrigatória');
+            assertThrows(fn () => PremioRestService::pagar($corpo(bi_chave(), '')), 'versao_pagamento é obrigatória');
+            assertSameValue(0, pp_pagos($pdo, $b));
+
+            $chave = bi_chave();
+            $versao = PremioRestService::situacao(['_auth' => $auth, 'bilhete_id' => $b['jb_id']])['versao_pagamento'];
+            assertSameValue(100.0, PremioRestService::pagar($corpo($chave, $versao))['total_pago']);
+            $re = PremioRestService::pagar($corpo($chave, null));
+            assertSameValue(true, $re['reenvio']);
+
+            // Retorno ao modo compatível: sem versão volta a pagar (itens novos).
+            pp_premiar($pdo, pp_ids($b)[1], 20.00);
+            putenv('PAGAMENTO_EXIGE_VERSAO=0');
+            assertSameValue(20.0, PremioRestService::pagar($corpo(bi_chave(), null))['total_pago']);
+        });
+    } finally {
+        putenv($antes === false ? 'PAGAMENTO_EXIGE_VERSAO' : "PAGAMENTO_EXIGE_VERSAO={$antes}");
+    }
 });

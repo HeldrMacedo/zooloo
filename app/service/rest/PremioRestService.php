@@ -11,7 +11,7 @@ use Adianti\Database\TFilter;
  */
 class PremioRestService
 {
-    /** Body: `{ bilhete_id }`. Itens premiados, total a pagar e, se não pode pagar, o motivo. */
+    /** Body: `{ bilhete_id }`. Itens premiados, total a pagar, `versao_pagamento` e, se não pode pagar, o motivo. */
     public static function situacao($param)
     {
         try
@@ -38,8 +38,9 @@ class PremioRestService
     }
 
     /**
-     * Body: `{ bilhete_id, chave_idempotencia }`. Paga todos os itens premiados, não pagos e no
-     * prazo. Reenvio com a mesma chave devolve o mesmo comprovante com `reenvio: true`.
+     * Body: `{ bilhete_id, chave_idempotencia, versao_pagamento }`. Paga todos os itens premiados,
+     * não pagos e no prazo, se `versao_pagamento` (da `situacao`) ainda for a atual. Reenvio com a
+     * mesma chave devolve o mesmo comprovante com `reenvio: true`.
      */
     public static function pagar($param)
     {
@@ -50,12 +51,14 @@ class PremioRestService
             $jb_id = (int) ($param['bilhete_id'] ?? 0);
             if (!$jb_id) throw new BusinessException('bilhete_id é obrigatório');
             $chave = PagamentoPremio::validarChave($param['chave_idempotencia'] ?? null);
+            $versao = PagamentoPremio::validarVersao($param['versao_pagamento'] ?? null);
 
             TTransaction::open('permission');
             $vendedor = self::getVendedor($usuario_id);
             $comprovante = PagamentoPremio::pagar(
                 TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, (int) $usuario_id, $chave,
-                self::agora()->format('Y-m-d H:i:s'), self::podePagar($vendedor)
+                self::agora()->format('Y-m-d H:i:s'), self::podePagar($vendedor),
+                $versao
             );
             TTransaction::close();
             return $comprovante;

@@ -12,6 +12,9 @@ class PagamentoPremio
     public const PRAZO_PADRAO = 6;
     public const DIA_FECHADO = 'Dia fechado. Pagamentos só a partir do próximo dia.';
     public const SEM_PERMISSAO = 'Vendedor sem permissão para pagar prêmios';
+    public const NAO_PREMIADO = 'Bilhete não premiado';
+    public const PREMIO_ALTERADO = 'Prêmio alterado, consulte novamente';
+    public const VERSAO_OBRIGATORIA = 'versao_pagamento é obrigatória. Atualize o aplicativo e consulte o bilhete novamente';
 
     public static function validarChave($valor): string
     {
@@ -22,6 +25,15 @@ class PagamentoPremio
             throw new BusinessException('chave_idempotencia inválida');
         }
         return $chave;
+    }
+
+    /** `versao_pagamento` do cliente: ausente/vazia = `null` (modo compatível); só texto é aceito. */
+    public static function validarVersao($valor): ?string
+    {
+        if ($valor === null) return null;
+        if (!is_string($valor)) throw new BusinessException('versao_pagamento inválida');
+        $valor = trim($valor);
+        return $valor === '' ? null : $valor;
     }
 
     /** Último dia (`Y-m-d`) em que o prêmio do sorteio ainda pode ser pago. */
@@ -39,7 +51,7 @@ class PagamentoPremio
     {
         if (!$pode_pagar) return self::SEM_PERMISSAO;
         if ($cancelado === 'S') return 'Bilhete cancelado';
-        if (empty($itens)) return 'Bilhete não premiado';
+        if (empty($itens)) return self::NAO_PREMIADO;
 
         $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
         if (!empty($a_pagar)) return null;
@@ -54,6 +66,30 @@ class PagamentoPremio
         $datas = array_filter(array_column($itens, 'pago_em'));
         if (empty($datas)) return 'Prêmio já pago';
         return 'Prêmio já pago em ' . (new DateTimeImmutable(max($datas)))->format('d/m/Y H:i');
+    }
+
+    /**
+     * Versão obrigatória no pagamento novo (padrão, desde 2026-12-21: sem vendedores em produção, não
+     * há cliente antigo a proteger). `PAGAMENTO_EXIGE_VERSAO=0` no ambiente do PHP volta ao modo
+     * compatível (sem versão ainda paga), sem deploy.
+     */
+    public static function exigeVersao(): bool
+    {
+        return getenv('PAGAMENTO_EXIGE_VERSAO') !== '0';
+    }
+
+    /**
+     * Versão opaca do que seria pago agora: vendedor, bilhete e, dos itens a pagar, IDs ordenados e
+     * valores exatos (centavos). Muda se entra/sai item, troca de item, valor ou vencimento.
+     */
+    public static function versao(int $vendedor_id, int $jb_id, array $a_pagar): string
+    {
+        $linhas = array_map(
+            fn ($i) => $i['jb_sorteio_id'] . ':' . Dinheiro::de($i['sorteado_valor'])->centavos(),
+            $a_pagar
+        );
+        sort($linhas, SORT_STRING);
+        return hash('sha256', "pagamento-premio|{$vendedor_id}|{$jb_id}|" . implode(',', $linhas));
     }
 
     public static function prazoDias(PDO $conn): int
@@ -80,6 +116,7 @@ class PagamentoPremio
             'total_a_pagar'      => $motivo === null ? self::somaValores($a_pagar)->paraFloat() : 0.0,
             'pode_pagar'         => $motivo === null,
             'motivo'             => $motivo,
+            'versao_pagamento'   => $motivo === null ? self::versao($vendedor_id, $jb_id, $a_pagar) : null,
         ];
     }
 
@@ -89,8 +126,14 @@ class PagamentoPremio
      * Chamar dentro de transação: o `FOR UPDATE` no mov_jb serializa pagamentos do mesmo bilhete.
      * `$pode_pagar = false` (vendedor do app sem a permissão) recusa pagamento novo; o reenvio de
      * um pagamento já feito continua devolvendo o comprovante.
+     * `$versao` = `versao_pagamento` da consulta que o operador confirmou: sob as travas, se o
+     * que seria pago agora já não é o que ele viu, recusa antes do UPDATE. Ausente é aceito só no
+     * modo compatível (`PAGAMENTO_EXIGE_VERSAO=0`) (`$exigir` null = `exigeVersao()`).
      */
-    public static function pagar(PDO $conn, int $jb_id, int $vendedor_id, int $usuario_id, $chave, string $agora, bool $pode_pagar = true): array
+    public static function pagar(
+        PDO $conn, int $jb_id, int $vendedor_id, int $usuario_id, $chave, string $agora,
+        bool $pode_pagar = true, ?string $versao = null, ?bool $exigir = null
+    ): array
     {
         if (!$conn->inTransaction())
         {
@@ -123,9 +166,22 @@ class PagamentoPremio
 
         $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), substr($agora, 0, 10));
         $motivo = self::motivo($jb['cancelado'], $itens);
+        // Correção que tirou todos os prêmios: para quem confirmou uma versão, o conjunto mudou.
+        if ($motivo === self::NAO_PREMIADO && trim((string) $versao) !== '') $motivo = self::PREMIO_ALTERADO;
         if ($motivo !== null) throw new BusinessException($motivo);
 
-        $ids = array_column(array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']), 'jb_sorteio_id');
+        $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
+        $versao = trim((string) $versao);
+        if ($versao === '')
+        {
+            if ($exigir ?? self::exigeVersao()) throw new BusinessException(self::VERSAO_OBRIGATORIA);
+        }
+        elseif (!hash_equals(self::versao($vendedor_id, $jb_id, $a_pagar), $versao))
+        {
+            throw new BusinessException(self::PREMIO_ALTERADO);
+        }
+
+        $ids = array_column($a_pagar, 'jb_sorteio_id');
         $update = $conn->prepare(
             "UPDATE mov_jb_sorteio
                 SET sorteado_pago = 'S', sorteado_valor_pago = sorteado_valor,
@@ -141,7 +197,7 @@ class PagamentoPremio
         ]);
         if ($update->rowCount() !== count($ids))
         {
-            throw new BusinessException('Prêmio alterado, consulte novamente');
+            throw new BusinessException(self::PREMIO_ALTERADO);
         }
 
         return self::comprovante($conn, $jb, $chave, false);
