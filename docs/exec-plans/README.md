@@ -31,11 +31,9 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
-Priorizar B1, B2 e B3. O app inicia A1 em paralelo e integra A2 após o contrato de B2.
+Priorizar B1 (B2 e B3 concluídos). O app inicia A1 em paralelo.
 
 - [B1 — P1 • Gravação concorrente de vendas (CR-01)](active/2026-12-15-p1-vendas-concorrentes.md)
-- [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](active/2026-12-15-p1-confirmacao-pagamento.md)
-- [B3 — P1 • Configurações de cartela e faixas de prêmio (CR-05)](active/2026-12-15-p1-cartelas-premiacao.md)
 - [B4 — P2 • Venda, descarte e repetição (CR-07, 09, 10, 13, 15)](active/2026-12-15-p2-venda-reenvio-repeticao.md)
 - [B5 — P2 e P3 • Caixa, pós-venda e painel (CR-06, 11, 12, 14, 18)](active/2026-12-15-p2-p3-caixa-painel.md)
 
@@ -43,6 +41,12 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-15-p1-confirmacao-pagamento](completed/2026-12-15-p1-confirmacao-pagamento.md) — CR-04: pagamento
+  só liquida a `versao_pagamento` confirmada (obrigatória por padrão; `PAGAMENTO_EXIGE_VERSAO=0` volta
+  ao compatível); painel confirma o total; app (A2) reenvia a versão e reconfirma se o prêmio mudou
+- [2026-12-15-p1-cartelas-premiacao](completed/2026-12-15-p1-cartelas-premiacao.md) — CR-05: cartela
+  recusada sem chance de prêmio ou com prêmio garantido nas faixas que a trigger paga, sobre o
+  universo da banca (cadastro, edição da grade, `validar` e `registrar`); diagnóstico somente leitura
 - [2026-12-07-auditoria-resultado](completed/2026-12-07-auditoria-resultado.md) — resultado com data +
   hora, todos os prêmios ao encerrar, texto livre, dezenas repetidas, log e correção por Master e
   Administrador

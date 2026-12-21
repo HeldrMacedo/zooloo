@@ -90,6 +90,21 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       caixa, coleta e fechamento falham (valores zerados), além de
       `dezenas: recusa Milhar em extração de Quininha`. Falham igual sem as mudanças do QR do pule.
 
+- [ ] **Apuração da cartela lê os multiplicadores vigentes (CR-05, 2026-12-21).** A trigger
+  `func_trg_mv_sorteio_qui_sen` decide a 2ª e a 3ª faixa por `cad_modalidade.multiplicador_colocacao_0N > 0`
+  no momento da apuração, não pelo `premio_colocacao_0N` gravado na venda. Zerar uma faixa depois da
+  venda faz bilhete em aberto perder aquele prêmio (valor gravado intacto, acerto não reconhecido).
+  Hoje só o painel edita; decidir com o negócio entre travar a edição de faixa com apostas abertas ou
+  apurar pelo valor congelado (mudaria a trigger e exigiria migration).
+- [ ] **Editar "Qtd Números" ou a cartela com apostas em aberto (CR-05).** A validação olha a
+  configuração nova, não as cartelas já vendidas: reduzir o universo ou trocar a Qtd Números pode
+  tornar o prêmio garantido (ou impossível) para um bilhete aberto sem tocar nos multiplicadores. Só
+  dezena acima do novo universo é bloqueada hoje. Decidir com o negócio travar a edição com apostas
+  abertas daquela modalidade. Sem teste com duas conexões para a trava venda × edição (o plano de
+  concorrência B1 cobre o harness).
+- [ ] **Faixa positiva que arredonda para R$ 0,00 (CR-05).** `validarFaixas` trata qualquer
+  multiplicador > 0 como faixa paga; prêmio = multiplicador × valor em `numeric(15,2)`, então Terno
+  0,10 com aposta de R$ 0,01 paga R$ 0,00. Só aparece com multiplicador menor que 1 e aposta mínima.
 - [ ] **Cartela de dezenas sem amostra real.** O `jb` não tem nenhuma venda de Quininha, Seninha ou
   Lotinha: `palpites_quantidade = 1`, dezenas em ordem e colocações 1–3/1 saíram das triggers, não de
   vendas do legado. Conferir com a primeira venda real e com o relatório de vendas do painel.
@@ -224,3 +239,7 @@ Não mudam sem resposta do negócio.
       existem via `ColetaRestService` (app). O allsystem não tem coleta (veio do app legado
       `Cobranca.svc`), então não há tela de referência; reaproveitar `Coleta::saldos`/`lancamentos`
       numa listagem em `app/control/relatorio/`.
+- [ ] **Comprovante do reenvio não é imutável (B2/CR-04):** o reenvio por chave devolve o valor pago
+      original, mas nome do vendedor e descrição da extração vêm do cadastro atual (mudam se
+      editados). Se o negócio exigir comprovante imutável, gravar os dados do comprovante no
+      pagamento. Também: o app não foi testado em aparelho/APK com a versão obrigatória (só Jest).

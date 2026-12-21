@@ -248,7 +248,12 @@ senão 422 `Modalidade não disponível nesta extração.`
 - entre 01 e `qtd_dezenas_grade`: "Dezena X fora da cartela (01 a NN).";
 - sem repetir: "Dezena repetida: X.";
 - jogo ligado (`int_jogo.ativo` e `cfg_parametros.ativo_<jogo>`, mesma regra de `jogos`):
-  "Quininha não está liberada para venda.".
+  "Quininha não está liberada para venda.";
+- modalidade com chance de prêmio e de não ganhar nas faixas pagas, sobre a maior cartela da banca
+  (`validar` e `registrar` iguais, desde 2026-12-21): "Qtd Números (N) nunca ganha: ..." ou
+  "Qtd Números (N) sempre ganha: ..." ou "Cartela de N números não sorteia S dezenas distintas.".
+  Configuração histórica incompatível deixa de vender até o painel corrigi-la; o app só exibe a
+  mensagem (nenhum cálculo novo no app).
 
 O backend grava as dezenas em ordem crescente, num único palpite (`palpites_quantidade = 1`),
 ignora `colocacao_*` e `rateado` e fixa as colocações que a trigger apura (Quininha/Seninha 1º ao
@@ -497,19 +502,48 @@ Pagamento de bilhete premiado, só pelo vendedor que vendeu. Regra em
 `app/service/jb/PagamentoPremio.php` (a mesma do painel). Params planos (sem envelope `data`).
 
 - `situacao` — `{ bilhete_id }`. Resposta `{ jb_id, bilhete_numero, string_autorizacao, cancelado,
-  itens[], total_a_pagar, pode_pagar, motivo }`. Item: `{ jb_sorteio_id, data_sorteio,
+  itens[], total_a_pagar, pode_pagar, motivo, versao_pagamento }`. Item: `{ jb_sorteio_id, data_sorteio,
   extracao_descricao, modalidade_apresentacao, palpites[], sorteado_colocacao, sorteado_valor, pago
   ('S'|'N'), pago_em ('AAAA-MM-DD HH:MM:SS' ou null), prazo_ate ('AAAA-MM-DD'), expirado }`.
   `motivo` é `null` quando há o que pagar; senão a mesma mensagem que `pagar` devolveria.
-  Vendedor com `cad_vendedor.pode_pagar <> 'S'` (NULL = `N`) recebe `pode_pagar: false` e
+  `versao_pagamento` é um hash opaco (64 hex) do que seria pago agora (vendedor, bilhete, IDs dos
+  itens a pagar e valores exatos); `null` quando `pode_pagar` é `false`. O app a devolve em `pagar`
+  sem interpretá-la. Vendedor com `cad_vendedor.pode_pagar <> 'S'` (NULL = `N`) recebe `pode_pagar: false` e
   `motivo: "Vendedor sem permissão para pagar prêmios"`, antes de qualquer outro motivo. No `pagar`
   a permissão vale para pagamento novo: o reenvio de uma chave já paga devolve o comprovante.
-- `pagar` — `{ bilhete_id, chave_idempotencia }` (8–64 caracteres, letras, dígitos e `-`; gerada
+- `pagar` — `{ bilhete_id, chave_idempotencia, versao_pagamento }` (8–64 caracteres, letras, dígitos e `-`; gerada
   pelo app por tentativa). Paga todos os itens premiados, não pagos e no prazo
   (`cfg_parametros.dias_prazo_premio`, padrão 6, contado da data do sorteio). Resposta
   `{ jb_id, bilhete_numero, string_autorizacao, vendedor_nome, itens[], total_pago, pago_em,
   reenvio }`; item sem `pago`/`pago_em`/`prazo_ate`/`expirado`. Reenvio com a mesma chave devolve o
   mesmo comprovante com `reenvio: true`.
+
+**Versão de pagamento (CR-04).** `pagar` só liquida se `versao_pagamento` ainda for a atual,
+conferida sob as mesmas travas e antes do `UPDATE` (depois de permissão, dia fechado e prazo). Se
+o conjunto ou algum valor mudou desde a consulta (prêmio apurado depois, item trocado, correção de
+resultado, inclusive a que tira todos os prêmios), devolve 422 `Prêmio alterado, consulte novamente` sem pagar nada; o app chama `situacao`
+de novo e pede nova confirmação. A mesma `chave_idempotencia` já paga devolve o comprovante
+original, sem olhar a versão. O painel (`PremiacaoList`) leva a versão da pergunta de confirmação
+(que mostra o total) e sempre a envia.
+
+Antes → depois, bilhete com R$ 100 consultado e mais R$ 50 apurados em seguida:
+
+```
+situacao  → { total_a_pagar: 100.0, versao_pagamento: "a1…" }
+pagar     { bilhete_id, chave_idempotencia: "k2", versao_pagamento: "a1…" }
+          → 422 "Prêmio alterado, consulte novamente"   (nada pago)
+situacao  → { total_a_pagar: 150.0, versao_pagamento: "b7…" }
+pagar     { …, chave_idempotencia: "k3", versao_pagamento: "b7…" } → comprovante de R$ 150
+```
+
+**Obrigatória por padrão (2026-12-21).** Ainda não há vendedores em produção, então não há app
+antigo a proteger e o servidor já nasce exigindo: pagamento novo sem `versao_pagamento` recebe 422
+`versao_pagamento é obrigatória. Atualize o aplicativo e consulte o bilhete novamente`; reenvio de
+chave já paga continua devolvendo o comprovante. O app que envia a versão é o do plano A2.
+
+Reversão: `PAGAMENTO_EXIGE_VERSAO=0` no ambiente do PHP volta ao modo compatível (sem versão ainda
+paga, sem conferência), sem deploy de código. Se um dia houver app antigo em campo, usar isso na
+janela de atualização e voltar a exigir depois.
 
 `pode_pagar` vale só para o app: o painel (`PremiacaoList`) paga por qualquer vendedor.
 `pode_pagar_outro` não se aplica: o vendedor só vê e paga os próprios bilhetes.
@@ -518,9 +552,10 @@ Erros 422: `bilhete_id é obrigatório`, `chave_idempotencia é obrigatória`,
 `chave_idempotencia inválida`, `Vendedor sem permissão para pagar prêmios`, `Bilhete não encontrado` (inclui bilhete de outro vendedor),
 `Bilhete cancelado`, `Bilhete não premiado`, `Prazo de pagamento expirado em DD/MM/AAAA`,
 `Prêmio já pago em DD/MM/AAAA HH:MM` (ou `Prêmio já pago` em pagamentos antigos sem data),
-`Prêmio alterado, consulte novamente` (o `UPDATE` não encontrou todos os itens elegíveis — uma
-correção de resultado mudou o item entre a leitura e a gravação; o app deve chamar `situacao` de
-novo), `Dia fechado. Pagamentos só a partir do próximo dia.` (o vendedor já fechou o dia e o
+`Prêmio alterado, consulte novamente` (a `versao_pagamento` enviada não é mais a atual, ou o
+`UPDATE` não encontrou todos os itens elegíveis; o app deve chamar `situacao` de novo e reconfirmar),
+`versao_pagamento inválida` (valor que não é texto, como `false` ou número: nunca é tratado como
+ausente), `versao_pagamento é obrigatória. Atualize o aplicativo e consulte o bilhete novamente`, `Dia fechado. Pagamentos só a partir do próximo dia.` (o vendedor já fechou o dia e o
 pagamento entraria no caixa de hoje; reenvio com a mesma chave continua devolvendo o comprovante).
 
 Prêmio vencido não é pago, mas o bilhete **não** é cancelado (`cancelado` continua `N`): cancelar
