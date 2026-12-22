@@ -24,7 +24,7 @@ Depois dos P1. Alinhar travas com B1 e B2. A4 precisa consumir campos anuláveis
 
 - [B1 — P1 • Gravação concorrente de vendas (CR-01)](./2026-12-15-p1-vendas-concorrentes.md)
 - [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](./2026-12-15-p1-confirmacao-pagamento.md)
-- [A4 — P2 e P3 • Comissão, Resetar e cobertura (CR-06, 16, 17)](../../../../app-zooloo/docs/exec-plans/active/2026-12-15-p2-p3-comissao-premios-cobertura.md)
+- [A4 — P2 e P3 • Comissão, Resetar e cobertura (CR-06, 16, 17)](../../../../app-zooloo/docs/exec-plans/completed/2026-12-15-p2-p3-comissao-premios-cobertura.md)
 
 Contratos descritos aqui são propostas. Para cada mudança, o backend define o contrato e os testes antes da adoção no app. Sincronizar `zooloo/docs/references/api-contract.md` e `app-zooloo/docs/references/backend-zooloo.md` no mesmo ciclo.
 

@@ -24,7 +24,7 @@ Independente de B1 e B2. Conferir com o negócio o tratamento de grades diferent
 
 - [B1 — P1 • Gravação concorrente de vendas (CR-01)](2026-12-15-p1-vendas-concorrentes.md)
 - [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](2026-12-15-p1-confirmacao-pagamento.md)
-- [A3 — P2 • Pendência, repetição e validação (CR-07, 08, 09, 10, 13, 15)](../../../../app-zooloo/docs/exec-plans/active/2026-12-15-p2-recuperacao-repeticao.md)
+- [A3 — P2 • Pendência, repetição e validação (CR-07, 08, 09, 10, 13, 15)](../../../../app-zooloo/docs/exec-plans/completed/2026-12-15-p2-recuperacao-repeticao.md)
 
 Contratos descritos aqui são propostas. Para cada mudança, o backend define o contrato e os testes antes da adoção no app. Sincronizar `zooloo/docs/references/api-contract.md` e `app-zooloo/docs/references/backend-zooloo.md` no mesmo ciclo.
 
