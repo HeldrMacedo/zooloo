@@ -31,8 +31,33 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
-Nenhum plano ativo no backend: B1 a B5 concluídos. Próximo no app: A3 (adotar `resolverPendencia` e
-`avisos`).
+### Planos de dívida técnica de 22/12/2026
+
+Os 71 itens da [fila](tech-debt.md) têm identificadores estáveis B01–B71. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
+
+Começar por segurança, reprodução do schema e corridas de venda e pagamento. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
+
+- **P0** [Configuração de produção e acesso ao REST](active/2026-12-22-dt-seguranca.md) — B02, B03, B61, B04, B05, B12, B44
+- **P0** [Reprodução de schema e triggers](active/2026-12-22-dt-schema.md) — B01
+- **P0** [Venda, resultado e autorização de pagamento](active/2026-12-22-dt-concorrencia.md) — B70, B67, B71
+- **P0** [Identidade do vendedor e descarte idempotente](active/2026-12-22-dt-pendencia.md) — B27, B26
+- **P0** [Integridade do sorteio e data operacional](active/2026-12-22-dt-resultados.md) — B57, B59, B28, B58
+- **P1** [Preservar a intenção da aposta repetida](active/2026-12-22-dt-repeticao.md) — B25
+- **P1** [Cartelas abertas e faixas de prêmio](active/2026-12-22-dt-cartelas.md) — B29, B30, B31, B32, B33
+- **P1** [Cadastros e validações do painel](active/2026-12-22-dt-painel.md) — B06, B07, B17, B60
+- **P1** [Erros públicos e representação monetária](active/2026-12-22-dt-rest.md) — B24, B35, B42
+- **P1** [Banco de testes, integração e CI](active/2026-12-22-dt-testes.md) — B40, B39, B38, B36, B37, B43
+- **P1** [Caixa, prêmios pagos e fechamento](active/2026-12-22-dt-financeiro.md) — B34, B41, B13, B56, B66
+- **P1** [Auditoria dos bilhetes anteriores a 24/10/2026](active/2026-12-22-dt-historico.md) — B62
+- **P2** [Saldos de coleta e consulta no painel](active/2026-12-22-dt-coleta.md) — B64, B65
+- **P2** [Contenção de vendas e geração de IDs](active/2026-12-22-dt-desempenho.md) — B19, B68, B69
+- **P2** [Retirada segura de estruturas sem uso](active/2026-12-22-dt-limpeza-banco.md) — B08, B09, B10, B11, B52
+- **P3** [Limpeza do template e fontes de instruções](active/2026-12-22-dt-repositorio.md) — B49, B50, B51, B45
+- **Decisão** [Regras de instantâneos e cancelamento](active/2026-12-22-dt-instantaneos.md) — B14, B15, B16, B18, B20, B22, B21, B23
+- **Decisão** [Cotação, comissão, apuração e descarrego](active/2026-12-22-dt-regras.md) — B46, B47, B48, B53, B55, B63
+- **Decisão** [Avisos ao vendedor](active/2026-12-22-dt-circulares.md) — B54
+
+### Outras frentes
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
