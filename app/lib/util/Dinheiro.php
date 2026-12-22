@@ -80,6 +80,16 @@ final class Dinheiro
         return new self(self::arredondar(bcdiv((string) $this->centavos, (string) $partes, self::ESCALA)));
     }
 
+    /**
+     * Valor de cada uma de $partes iguais, em reais, com fração de centavo (10 casas): só para
+     * resposta; multiplicado por $partes e arredondado volta a este total.
+     */
+    public function fracaoPorParte(int $partes): float
+    {
+        if ($partes <= 0) throw new InvalidArgumentException('Divisão de dinheiro por zero ou negativo');
+        return (float) bcdiv((string) $this->centavos, (string) (100 * $partes), self::ESCALA);
+    }
+
     public function centavos(): int
     {
         return $this->centavos;

@@ -90,3 +90,9 @@ test('Dinheiro: saídas para JSON, banco e mensagem', function () {
     assertSameValue('R$ -0,01', Dinheiro::de('-0.01')->formatar());
     assertSameValue('R$ 0,00', Dinheiro::zero()->formatar());
 });
+
+test('Dinheiro: fracaoPorParte multiplicada volta ao total', function () {
+    assertSameValue(10.0, Dinheiro::de(10)->fracaoPorParte(1));
+    assertSameValue(1000, Dinheiro::produto(Dinheiro::de(10)->fracaoPorParte(3), 3)->centavos());
+    assertSameValue(2, Dinheiro::produto(Dinheiro::de('0.02')->fracaoPorParte(3), 3)->centavos());
+});

@@ -131,3 +131,18 @@ test('venda JB: cfg_extracao_modalidade restringe venda e disponiveis; sem linha
         assertThrows(fn () => br_registrar($pdo, bpj_um($sorteioId, $m['C'], ['123'])), 'Modalidade não disponível nesta extração.');
     });
 });
+
+test('venda JB: valor igual ao limite por palpite vende, um centavo acima é recusa de negócio', function () {
+    bpj_com_venda(['M'], function (PDO $pdo, int $sorteioId, array $m) {
+        $anterior = $pdo->query("SELECT limite_palpite FROM cad_modalidade WHERE modalidade_id = {$m['M']}")->fetchColumn();
+        $pdo->exec("UPDATE cad_modalidade SET limite_palpite = 5 WHERE modalidade_id = {$m['M']}");
+        try {
+            $jogo = fn (float $v) => [bm_jogo($sorteioId, $m['M'], ['1234'], 1, 1, $v, true)];
+            assertContainsText('excede o limite', bvl_validar($pdo, $jogo(5.01))['erros'][0]['mensagem']);
+            bvl_recusa($pdo, fn () => br_registrar($pdo, $jogo(5.01)), 'excede o limite');
+            assertSameValue(5.0, br_registrar($pdo, $jogo(5.00))['total_bilhete']);
+        } finally {
+            $pdo->prepare('UPDATE cad_modalidade SET limite_palpite = ? WHERE modalidade_id = ?')->execute([$anterior, $m['M']]);
+        }
+    });
+});

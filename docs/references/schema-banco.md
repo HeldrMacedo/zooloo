@@ -286,6 +286,13 @@
   os ganhadores antigos e o lançamento seguinte não apura. Idempotente; aplicada em `applications` e
   `teste` em 2026-12-15 (nenhuma linha NULL nos dois). Não está no seed `applications.sql`.
 
+- `app/migrations/2026-12-21_mov_jb_descarte.sql` — CR-07, descarte conclusivo: cria
+  `mov_jb_descarte (vendedor_id, chave_idempotencia, descartado_em)`, PK `(vendedor_id,
+  chave_idempotencia)`, FK do vendedor com `ON DELETE CASCADE`. `resolverPendencia` grava a chave
+  descartada e `registrar` a recusa. **Aplicar antes de publicar o código**: sem a tabela, todo
+  `registrar` com chave falha. Idempotente; aplicada em `applications` e `teste` em 2026-12-21.
+  Já incluída em `applications.sql`.
+
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
 falha (`relation "mov_fechamento_dia" does not exist`).

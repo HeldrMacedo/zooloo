@@ -57,9 +57,9 @@ class BilheteRestService
             $terminal_id = (int) ($data['terminal_id'] ?? 0);
             $jogos       = $data['jogos'] ?? [];
 
-            if (!$usuario_id)                throw new Exception('Usuário não autenticado');
-            if (!$terminal_id)               throw new Exception('terminal_id é obrigatório');
-            if (empty($jogos))               throw new Exception('Nenhum jogo informado');
+            if (!$usuario_id)                throw new BusinessException('Usuário não autenticado');
+            if (!$terminal_id)               throw new BusinessException('terminal_id é obrigatório');
+            if (!is_array($jogos) || empty($jogos)) throw new BusinessException('Nenhum jogo informado');
             $chave = self::lerChave($data['chave_idempotencia'] ?? null);
 
             TTransaction::open('permission');
@@ -83,8 +83,7 @@ class BilheteRestService
             // antes das validações: a espera pode ter durado o commit de outra tentativa com a mesma
             // chave (e do fechamento que veio depois), então a chave é relida antes de recusar como
             // venda nova e as regras (sorteio aberto, limites) valem para o estado já confirmado.
-            TTransaction::get()->prepare('SELECT pg_advisory_xact_lock(:ns, :vid)')
-                ->execute([':ns' => self::LOCK_NUMERACAO, ':vid' => (int) $vendedor->vendedor_id]);
+            self::travarVendasDoVendedor((int) $vendedor->vendedor_id);
 
             // Um único instante local (depois das esperas) para o dia fechado, o número e a gravação.
             $agora = date('Y-m-d H:i:s');
@@ -95,6 +94,12 @@ class BilheteRestService
             {
                 TTransaction::close();
                 return self::respostaRegistro($param, $jb_existente, true);
+            }
+
+            // Requisição atrasada de uma venda que o vendedor já descartou (`resolverPendencia`).
+            if ($chave !== null && self::chaveDescartada((int) $vendedor->vendedor_id, $chave))
+            {
+                throw new BusinessException('Esta venda foi descartada e não pode mais ser gravada. Monte a aposta de novo.');
             }
 
             // Só venda nova: o reenvio acima já devolveu o bilhete gravado, mesmo que a versão mínima
@@ -286,9 +291,9 @@ class BilheteRestService
             $terminal_id = (int) ($data['terminal_id'] ?? 0);
             $jogos       = $data['jogos'] ?? [];
 
-            if (!$usuario_id)                throw new Exception('Usuário não autenticado');
-            if (!$terminal_id)               throw new Exception('terminal_id é obrigatório');
-            if (empty($jogos))               throw new Exception('Nenhum jogo informado');
+            if (!$usuario_id)                throw new BusinessException('Usuário não autenticado');
+            if (!$terminal_id)               throw new BusinessException('terminal_id é obrigatório');
+            if (!is_array($jogos) || empty($jogos)) throw new BusinessException('Nenhum jogo informado');
 
             TTransaction::open('permission');
 
@@ -363,10 +368,10 @@ class BilheteRestService
         }
     }
 
-    /** Mensagem de uma validação para o app; erro de banco não vaza SQL. */
+    /** Mensagem de uma validação para o app; só recusa de negócio aparece, erro técnico fica genérico. */
     private static function mensagemValidacao(Exception $e): string
     {
-        return $e instanceof PDOException ? 'Não foi possível validar esta aposta.' : $e->getMessage();
+        return $e instanceof BusinessException ? $e->getMessage() : 'Não foi possível validar esta aposta.';
     }
 
     /**
@@ -380,7 +385,7 @@ class BilheteRestService
         try
         {
             $usuario_id = $param['_auth']['id'] ?? null;
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
 
             $chave = self::lerChave($param['chave_idempotencia'] ?? null);
             if ($chave === null) throw new BusinessException('chave_idempotencia é obrigatória');
@@ -400,6 +405,52 @@ class BilheteRestService
     }
 
     /**
+     * Decide o destino de uma venda sem resposta, antes de o app devolver os itens ao carrinho:
+     * `confirmada` (com o bilhete) se a chave foi gravada; senão marca a chave como `descartada` e
+     * o `registrar` passa a recusá-la. Usa a mesma trava da venda: só um dos dois vence.
+     *
+     * Body: `{ chave_idempotencia }`. Resposta: `{ estado: "confirmada", bilhete }` (formato de
+     * `detalhe`) ou `{ estado: "descartada" }`.
+     */
+    public static function resolverPendencia($param)
+    {
+        try
+        {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
+
+            $chave = self::lerChave($param['chave_idempotencia'] ?? null);
+            if ($chave === null) throw new BusinessException('chave_idempotencia é obrigatória');
+
+            TTransaction::open('permission');
+            $vendedor_id = (int) self::getVendedor($usuario_id)->vendedor_id;
+            self::travarVendasDoVendedor($vendedor_id);
+            if ((int) self::getVendedor($usuario_id)->vendedor_id !== $vendedor_id)
+            {
+                throw new BusinessException('Vendedor do usuário mudou durante a consulta. Tente de novo.');
+            }
+            $jb_id = self::bilhetePorChave($vendedor_id, $chave);
+            if (!$jb_id)
+            {
+                TTransaction::get()->prepare(
+                    'INSERT INTO mov_jb_descarte (vendedor_id, chave_idempotencia) VALUES (:vid, :chave)
+                     ON CONFLICT DO NOTHING'
+                )->execute([':vid' => $vendedor_id, ':chave' => $chave]);
+            }
+            TTransaction::close();
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
+
+        return $jb_id
+            ? ['estado' => 'confirmada', 'bilhete' => self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => $jb_id])]
+            : ['estado' => 'descartada'];
+    }
+
+    /**
      * Bilhete do vendedor autenticado pelo código de autorização impresso no pule (`Aut:` e QR
      * Code). O app lê o QR ou o vendedor digita o código.
      *
@@ -410,7 +461,7 @@ class BilheteRestService
         try
         {
             $usuario_id = $param['_auth']['id'] ?? null;
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
 
             // Digitado: aceita minúsculas e espaços nas pontas.
             $codigo = strtoupper(trim((string) ($param['autorizacao'] ?? '')));
@@ -455,8 +506,8 @@ class BilheteRestService
             $usuario_id = $param['_auth']['id'] ?? null;
             $jb_id      = (int) ($param['bilhete_id'] ?? 0);
 
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
-            if (!$jb_id)      throw new Exception('bilhete_id é obrigatório');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
+            if (!$jb_id)      throw new BusinessException('bilhete_id é obrigatório');
             $motivo = PosVenda::motivoCancelamento($param['data']['motivo'] ?? null);
 
             TTransaction::open('permission');
@@ -553,17 +604,17 @@ class BilheteRestService
             $usuario_id = $param['_auth']['id'] ?? null;
             $jb_id      = (int) ($param['bilhete_id'] ?? 0);
 
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
-            if (!$jb_id)      throw new Exception('bilhete_id é obrigatório');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
+            if (!$jb_id)      throw new BusinessException('bilhete_id é obrigatório');
 
             TTransaction::open('permission');
 
             $vendedor = self::getVendedor($usuario_id);
-            $jb       = new MovJb($jb_id);
+            $jb       = MovJb::find($jb_id);
 
-            if ($jb->vendedor_id != $vendedor->vendedor_id)
+            if (!$jb || $jb->vendedor_id != $vendedor->vendedor_id)
             {
-                throw new Exception('Bilhete não pertence a este vendedor');
+                throw new BusinessException('Bilhete não pertence a este vendedor');
             }
 
             // Reimpressão: valida e registra
@@ -660,12 +711,13 @@ class BilheteRestService
      * Itens de um bilhete do vendedor prontos para voltar ao carrinho do app ("Repetir").
      *
      * O bilhete não guarda o valor digitado nem a opção rateado/por cada; o item volta como
-     * `rateado` com `valor_palpite` = total_sorteio / palpites_quantidade, que cobra o mesmo
-     * valor e grava o mesmo valor_palpites. Itens iguais em extrações diferentes voltam uma
-     * vez só (o vendedor escolhe as extrações de novo). Modalidade inativa fica de fora e conta
-     * em `ignorados`.
+     * `rateado` com `valor_palpite` = total_sorteio / palpites_quantidade (10 casas), que cobra o
+     * mesmo valor e grava o mesmo valor_palpites. A cópia do mesmo item em outra extração não
+     * conta: cada item volta tantas vezes quantas aparece na extração em que mais aparece (os
+     * instantâneos, um sorteio cada, voltam todos). Modalidade inativa fica de fora e conta em
+     * `ignorados`. `avisos` lista o que o app deve mostrar antes de vender de novo.
      *
-     * Body: `{ bilhete_id }`. Resposta: `{ jb_id, itens: [...], ignorados }`.
+     * Body: `{ bilhete_id }`. Resposta: `{ jb_id, itens: [...], ignorados, avisos: [...] }`.
      */
     public static function repetir($param)
     {
@@ -674,23 +726,24 @@ class BilheteRestService
             $usuario_id = $param['_auth']['id'] ?? null;
             $jb_id      = (int) ($param['bilhete_id'] ?? 0);
 
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
-            if (!$jb_id)      throw new Exception('bilhete_id é obrigatório');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
+            if (!$jb_id)      throw new BusinessException('bilhete_id é obrigatório');
 
             TTransaction::open('permission');
 
             $vendedor = self::getVendedor($usuario_id);
-            $jb       = new MovJb($jb_id);
+            $jb       = MovJb::find($jb_id);
 
-            if ($jb->vendedor_id != $vendedor->vendedor_id)
+            if (!$jb || $jb->vendedor_id != $vendedor->vendedor_id)
             {
-                throw new Exception('Bilhete não pertence a este vendedor');
+                throw new BusinessException('Bilhete não pertence a este vendedor');
             }
 
             $stmt = TTransaction::get()->prepare(
-                "SELECT js.modalidade_id, js.palpites, js.palpites_quantidade,
+                "SELECT js.sorteio_id, js.modalidade_id, js.palpites, js.palpites_quantidade,
                         js.colocao_inicial, js.colocao_final, js.total_sorteio,
-                        j.filtro_banca, j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa
+                        js.valor_palpites, j.filtro_banca, j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa,
+                        trim(j.abreviacao) AS sigla, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio
                  FROM mov_jb_sorteio js
                  JOIN cad_modalidade m ON m.modalidade_id = js.modalidade_id
                  JOIN int_jogo j ON j.jogo_id = m.jogo_id
@@ -700,13 +753,14 @@ class BilheteRestService
             $stmt->execute([':jb_id' => $jb_id]);
             $linhas = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
-            TTransaction::close();
-
-            $itens     = [];
-            $ignorados = [];
+            $copias     = []; // item => extração => quantas vezes
+            $itensPorId = [];
+            $ignorados  = [];
+            $extracoes  = [];
+            $avisos     = [];
             foreach ($linhas as $l)
             {
-                $valor = Dinheiro::de($l['total_sorteio'])->divididoPor(max(1, (int) $l['palpites_quantidade']))->paraFloat();
+                $valor = Dinheiro::de($l['total_sorteio'])->fracaoPorParte(max(1, (int) $l['palpites_quantidade']));
                 $item  = [
                     'modalidade_id'     => (int) $l['modalidade_id'],
                     'filtro_banca'      => (int) $l['filtro_banca'],
@@ -716,19 +770,63 @@ class BilheteRestService
                     'valor_palpite'     => $valor,
                     'rateado'           => true,
                 ];
-                $chave = json_encode($item);
+                $id = json_encode($item);
+                // O instantâneo tem um sorteio por item: todos contam como uma extração só.
+                $extracao = JogoInstantaneo::eh($l['sigla']) ? 'instantanea' : (int) $l['sorteio_id'];
+                $itensPorId[$id] = $item;
+                $copias[$id][$extracao] = ($copias[$id][$extracao] ?? 0) + 1;
+                $extracoes[$extracao] = true;
                 if (trim((string) $l['modalidade_ativa']) !== 'S' || trim((string) $l['jogo_ativo']) !== 'S')
                 {
-                    $ignorados[$chave] = true;
+                    $ignorados[$id] = true;
                     continue;
                 }
-                $itens[$chave] = $item;
+
+                // Registro antigo pode ter outra regra de divisão: confere o que a nova venda gravaria.
+                $novo = ApostaValorCalculator::calcular(
+                    $l['sigla'], (int) $l['qtd_colocacao_premio'], $item['palpites'],
+                    $item['colocacao_inicial'], $item['colocacao_final'], $valor, true
+                );
+                foreach (['total_sorteio', 'valor_palpites'] as $campo)
+                {
+                    if (Dinheiro::de($novo[$campo])->centavos() !== Dinheiro::de($l[$campo])->centavos())
+                    {
+                        $avisos[] = 'Palpite ' . $l['palpites'] . ': o total ou a base do prêmio da venda original não se repete. Confira antes de vender.';
+                    }
+                }
             }
+
+            $itens         = [];
+            $qtdIgnorados  = 0;
+            foreach ($itensPorId as $id => $item)
+            {
+                if (isset($ignorados[$id]))
+                {
+                    $qtdIgnorados += max($copias[$id]);
+                    continue;
+                }
+                if (count($copias[$id]) !== count($extracoes) || min($copias[$id]) !== max($copias[$id]))
+                {
+                    $avisos[] = 'As apostas não eram iguais em todas as extrações; o carrinho repetido vale inteiro para cada extração escolhida. Confira o total.';
+                }
+                try
+                {
+                    self::validarLimitePalpite(0, $item['modalidade_id'], $vendedor->area_id, $item['valor_palpite']);
+                }
+                catch (BusinessException $e)
+                {
+                    $avisos[] = $e->getMessage() . '. Ajuste o valor antes de vender.';
+                }
+                array_push($itens, ...array_fill(0, max($copias[$id]), $item));
+            }
+
+            TTransaction::close();
 
             return [
                 'jb_id'     => $jb_id,
-                'itens'     => array_values($itens),
-                'ignorados' => count($ignorados),
+                'itens'     => $itens,
+                'ignorados' => $qtdIgnorados,
+                'avisos'    => array_values(array_unique($avisos)),
             ];
         }
         catch (Exception $e)
@@ -753,7 +851,7 @@ class BilheteRestService
             $por_pagina  = min(50, max(10, (int) ($param['por_pagina'] ?? 20)));
             $offset      = ($pagina - 1) * $por_pagina;
 
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
 
             TTransaction::open('permission');
 
@@ -846,9 +944,9 @@ class BilheteRestService
         $valor_palpite = $jogo['valor_palpite'] ?? 0;
         $rateado       = filter_var($jogo['rateado'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
-        if (!$modalidade_id) throw new Exception('modalidade_id inválido');
-        if (!is_array($palpites) || empty($palpites)) throw new Exception('Palpites não informados');
-        if (!is_numeric($valor_palpite) || $valor_palpite <= 0) throw new Exception('Valor do palpite deve ser maior que zero');
+        if (!$modalidade_id) throw new BusinessException('modalidade_id inválido');
+        if (!is_array($palpites) || empty($palpites)) throw new BusinessException('Palpites não informados');
+        if (!is_numeric($valor_palpite) || $valor_palpite <= 0) throw new BusinessException('Valor do palpite deve ser maior que zero');
 
         // A modalidade vem antes do sorteio: o jogo instantâneo não tem sorteio escolhido.
         $jogo_info   = self::getJogoDaModalidade($modalidade_id);
@@ -869,7 +967,7 @@ class BilheteRestService
         }
         else
         {
-            if (!$sorteio_id) throw new Exception('sorteio_id inválido');
+            if (!$sorteio_id) throw new BusinessException('sorteio_id inválido');
             self::validarSorteioAberto($sorteio_id, $vendedor->area_id);
         }
         self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
@@ -880,7 +978,7 @@ class BilheteRestService
         }
         if (in_array($jogo_info['abreviacao'], self::SEM_APURACAO, true))
         {
-            throw new Exception("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
+            throw new BusinessException("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
         }
 
         $cartela   = CartelaDezenas::eh($jogo_info['abreviacao']);
@@ -995,9 +1093,33 @@ class BilheteRestService
         return $jb_id === false ? null : (int) $jb_id;
     }
 
+    /** Trava das vendas do vendedor até o commit: `registrar` e `resolverPendencia` entram um por vez. */
+    private static function travarVendasDoVendedor(int $vendedor_id): void
+    {
+        TTransaction::get()->prepare('SELECT pg_advisory_xact_lock(:ns, :vid)')
+            ->execute([':ns' => self::LOCK_NUMERACAO, ':vid' => $vendedor_id]);
+    }
+
+    private static function chaveDescartada(int $vendedor_id, string $chave): bool
+    {
+        $stmt = TTransaction::get()->prepare(
+            'SELECT 1 FROM mov_jb_descarte WHERE vendedor_id = :vid AND chave_idempotencia = :chave'
+        );
+        $stmt->execute([':vid' => $vendedor_id, ':chave' => $chave]);
+        return $stmt->fetchColumn() !== false;
+    }
+
     private static function respostaRegistro(array $param, int $jb_id, bool $reenvio): array
     {
-        $detalhe = self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => $jb_id]);
+        try
+        {
+            $detalhe = self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => $jb_id]);
+        }
+        catch (BusinessException $e)
+        {
+            // A venda já está gravada: erro técnico, para o app manter a pendência.
+            throw new RuntimeException($e->getMessage(), 0, $e);
+        }
         $detalhe['reenvio'] = $reenvio;
         return $detalhe;
     }
@@ -1010,6 +1132,8 @@ class BilheteRestService
         $criteria->add(new TFilter('ativo', '=', 'S'));
         $lista = $repo->load($criteria);
 
+        // Exception (500), não BusinessException: no reenvio a venda pode já estar gravada, e um
+        // 422 faria o app descartar a pendência.
         if (empty($lista)) throw new Exception('Vendedor não encontrado');
         return $lista[0];
     }
@@ -1029,7 +1153,7 @@ class BilheteRestService
                 || strpos($msg, 'bloqueado') !== false
                 || strpos($msg, 'vinculado') !== false
             ) {
-                throw new Exception('Terminal inválido para este vendedor');
+                throw new BusinessException('Terminal inválido para este vendedor');
             }
             throw $e;
         }
@@ -1050,7 +1174,7 @@ class BilheteRestService
         $stmt->execute([':mid' => $modalidade_id]);
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
 
-        if (!$row) throw new Exception("Modalidade {$modalidade_id} não encontrada");
+        if (!$row) throw new BusinessException("Modalidade {$modalidade_id} não encontrada");
         return $row;
     }
 
@@ -1059,7 +1183,7 @@ class BilheteRestService
         // data do sorteio + hora limite da extração (regra única em SorteioDisponibilidade)
         if (!SorteioDisponibilidade::estaVendavel(TTransaction::get(), (int) $sorteio_id, (int) $area_id))
         {
-            throw new Exception("Sorteio {$sorteio_id} não disponível para esta área ou já encerrado");
+            throw new BusinessException("Sorteio {$sorteio_id} não disponível para esta área ou já encerrado");
         }
     }
 
@@ -1144,7 +1268,7 @@ class BilheteRestService
         $valor  = Dinheiro::de($valor);
         if ($row && $limite->ehPositivo() && $valor->maiorQue($limite))
         {
-            throw new Exception("Valor {$valor->formatar()} excede o limite de {$limite->formatar()} para esta modalidade");
+            throw new BusinessException("Valor {$valor->formatar()} excede o limite de {$limite->formatar()} para esta modalidade");
         }
     }
 
@@ -1162,7 +1286,7 @@ class BilheteRestService
         $limite = Dinheiro::de($vendedor->limite_venda ?? null);
         if ($limite->ehPositivo() && $total->maiorQue($limite))
         {
-            throw new Exception("Total do bilhete {$total->formatar()} excede o limite de venda do vendedor");
+            throw new BusinessException("Total do bilhete {$total->formatar()} excede o limite de venda do vendedor");
         }
     }
 

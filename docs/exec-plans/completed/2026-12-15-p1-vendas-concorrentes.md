@@ -24,7 +24,7 @@ Pode começar junto com B2, B3 e A1. Não muda o formato do REST. Entregar antes
 
 - [B2 — P1 • Pagamento pelo valor confirmado (CR-04)](2026-12-15-p1-confirmacao-pagamento.md)
 - [B3 — P1 • Configurações de cartela e faixas de prêmio (CR-05)](2026-12-15-p1-cartelas-premiacao.md)
-- [B4 — P2 • Venda, descarte e repetição (CR-07, 09, 10, 13, 15)](../active/2026-12-15-p2-venda-reenvio-repeticao.md)
+- [B4 — P2 • Venda, descarte e repetição (CR-07, 09, 10, 13, 15)](2026-12-15-p2-venda-reenvio-repeticao.md)
 - [A1 — P1 • Carrinho e pendências por operador (CR-02, 03)](../../../../app-zooloo/docs/exec-plans/active/2026-12-15-p1-isolamento-operador.md)
 
 Contratos descritos aqui são propostas. Para cada mudança, o backend define o contrato e os testes antes da adoção no app. Sincronizar `zooloo/docs/references/api-contract.md` e `app-zooloo/docs/references/backend-zooloo.md` no mesmo ciclo.

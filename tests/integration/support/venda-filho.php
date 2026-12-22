@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Processo filho dos testes de corrida de venda: roda `BilheteRestService::registrar` com o Adianti
  * real no banco `teste`, numa conexão própria, e imprime uma linha JSON com a resposta ou o erro.
- * `__metodo` (opcional) escolhe a operação: `registrar` (padrão), `cancelar` (resposta: `{ok, resposta}`) ou
+ * `__metodo` (opcional) escolhe a operação: `registrar` (padrão), `cancelar`, `resolverPendencia` (resposta: `{ok, resposta}`) ou
  * `remarcar` (`VendasPorSorteioList::onSalvarData`; resposta: `{ok, saida}` com o JS emitido).
  * Uso: php venda-filho.php <base64(json do $param)>
  */
@@ -29,6 +29,10 @@ try {
     }
     if ($metodo === 'cancelar') {
         echo json_encode(['ok' => true, 'resposta' => BilheteRestService::cancelar($param)]) . PHP_EOL;
+        exit(0);
+    }
+    if ($metodo === 'resolverPendencia') {
+        echo json_encode(['ok' => true, 'resposta' => BilheteRestService::resolverPendencia($param)]) . PHP_EOL;
         exit(0);
     }
     $r = BilheteRestService::registrar($param);

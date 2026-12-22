@@ -366,3 +366,16 @@ test('bilhete instantâneo: Dezena com as 100 dezenas é recusada (sempre ganhar
         assertThrows(fn () => bji_registrar([bji_item($modalidadeId, $todas)]), 'todos os palpites possíveis');
     });
 });
+
+test('bilhete instantâneo: repetir devolve os dois instantâneos iguais', function () {
+    ji_com_modalidade(22, function (PDO $pdo, int $modalidadeId) {
+        $r = bji_registrar([bji_item($modalidadeId), bji_item($modalidadeId)]);
+        try {
+            $repetido = br_repetir($r['jb_id']);
+            assertSameValue(2, count($repetido['itens']));
+            assertSameValue([], $repetido['avisos']);
+        } finally {
+            bji_apagar($pdo, (int) $r['jb_id']);
+        }
+    });
+});

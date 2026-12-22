@@ -40,6 +40,7 @@ test('REST allowlist: endpoints usados pelo app passam', function () {
         ['ApplicationAuthenticationRestService', 'trocarSenha'],
         ['AppVersaoRestService', 'info'],
         ['BilheteRestService', 'registrar'],
+        ['BilheteRestService', 'resolverPendencia'],
         ['BilheteRestService', 'lista'],
         ['PremioRestService', 'pagar'],
         ['SorteioRestService', 'abertos'],
@@ -96,4 +97,11 @@ test('rest.php consulta a allowlist antes de executar', function () {
     $content = file_get_contents(__DIR__ . '/../rest.php');
     assertContainsText('RestEndpoints::permitido($class, $method)', $content);
     assertTrue(strpos($content, 'class_exists($class) && method_exists($class, $method)') === false, 'rest.php não pode executar qualquer classe existente');
+});
+
+test('rest.php: recusa de negócio é 422 com a mensagem; erro técnico é 500 genérico sem debug', function () {
+    $content = file_get_contents(__DIR__ . '/../rest.php');
+    assertContainsText("catch (BusinessException \$e)", $content);
+    assertContainsText('http_response_code(422)', $content);
+    assertContainsText("\$debug ? \$e->getMessage() : 'Erro interno'", $content);
 });

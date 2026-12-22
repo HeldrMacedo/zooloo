@@ -67,8 +67,12 @@ nota na seção do método abaixo. Só a venda nova é afetada; consulta (`porCh
 
 Erros de regra de negócio (`BusinessException`, `app/lib/util/`) respondem **HTTP 422** com
 `{ status: 'error', data: '<mensagem para o usuário>' }` mesmo com `debug='0'`. Hoje: período
-inválido do caixa, `Dia fechado...`, `O dia mudou...` e as validações de `trocarSenha`. As demais validações ainda usam `Exception`
-e viram `Erro interno` em produção (ver `tech-debt.md`).
+inválido do caixa, `Dia fechado...`, `O dia mudou...`, as validações de `trocarSenha` e, desde 2026-12-21 (CR-15), todas as
+recusas do `BilheteRestService` (limite de venda e por palpite, sorteio encerrado, terminal, item inválido, cancelamento,
+bilhete inexistente ou de outro vendedor, com a mesma mensagem). Erro técnico continua 500 `Erro interno`; também são 500,
+de propósito, `Vendedor não encontrado` e qualquer falha ao montar a resposta depois de a venda gravada, para o app
+não dar como recusada uma venda que pode existir. Em outros serviços ainda há validações com `Exception`
+(ver `tech-debt.md`).
 
 Doc completa do fluxo (diagrama, checklist de produção):
 `../app-zooloo/docs/design-docs/autenticacao.md`.
@@ -83,7 +87,7 @@ e nesta tabela.
 
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
-| `BilheteRestService` | `registrar`, `validar`, `porChave`, `porAutorizacao`, `cancelar`, `detalhe`, `repetir`, `lista` | todos |
+| `BilheteRestService` | `registrar`, `validar`, `porChave`, `resolverPendencia`, `porAutorizacao`, `cancelar`, `detalhe`, `repetir`, `lista` | todos |
 | `PremioRestService` | `situacao`, `pagar` | sim (bilhete → Pagar prêmio) |
 | `SorteioRestService` | `abertos`, `datas` | sim |
 | `ModalidadeRestService` | `listar`, `disponiveis`, `jogos` | `listar`, `jogos` |
@@ -402,7 +406,7 @@ fechamento. Resposta:
 ```
 
 - `erros`: um por jogo recusado. `indice` é a posição em `data.jogos` (base 0) e a mensagem é a
-  mesma que o `registrar` daria para esse jogo. Um erro de banco vira `Não foi possível validar
+  mesma que o `registrar` daria para esse jogo. Um erro técnico (ex.: de banco) vira `Não foi possível validar
   esta aposta.`
 - `erro_geral`: regra que vale para o bilhete todo (dia fechado, terminal, limite de venda do
   vendedor) ou `null`.
@@ -422,17 +426,25 @@ do vendedor autenticado (pode estar cancelado). Resposta:
   "jb_id": 123,
   "itens": [{ "modalidade_id": 2, "filtro_banca": 1, "palpites": ["1234"], "colocacao_inicial": 1,
               "colocacao_final": 5, "valor_palpite": 10.00, "rateado": true }],
-  "ignorados": 0
+  "ignorados": 0,
+  "avisos": []
 }
 ```
 
 - Cada item vem no formato de jogo do `registrar`, sem `sorteio_id`: o vendedor escolhe data e
   extrações de novo.
 - `mov_jb_sorteio` não guarda se o item era rateado nem o valor digitado. Por isso o item volta
-  `rateado: true` com `valor_palpite = total_sorteio / palpites_quantidade`, que cobra o mesmo
-  total e grava o mesmo `valor_palpites` da venda original.
-- O mesmo item em várias extrações volta uma vez, com o valor de uma extração. O rateio entre
-  extrações da venda original não é refeito.
+  `rateado: true` com `valor_palpite = total_sorteio / palpites_quantidade`, com até 10 casas
+  (fração de centavo: R$ 10,00 em 3 palpites = `3.3333333333`), que cobra o mesmo total e grava o
+  mesmo `valor_palpites` da venda original. O cliente não arredonda antes de reenviar.
+- A cópia do mesmo item em outra extração não multiplica o carrinho: cada item volta tantas vezes
+  quantas aparece na extração em que mais aparece; itens instantâneos voltam todos. O valor é o de
+  uma extração; o rateio entre extrações da venda original não é refeito.
+- `avisos` (strings para mostrar antes de vender de novo; `[]` = nenhum): itens que não eram iguais
+  em todas as extrações; valor por palpite acima do limite atual (inclui o item "por cada", que volta
+  como rateado com o valor somado das colocações); registro antigo cujo total ou base do prêmio a
+  nova venda não reproduz.
+- `ignorados` conta as apostas que ficaram de fora pela mesma regra de ocorrências dos itens.
 - Item de modalidade ou jogo inativo fica de fora e conta em `ignorados`.
 
 Erros: 422 `bilhete_id é obrigatório`, `Bilhete não pertence a este vendedor`.
@@ -442,6 +454,24 @@ Erros: 422 `bilhete_id é obrigatório`, `Bilhete não pertence a este vendedor`
 Body: `{ chave_idempotencia }`. Devolve o bilhete do vendedor autenticado gravado com a chave (mesmo
 formato de `detalhe`, sem `reenvio`) ou `null`. O app consulta antes de descartar uma venda que
 ficou sem resposta. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idempotencia inválida`.
+Somente leitura: `null` **não** prova que a venda não será gravada (a requisição pode estar a
+caminho). Cliente novo só devolve os itens ao carrinho depois de `resolverPendencia`.
+
+### `BilheteRestService::resolverPendencia`
+
+Body: `{ chave_idempotencia }` (plano, como em `porChave`). Decide o destino da venda sem resposta:
+
+- `{ "estado": "confirmada", "bilhete": { ...mesmo formato de `detalhe`... } }`: a chave já tem
+  bilhete do vendedor. Mostrar o recibo.
+- `{ "estado": "descartada" }`: não há bilhete e a chave fica gravada em `mov_jb_descarte`; um
+  `registrar` atrasado ou reenviado com ela responde 422 `Esta venda foi descartada e não pode mais
+  ser gravada. Monte a aposta de novo.` Só então os itens voltam ao carrinho (chave nova na próxima venda).
+
+Usa a mesma trava por vendedor do `registrar`: só um dos dois vence, em qualquer ordem. Repetir é
+estável. Um 422 do `registrar` no **reenvio** de uma pendência não encerra a chave (a primeira tentativa ainda pode
+chegar): o cliente também chama `resolverPendencia` antes de remover a pendência. A chave vale por vendedor. Não exige versão mínima do app nem terminal. Erro ou timeout:
+manter a pendência. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idempotencia inválida`.
+Backend sem o método responde 404 `Endpoint not found`: manter a pendência.
 
 ### `BilheteRestService::porAutorizacao`
 

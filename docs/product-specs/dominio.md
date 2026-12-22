@@ -171,6 +171,16 @@ Entrada do app por item: `valor_palpite` (valor digitado por palpite) e `rateado
 - Exemplo: Milhar 1º ao 5º, 2 palpites, R$ 1,00 rateado: total R$ 2,00, `valor_palpites` 0,20,
   previsão `4000 × 0,20` = R$ 800 por colocação. Por cada: total R$ 10,00, `valor_palpites` 1,00.
 
+**Repetir aposta** (`repetir`): o bilhete não guarda o valor digitado nem a opção rateado/por cada.
+O item volta `rateado` com `total_sorteio ÷ palpites` em até 10 casas; o total é arredondado em
+centavos só no fim, então total e `valor_palpites` repetem o original. Itens "por cada" acima do
+limite por palpite depois da conversão geram aviso.
+
+**Limites de venda** (decisão de 2026-12-21, CR-13): valem `limite_palpite` (modalidade ou área),
+`limite_venda` do vendedor, `qtd_max_palpites` e a colocação até `premiacao_maxima` (instantâneo:
+`qtd_premios`). Valor igual ao limite passa. A quantidade mínima/máxima de colocações por tipo de
+jogo do app-base **não foi adotada** (sem cadastro no Zooloo nem no allsystem); a grade 1–10 segue.
+
 ## Comissão, cotação e Palpite Cotado
 
 **Comissão da venda** (`func_trg_mv_jb_sorteio_comissao`, em `mov_jb_sorteio.comissao_sorteio`):

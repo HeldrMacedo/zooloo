@@ -76,12 +76,16 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] **Relatórios por tipo mostram os instantâneos no tipo 5** ("Mod. Instantânea"), não no
       Jogo do Bicho como no legado (decisão 16 do plano `2026-12-03-milhar-instantanea.md`).
 
-- [ ] **Validações de negócio viram `Erro interno` em produção.** Só `BusinessException` tem a
-      mensagem exposta pelo `rest.php` (hoje: período do caixa e fechamento do dia). As demais
-      mensagens de `BilheteRestService` (sorteio encerrado, limite de venda/palpite, tempo de
-      cancelamento...) ainda são `Exception` e chegam ao app como "Erro interno" com `debug='0'`.
-      Migrar para `BusinessException` as que forem seguras para o usuário.
-
+- [ ] **Validações de negócio viram `Erro interno` em produção.** `BilheteRestService` migrado para
+      `BusinessException` (CR-15, 2026-12-21). Faltam as `Exception` de outros serviços REST.
+- [ ] **Repetir não recupera "por cada" nem o valor digitado (CR-09/10).** `mov_jb_sorteio` não guarda
+      a opção; o item volta rateado com o total das colocações (avisa só se passar do limite por palpite).
+      Guardar `rateado` exige o app estimar "por cada" no carrinho (`utils/repeticao.ts`) antes.
+- [ ] **`mov_jb_descarte` cresce sem expurgo (CR-07).** Uma linha por venda descartada.
+- [ ] **Pendência não sabe de qual vendedor é (CR-07).** A chave vale por vendedor. Se o usuário for
+      transferido para outro vendedor entre a venda sem resposta e o `resolverPendencia`, a resposta é
+      `descartada` mesmo com o bilhete gravado no vendedor anterior (o mesmo já vale para `porChave` e
+      o reenvio). Resolver exige o app guardar e enviar o vendedor da pendência (contrato, plano A3).
 - [ ] **`CURRENT_DATE` com o banco em UTC** vira o dia às 21h de Brasília. Corrigido em
       `BilheteRestService` (numeração do bilhete e limite diário de cancelamentos) e em
       `ResultadoRestService::recentes` (2026-12-03). Ainda usa: `ResultadoList` (sorteios do dia). Trocar por data do PHP

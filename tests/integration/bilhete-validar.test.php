@@ -68,3 +68,74 @@ test('bilhete validar: dia fechado vira erro_geral', function () {
         assertSameValue([], $r['erros']);
     });
 });
+
+/** CR-15: recusa prevista é BusinessException (422 legível com debug desligado) e não grava. */
+function bvl_recusa(PDO $pdo, callable $fn, string $mensagem): void
+{
+    $antes = bvl_bilhetes($pdo);
+    try {
+        $fn();
+        throw new RuntimeException("esperava a recusa: {$mensagem}");
+    } catch (BusinessException $e) {
+        assertContainsText($mensagem, $e->getMessage());
+    }
+    assertSameValue($antes, bvl_bilhetes($pdo));
+}
+
+test('bilhete validar: limite de venda recusa acima e aceita igual, nas duas chamadas', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $mb = fd_modalidade_mb($pdo);
+        $v = fx_vendedor($pdo);
+        $anterior = $pdo->query("SELECT limite_venda FROM cad_vendedor WHERE vendedor_id = {$v['vendedor_id']}")->fetchColumn();
+        $pdo->exec("UPDATE cad_vendedor SET limite_venda = 3 WHERE vendedor_id = {$v['vendedor_id']}");
+        try {
+            $igual = [bm_jogo($sorteioId, $mb, ['1234'], 1, 1, 3.00, true)];
+            $acima = [bm_jogo($sorteioId, $mb, ['1234'], 1, 1, 3.01, true)];
+            assertSameValue(true, bvl_validar($pdo, $igual)['valido']);
+            assertContainsText('excede o limite de venda', bvl_validar($pdo, $acima)['erro_geral']);
+            bvl_recusa($pdo, fn () => br_registrar($pdo, $acima), 'excede o limite de venda');
+            assertSameValue(3.0, br_registrar($pdo, $igual)['total_bilhete']);
+        } finally {
+            $pdo->prepare('UPDATE cad_vendedor SET limite_venda = ? WHERE vendedor_id = ?')->execute([$anterior, $v['vendedor_id']]);
+        }
+    });
+});
+
+test('bilhete validar: sorteio que encerra depois da pré-validação recusa o registrar', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $jogos = [bm_jogo($sorteioId, fd_modalidade_mb($pdo), ['1234'], 1, 1, 1.00, true)];
+        assertSameValue(true, bvl_validar($pdo, $jogos)['valido']);
+        fx_encerrar($pdo, $sorteioId);
+        bvl_recusa($pdo, fn () => br_registrar($pdo, $jogos), 'não disponível');
+    });
+});
+
+test('bilhete validar: recusas previstas do item e do terminal são de negócio', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $mb = fd_modalidade_mb($pdo);
+        bvl_recusa($pdo, fn () => br_registrar($pdo, []), 'Nenhum jogo informado');
+        bvl_recusa($pdo, fn () => br_registrar($pdo, [bm_jogo($sorteioId, $mb, ['1234'], 1, 1, 0, true)]), 'maior que zero');
+        bvl_recusa($pdo, fn () => br_registrar($pdo, [bm_jogo($sorteioId, $mb, [], 1, 1, 1.00, true)]), 'Palpites não informados');
+        bvl_recusa($pdo, fn () => br_registrar($pdo, [bm_jogo($sorteioId, 999999, ['1234'], 1, 1, 1.00, true)]), 'não encontrada');
+        $v = fx_vendedor($pdo);
+        bvl_recusa($pdo, fn () => BilheteRestService::registrar([
+            '_auth' => ['id' => $v['usuario_id']],
+            'data'  => ['terminal_id' => 999999, 'jogos' => [bm_jogo($sorteioId, $mb, ['1234'], 1, 1, 1.00, true)]],
+        ]), 'Terminal inválido');
+    });
+});
+
+test('bilhete validar: jogos que não é lista é recusado sem gravar', function () {
+    $pdo = fx_pdo();
+    $v = fx_vendedor($pdo);
+    $param = ['_auth' => ['id' => $v['usuario_id']], 'data' => ['terminal_id' => bm_terminal($pdo, $v), 'jogos' => 'invalido']];
+    bvl_recusa($pdo, fn () => BilheteRestService::registrar($param), 'Nenhum jogo informado');
+    bvl_recusa($pdo, fn () => BilheteRestService::validar($param), 'Nenhum jogo informado');
+});
+
+test('bilhete validar: só recusa de negócio expõe a mensagem; erro técnico fica genérico', function () {
+    $metodo = new ReflectionMethod(BilheteRestService::class, 'mensagemValidacao');
+    $metodo->setAccessible(true);
+    assertSameValue('Limite', $metodo->invoke(null, new BusinessException('Limite')));
+    assertSameValue('Não foi possível validar esta aposta.', $metodo->invoke(null, new Exception('/var/www/segredo.php')));
+});

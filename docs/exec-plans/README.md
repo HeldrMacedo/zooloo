@@ -31,14 +31,16 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
-B1, B2, B3 e B5 concluídos. Próximo: B4 (o app inicia A1 em paralelo).
-
-- [B4 — P2 • Venda, descarte e repetição (CR-07, 09, 10, 13, 15)](active/2026-12-15-p2-venda-reenvio-repeticao.md)
+Nenhum plano ativo no backend: B1 a B5 concluídos. Próximo no app: A3 (adotar `resolverPendencia` e
+`avisos`).
 
 Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-15-p2-venda-reenvio-repeticao](completed/2026-12-15-p2-venda-reenvio-repeticao.md) — CR-07/09/10/15:
+  `resolverPendencia` (descarte conclusivo, migration `mov_jb_descarte`), `repetir` fiel com `avisos`,
+  recusas de venda legíveis (422); CR-13 sem novos limites
 - [2026-12-15-p2-p3-caixa-painel](completed/2026-12-15-p2-p3-caixa-painel.md) — CR-06/11/12/14/18: comissão
   pela permissão atual na saída (`comissao`/`total_comissao` nulos; lista de bilhetes também), remarcação
   de sorteio travada e estrita, pagamento sem data conta no dia da venda, cota de cancelamento serializada

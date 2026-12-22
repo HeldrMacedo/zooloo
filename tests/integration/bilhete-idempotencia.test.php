@@ -51,6 +51,7 @@ function bi_com_sorteio(callable $fn): void
         $fn($pdo, $sorteioId);
     } finally {
         fd_limpar();
+        $pdo->exec("DELETE FROM mov_jb_descarte WHERE chave_idempotencia LIKE 'teste-%' OR chave_idempotencia LIKE 'barreira-%'");
         if ($extracaoId) {
             fx_limpar_extracao($pdo, $extracaoId);
         }
@@ -610,6 +611,204 @@ test('concorrência: venda depois de ID explícito alto usa ID acima dele (sequ�
             assertTrue($venda['jb_id'] > $alto, 'ID da venda acima do ID explícito');
         } finally {
             $pdo->prepare('DELETE FROM mov_jb WHERE jb_id = ?')->execute([$alto]);
+        }
+    });
+});
+
+// ─── CR-07: descarte conclusivo ──────────────────────────────────────────────────────────────────
+
+function cd_resolver(array $vendedor, string $chave): array
+{
+    return BilheteRestService::resolverPendencia([
+        '_auth' => ['id' => $vendedor['usuario_id']], 'chave_idempotencia' => $chave,
+    ]);
+}
+
+test('descarte: sem bilhete fica descartada, repetido é estável e a gravação tardia é recusada', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = bi_chave();
+        $v = fx_vendedor($pdo);
+
+        assertSameValue(['estado' => 'descartada'], cd_resolver($v, $chave));
+        assertSameValue(['estado' => 'descartada'], cd_resolver($v, $chave));
+        assertThrows(fn () => bi_vender($pdo, $sorteioId, $chave), 'Esta venda foi descartada');
+        assertSameValue(0, bi_qtde_com_chave($pdo, $chave));
+        // porChave segue somente leitura, sem estado de descarte.
+        assertSameValue(null, BilheteRestService::porChave(['_auth' => fd_auth(), 'chave_idempotencia' => $chave]));
+    });
+});
+
+test('descarte: venda já gravada (resposta perdida) volta confirmada com o bilhete', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = bi_chave();
+        $vendido = bi_vender($pdo, $sorteioId, $chave);
+
+        $r = cd_resolver(fx_vendedor($pdo), $chave);
+        assertSameValue('confirmada', $r['estado']);
+        assertSameValue($vendido['jb_id'], $r['bilhete']['jb_id']);
+        assertSameValue($vendido['sorteios'], $r['bilhete']['sorteios']);
+        // A consulta não marcou descarte: o reenvio continua devolvendo o bilhete.
+        assertSameValue(true, bi_vender($pdo, $sorteioId, $chave)['reenvio']);
+    });
+});
+
+test('descarte: chave ausente ou inválida é recusada', function () {
+    assertThrows(fn () => cd_resolver(fx_vendedor(fx_pdo()), ''), 'chave_idempotencia é obrigatória');
+    assertThrows(fn () => cd_resolver(fx_vendedor(fx_pdo()), 'a b'), 'chave_idempotencia inválida');
+});
+
+test('descarte: a mesma chave de outro vendedor não é afetada', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1, array $v2) {
+        $chave = bi_chave();
+        assertSameValue(['estado' => 'descartada'], cd_resolver($v1, $chave));
+
+        $venda = BilheteRestService::registrar(cc_param_venda($v2, $sorteioId, fd_modalidade_mb($pdo), $chave));
+        assertSameValue(false, $venda['reenvio']);
+        assertSameValue('confirmada', cd_resolver($v2, $chave)['estado']);
+        assertSameValue(['estado' => 'descartada'], cd_resolver($v1, $chave));
+    });
+});
+
+test('descarte concorrente: registrar na frente grava e o descarte vê o bilhete', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1) {
+        $chave = cc_chave();
+        $trava = fd_outra_conexao();
+        $trava->exec('SELECT pg_advisory_lock(' . CC_BARREIRA_JB . ')');
+        $filhos = [];
+        try {
+            $filhos[] = cc_iniciar(cc_param_venda($v1, $sorteioId, fd_modalidade_mb($pdo), $chave));
+            cc_esperar($pdo, $filhos, 0, CC_BARREIRA_JB, 1, 1);
+            $filhos[] = cc_iniciar(['__metodo' => 'resolverPendencia', '_auth' => ['id' => $v1['usuario_id']], 'chave_idempotencia' => $chave]);
+            cc_esperar($pdo, $filhos, 70003, $v1['vendedor_id'], 2, 1);
+            $trava->exec('SELECT pg_advisory_unlock_all()');
+            [$venda, $descarte] = array_map('cc_colher', $filhos);
+        } finally {
+            array_map('cc_encerrar', $filhos);
+            $trava->exec('SELECT pg_advisory_unlock_all()');
+        }
+        assertSameValue([true, true], [$venda['ok'], $descarte['ok']], json_encode([$venda, $descarte]));
+        assertSameValue('confirmada', $descarte['resposta']['estado']);
+        assertSameValue($venda['jb_id'], $descarte['resposta']['bilhete']['jb_id']);
+        assertSameValue(1, bi_qtde_com_chave($pdo, $chave));
+    });
+});
+
+test('descarte concorrente: descarte na frente impede a gravação', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1) {
+        $chave = bi_chave();
+        $trava = fd_outra_conexao();
+        $trava->exec("SELECT pg_advisory_lock(70003, {$v1['vendedor_id']})");
+        $filhos = [];
+        try {
+            $filhos[] = cc_iniciar(['__metodo' => 'resolverPendencia', '_auth' => ['id' => $v1['usuario_id']], 'chave_idempotencia' => $chave]);
+            cc_esperar($pdo, $filhos, 70003, $v1['vendedor_id'], 2, 1);
+            $filhos[] = cc_iniciar(cc_param_venda($v1, $sorteioId, fd_modalidade_mb($pdo), $chave));
+            cc_esperar($pdo, $filhos, 70003, $v1['vendedor_id'], 2, 2);
+            $trava->exec('SELECT pg_advisory_unlock_all()');
+            [$descarte, $venda] = array_map('cc_colher', $filhos);
+        } finally {
+            array_map('cc_encerrar', $filhos);
+            $trava->exec('SELECT pg_advisory_unlock_all()');
+        }
+        assertSameValue('descartada', $descarte['resposta']['estado'] ?? null, json_encode($descarte));
+        assertSameValue(false, $venda['ok'], json_encode($venda));
+        assertContainsText('Esta venda foi descartada', $venda['erro']);
+        assertSameValue(0, bi_qtde_com_chave($pdo, $chave));
+    });
+});
+
+/** O vínculo do usuário passa para o outro vendedor (o anterior fica inativo). */
+function cd_trocar_vinculo_sql(array $de, array $para): string
+{
+    return "UPDATE cad_vendedor SET ativo = 'N' WHERE vendedor_id = {$de['vendedor_id']};
+            UPDATE cad_vendedor SET usuario_id = {$de['usuario_id']} WHERE vendedor_id = {$para['vendedor_id']};";
+}
+
+function cd_nao_e_de_negocio(callable $fn): void
+{
+    try {
+        $fn();
+    } catch (Exception $e) {
+        assertTrue(!$e instanceof BusinessException, 'erro técnico (500, pendência mantida), não recusa: ' . $e->getMessage());
+        return;
+    }
+    throw new RuntimeException('esperava erro');
+}
+
+test('CR-15: reenvio de venda gravada com o vendedor desativado não vira recusa de negócio', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = bi_chave();
+        $v = fx_vendedor($pdo);
+        bi_vender($pdo, $sorteioId, $chave);
+        $param = cc_param_venda($v + ['terminal_id' => bm_terminal($pdo, $v)], $sorteioId, fd_modalidade_mb($pdo), $chave, [['1234']]);
+        $pdo->exec("UPDATE cad_vendedor SET ativo = 'N' WHERE vendedor_id = {$v['vendedor_id']}");
+        try {
+            cd_nao_e_de_negocio(fn () => BilheteRestService::registrar($param));
+        } finally {
+            $pdo->exec("UPDATE cad_vendedor SET ativo = 'S' WHERE vendedor_id = {$v['vendedor_id']}");
+        }
+    });
+});
+
+test('CR-15: falha ao montar a resposta depois do commit não vira recusa de negócio', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1, array $v2) {
+        $chave = 'troca-' . bin2hex(random_bytes(8));
+        $pdo->exec(
+            "CREATE OR REPLACE FUNCTION tst_troca_vinculo() RETURNS trigger LANGUAGE plpgsql AS \$\$
+             BEGIN " . cd_trocar_vinculo_sql($v1, $v2) . " RETURN NEW; END \$\$;
+             CREATE TRIGGER tst_troca AFTER INSERT ON mov_jb FOR EACH ROW
+             WHEN (NEW.chave_idempotencia LIKE 'troca-%') EXECUTE FUNCTION tst_troca_vinculo()"
+        );
+        try {
+            cd_nao_e_de_negocio(fn () => BilheteRestService::registrar(cc_param_venda($v1, $sorteioId, fd_modalidade_mb($pdo), $chave)));
+            assertSameValue(1, bi_qtde_com_chave($pdo, $chave));
+        } finally {
+            $pdo->exec('DROP TRIGGER IF EXISTS tst_troca ON mov_jb; DROP FUNCTION IF EXISTS tst_troca_vinculo()');
+            $pdo->exec("UPDATE cad_vendedor SET ativo = 'S' WHERE vendedor_id = {$v1['vendedor_id']}");
+        }
+    });
+});
+
+test('descarte concorrente: vínculo do vendedor que muda durante a espera não descarta no cadastro antigo', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1, array $v2) {
+        $chave = bi_chave();
+        $trava = fd_outra_conexao();
+        $trava->exec("SELECT pg_advisory_lock(70003, {$v1['vendedor_id']})");
+        $filhos = [];
+        try {
+            $filhos[] = cc_iniciar(['__metodo' => 'resolverPendencia', '_auth' => ['id' => $v1['usuario_id']], 'chave_idempotencia' => $chave]);
+            cc_esperar($pdo, $filhos, 70003, $v1['vendedor_id'], 2, 1);
+            $pdo->exec(cd_trocar_vinculo_sql($v1, $v2));
+            $trava->exec('SELECT pg_advisory_unlock_all()');
+            $r = cc_colher($filhos[0]);
+        } finally {
+            array_map('cc_encerrar', $filhos);
+            $trava->exec('SELECT pg_advisory_unlock_all()');
+            $pdo->exec("UPDATE cad_vendedor SET ativo = 'S' WHERE vendedor_id = {$v1['vendedor_id']}");
+        }
+        assertSameValue(false, $r['ok'], json_encode($r));
+        assertContainsText('mudou', $r['erro']);
+        $stmt = $pdo->prepare('SELECT COUNT(*) FROM mov_jb_descarte WHERE chave_idempotencia = ?');
+        $stmt->execute([$chave]);
+        assertSameValue(0, (int) $stmt->fetchColumn());
+    });
+});
+
+test('descarte: reenvio recusado não encerra a chave; só o descarte barra a requisição atrasada', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = bi_chave();
+        $v = fx_vendedor($pdo);
+        $anterior = $pdo->query("SELECT limite_venda FROM cad_vendedor WHERE vendedor_id = {$v['vendedor_id']}")->fetchColumn();
+        $limite = $pdo->prepare('UPDATE cad_vendedor SET limite_venda = ? WHERE vendedor_id = ?');
+        try {
+            $limite->execute([0.50, $v['vendedor_id']]);
+            assertThrows(fn () => bi_vender($pdo, $sorteioId, $chave), 'excede o limite de venda');
+            assertSameValue(['estado' => 'descartada'], cd_resolver($v, $chave));
+            $limite->execute([$anterior, $v['vendedor_id']]);
+            assertThrows(fn () => bi_vender($pdo, $sorteioId, $chave), 'Esta venda foi descartada');
+            assertSameValue(0, bi_qtde_com_chave($pdo, $chave));
+        } finally {
+            $limite->execute([$anterior, $v['vendedor_id']]);
         }
     });
 });

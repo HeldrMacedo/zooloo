@@ -3841,6 +3841,17 @@ ALTER SEQUENCE public.mov_jb_sort_palpite_jb_palpites_id_seq OWNED BY public.mov
 
 
 --
+-- Name: mov_jb_descarte; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mov_jb_descarte (
+    vendedor_id integer NOT NULL,
+    chave_idempotencia character varying(64) NOT NULL,
+    descartado_em timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: mov_jb_sorteio; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6607,6 +6618,14 @@ ALTER TABLE ONLY public.mov_jb
 
 
 --
+-- Name: mov_jb_descarte mov_jb_descarte_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_jb_descarte
+    ADD CONSTRAINT mov_jb_descarte_pkey PRIMARY KEY (vendedor_id, chave_idempotencia);
+
+
+--
 -- Name: mov_jb_sort_palpite pk_mov_jb_sort_palpite; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8395,6 +8414,14 @@ ALTER TABLE ONLY public.mov_coleta_chave_excluida
 
 ALTER TABLE ONLY public.mov_fechamento_dia
     ADD CONSTRAINT mov_fechamento_dia_vendedor_id_fkey FOREIGN KEY (vendedor_id) REFERENCES public.cad_vendedor(vendedor_id) ON UPDATE CASCADE;
+
+
+--
+-- Name: mov_jb_descarte mov_jb_descarte_vendedor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_jb_descarte
+    ADD CONSTRAINT mov_jb_descarte_vendedor_id_fkey FOREIGN KEY (vendedor_id) REFERENCES public.cad_vendedor(vendedor_id) ON DELETE CASCADE;
 
 
 --

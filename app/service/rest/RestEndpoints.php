@@ -18,7 +18,7 @@ class RestEndpoints
     public const MAPA = [
         'ApplicationAuthenticationRestService' => ['login', 'refreshToken', 'validateToken', 'logout', 'logoutAll', 'trocarSenha'],
         'AppVersaoRestService'     => ['info'],
-        'BilheteRestService'       => ['registrar', 'validar', 'porChave', 'porAutorizacao', 'cancelar', 'detalhe', 'repetir', 'lista'],
+        'BilheteRestService'       => ['registrar', 'validar', 'porChave', 'resolverPendencia', 'porAutorizacao', 'cancelar', 'detalhe', 'repetir', 'lista'],
         'PremioRestService'        => ['situacao', 'pagar'],
         'SorteioRestService'       => ['abertos', 'datas'],
         'ModalidadeRestService'    => ['listar', 'disponiveis', 'jogos'],
