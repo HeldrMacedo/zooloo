@@ -303,7 +303,7 @@ function fx_aposta(PDO $pdo, int $sorteioId): int
         $stmt = $pdo->prepare(
             "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
                                  bilhete_numero, data_hora, total_bilhete, comissao_valor)
-             VALUES (?, ?, ?, ?, 1, ?, 999999, now(), 1, 0) RETURNING jb_id"
+             VALUES (?, ?, ?, ?, 1, ?, 999999, now() AT TIME ZONE 'America/Sao_Paulo', 1, 0) RETURNING jb_id"
         );
         $stmt->execute([$v['area_id'], $v['coletor_id'], $terminal, (string) $sorteioId, $v['vendedor_id']]);
         $jbId = (int) $stmt->fetchColumn();

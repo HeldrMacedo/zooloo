@@ -61,13 +61,13 @@ class ResultadoList extends TStandardList
         $extracao_id = new TCombo('extracao_id');
         $extracao_id->enableSearch();
 
-        // Popula extração apenas com sorteios abertos no dia atual (vw_sorteio)
+        // Popula extração apenas com sorteios abertos no dia de Brasília (vw_sorteio); o banco fica em UTC
         try {
             TTransaction::open('permission');
             $conn = TTransaction::get();
             $rows = $conn->query(
                 "SELECT DISTINCT extracao_id, descricao FROM vw_sorteio " .
-                "WHERE data_sorteio = CURRENT_DATE AND situacao = 'A' " .
+                "WHERE data_sorteio = (now() AT TIME ZONE 'America/Sao_Paulo')::date AND situacao = 'A' " .
                 "AND filtro_banca = 1 " .
                 // A extração instantânea não tem sorteio aberto (sai na venda), mas é consultável.
                 "UNION SELECT extracao_id, descricao FROM cad_extracao WHERE extracao_instantanea = 'S' " .

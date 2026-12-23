@@ -111,7 +111,7 @@ function bi_outro_processo_gravando(PDO $pdo, string $chave, float $segundos)
         . '$p->beginTransaction();'
         . '$p->prepare("INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade,'
         . ' vendedor_id, bilhete_numero, data_hora, total_bilhete, comissao_valor, chave_idempotencia)'
-        . ' VALUES (?, ?, ?, \'0\', 1, ?, 999998, now(), 1, 0, ?)")'
+        . ' VALUES (?, ?, ?, \'0\', 1, ?, 999998, now() AT TIME ZONE \'America/Sao_Paulo\', 1, 0, ?)")'
         . '->execute([' . implode(',', [$v['area_id'], $v['coletor_id'], $terminal, $v['vendedor_id']]) . ', '
         . var_export($chave, true) . ']);'
         . 'fwrite(STDOUT, "gravado\n"); fflush(STDOUT);'
@@ -521,7 +521,7 @@ test('concorrência: migration das sequências sobe acima do maior ID, não recu
     $pdo->prepare(
         "INSERT INTO mov_jb (jb_id, area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
                              bilhete_numero, data_hora, total_bilhete, comissao_valor)
-         VALUES (?, ?, ?, ?, '0', 1, ?, 999996, now(), 1, 0)"
+         VALUES (?, ?, ?, ?, '0', 1, ?, 999996, now() AT TIME ZONE 'America/Sao_Paulo', 1, 0)"
     )->execute([$alto, $v['area_id'], $v['coletor_id'], bm_terminal($pdo, $v), $v['vendedor_id']]);
     try {
         // ID explícito acima da sequência (o que o MAX+1 antigo deixava): a migration alinha acima dele
@@ -603,7 +603,7 @@ test('concorrência: venda depois de ID explícito alto usa ID acima dele (sequ�
         $pdo->prepare(
             "INSERT INTO mov_jb (jb_id, area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
                                  bilhete_numero, data_hora, total_bilhete, comissao_valor)
-             VALUES (?, ?, ?, ?, '0', 1, ?, 999995, now(), 1, 0)"
+             VALUES (?, ?, ?, ?, '0', 1, ?, 999995, now() AT TIME ZONE 'America/Sao_Paulo', 1, 0)"
         )->execute([$alto, $v['area_id'], $v['coletor_id'], bm_terminal($pdo, $v), $v['vendedor_id']]);
         try {
             $pdo->exec((string) file_get_contents(dirname(__DIR__, 2) . '/app/migrations/2026-12-21_mov_jb_sequencias.sql'));

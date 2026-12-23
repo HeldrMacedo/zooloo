@@ -319,6 +319,12 @@ Conferido em 2026-12-23: seed `applications.sql` + todas as migrations nessa ord
   `registrar` com chave falha. Idempotente; aplicada em `applications` e `teste` em 2026-12-21.
   Já incluída em `applications.sql`.
 
+- `app/migrations/2026-12-23_zera_ganhou_premio_total.sql` — B58, reapuração: `func_trg_mv_sorteio_regular`,
+  `func_trg_mv_sorteio_qui_sen` e `func_trg_mv_sorteio_lotinha` passam a zerar
+  `mov_jb_sort_palpite.ganhou_premio_total` junto com `ganhou_colocacao_01..10`. Troca só essa linha no corpo
+  atual (`pg_get_functiondef`). Não corrige linhas antigas, acertadas na próxima apuração do sorteio.
+  Idempotente; aplicada em `applications` e `teste` em 2026-12-23.
+
 **Ordem de publicação do fechamento do dia:** migrations `2026-11-29_fechamento_dia.sql` e
 `2026-11-29_*.sql` → código do backend → app. Sem a tabela, todo `BilheteRestService::registrar`
 falha (`relation "mov_fechamento_dia" does not exist`).
@@ -332,4 +338,4 @@ usuário `admin` (Master), `int_jogo`, `int_grupo`, `int_calculo_sorteio`, `mov_
 sorteios abertos dessas extrações. Áreas, gerentes, vendedores, terminais e o resto dos cadastros
 vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no schema, as de
 `area_limite_unico`, `system_users_login_unico`, `vendedor_mod_comissao`,
-`cfg_parametros_modo_resultado_instantaneo` e `mov_sorteio_numeros_sem_nulo` (conferido em 2026-12-23).
+`cfg_parametros_modo_resultado_instantaneo`, `mov_sorteio_numeros_sem_nulo` e `zera_ganhou_premio_total` (conferido em 2026-12-23).

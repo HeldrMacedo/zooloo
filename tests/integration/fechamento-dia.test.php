@@ -228,7 +228,7 @@ function fd_venda_espera_fechamento(PDO $pdo, int $sorteioId, string $chaveVenda
             $ins = $c->prepare(
                 "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
                                      bilhete_numero, data_hora, total_bilhete, comissao_valor, chave_idempotencia)
-                 VALUES (?, ?, ?, '0', 1, ?, 999997, now(), 1, 0, ?) RETURNING jb_id"
+                 VALUES (?, ?, ?, '0', 1, ?, 999997, now() AT TIME ZONE 'America/Sao_Paulo', 1, 0, ?) RETURNING jb_id"
             );
             $ins->execute([$v['area_id'], $v['coletor_id'], $v['terminal_id'], $v['vendedor_id'], $chaveGravada]);
             $jbId = (int) $ins->fetchColumn();

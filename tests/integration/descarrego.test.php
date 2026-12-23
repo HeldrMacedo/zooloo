@@ -103,7 +103,7 @@ function ds_aposta(PDO $pdo, int $sorteioId, int $areaId, string $valor, string 
     $stmt = $pdo->prepare(
         "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
                              bilhete_numero, data_hora, total_bilhete, comissao_valor, cancelado)
-         VALUES (?, ?, ?, ?, 1, ?, ?, now(), ?, 0, ?) RETURNING jb_id"
+         VALUES (?, ?, ?, ?, 1, ?, ?, now() AT TIME ZONE 'America/Sao_Paulo', ?, 0, ?) RETURNING jb_id"
     );
     $stmt->execute([$areaId, $v['coletor_id'], $terminal, (string) $sorteioId, $v['vendedor_id'], ++$numero, $valor, $cancelado]);
     $jbId = (int) $stmt->fetchColumn();

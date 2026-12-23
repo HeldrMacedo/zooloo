@@ -468,7 +468,7 @@ test('vendas: gerente não vê venda de outra área nem forjando NSU, e não pag
             $st = $pdo->prepare(
                 "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
                                      bilhete_numero, data_hora, total_bilhete, comissao_valor, cancelado)
-                 VALUES (?, ?, ?, ?, 1, ?, 88001, now(), 10, 1, 'N') RETURNING jb_id"
+                 VALUES (?, ?, ?, ?, 1, ?, 88001, now() AT TIME ZONE 'America/Sao_Paulo', 10, 1, 'N') RETURNING jb_id"
             );
             $st->execute([$f['areas'][1], $f['gerentes'][1], $f['terminais'][1], (string) $sorteio, $f['vendedores'][1]]);
             $jb = (int) $st->fetchColumn();

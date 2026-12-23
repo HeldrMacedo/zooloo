@@ -75,6 +75,14 @@ function rp_sorteado(PDO $pdo, int $sorteio): string
     return (string) $pdo->query("SELECT string_agg(sorteado, '') FROM mov_jb_sorteio WHERE sorteio_id = {$sorteio}")->fetchColumn();
 }
 
+/** Soma do prêmio ganho por palpite (mov_jb_sort_palpite). */
+function rp_premio_total(PDO $pdo, int $sorteio): float
+{
+    $soma = $pdo->query("SELECT SUM(ganhou_premio_total) FROM mov_jb_sort_palpite WHERE sorteio_id = {$sorteio}")->fetchColumn();
+    assertTrue($soma !== null, 'sorteio sem palpite ou com prêmio nulo'); // NULL viraria 0.0
+    return (float) $soma;
+}
+
 // Horário ------------------------------------------------------------------------------------
 
 test('resultado: nenhum form aceita sorteio de amanhã cuja hora já passou hoje', function () {
@@ -153,10 +161,14 @@ test('resultado: limpar zera os ganhadores e lançar de novo volta a apurar', fu
         fx_aposta($pdo, $sorteio); // 1234 no 1º prêmio
         rp_chamar(1, 'onSave', $sorteio, ['numeros_sorteados' => RP_JOGOS[1][1]]);
         assertSameValue('S', rp_sorteado($pdo, $sorteio), 'lançou');
+        $premio = rp_premio_total($pdo, $sorteio);
+        assertTrue($premio > 0, 'prêmio do palpite ganhador');
         rp_chamar(1, 'onConfirmClear', $sorteio);
         assertSameValue('N', rp_sorteado($pdo, $sorteio), 'limpou');
+        assertSameValue(0.0, rp_premio_total($pdo, $sorteio), 'limpar zera o prêmio do palpite');
         rp_chamar(1, 'onSave', $sorteio, ['numeros_sorteados' => RP_JOGOS[1][1]]);
         assertSameValue('S', rp_sorteado($pdo, $sorteio), 'lançou de novo');
+        assertSameValue($premio, rp_premio_total($pdo, $sorteio), 'a mesma apuração dá o mesmo prêmio');
     });
 });
 
@@ -211,11 +223,13 @@ test('resultado: com prêmio pago, o sorteio aberto não troca nem limpa os núm
         fx_aposta($pdo, $sorteio);
         rp_chamar(1, 'onSave', $sorteio, ['numeros_sorteados' => $numeros]);
         $pdo->exec("UPDATE mov_jb_sorteio SET sorteado_pago = 'S' WHERE sorteio_id = {$sorteio}");
+        $premio = rp_premio_total($pdo, $sorteio);
 
         assertContainsText('já tem prêmio pago', rp_chamar(1, 'onSave', $sorteio, ['numeros_sorteados' => $outros]));
         assertContainsText('já tem prêmio pago', rp_chamar(1, 'onConfirmClear', $sorteio));
         assertSameValue($numeros, rp_sorteio($pdo, $sorteio)['numeros_sorteados']);
         assertSameValue('S', rp_sorteado($pdo, $sorteio), 'a apuração do bilhete pago não muda');
+        assertTrue($premio > 0 && $premio === rp_premio_total($pdo, $sorteio), 'nem o prêmio do palpite');
 
         // Salvar os mesmos números e encerrar continuam valendo.
         assertContainsText('salvo com sucesso', rp_chamar(1, 'onSave', $sorteio, ['numeros_sorteados' => $numeros]));
@@ -289,6 +303,7 @@ test('correção: Master e Administrador corrigem o JB encerrado, com log, e os 
                     assertContainsText('Resultado corrigido', $saida);
                     assertSameValue(['numeros_sorteados' => $errado, 'situacao' => 'F'], rp_sorteio($pdo, $sorteio));
                     assertSameValue('N', rp_sorteado($pdo, $sorteio), 'aposta deixa de ganhar');
+                    assertSameValue(0.0, rp_premio_total($pdo, $sorteio), 'prêmio do palpite zerado');
 
                     $logs = rp_logs($pdo, $sorteio);
                     assertSameValue(1, count($logs));
@@ -323,13 +338,21 @@ test('correção: Quininha, Seninha e Lotinha reapuram a cartela com o sorteio e
                     $pdo->exec("UPDATE mov_sorteio SET data_sorteio = '" . fx_hoje(-1) . "', numeros_sorteados = '{$ganha}', situacao = 'F' WHERE sorteio_id = {$sorteio}");
                     try {
                         assertSameValue('S', rp_sorteado($pdo, $sorteio), "{$classe}: cartela ganha antes");
+                        $premio = rp_premio_total($pdo, $sorteio);
+                        assertTrue($premio > 0, "{$classe}: prêmio da cartela");
                         eg_como($f['admin'], function () use ($pdo, $banca, $sorteio, $perde, $classe) {
                             $repetida = preg_replace('/^\d\d,(\d\d)/', '$1,$1', $perde);
                             assertContainsText('Dezena repetida', rp_chamar($banca, 'onConfirmCorrigir', $sorteio, ['numeros_sorteados' => $repetida, 'motivo' => 'x']), $classe);
                             assertContainsText('Resultado corrigido', rp_chamar($banca, 'onConfirmCorrigir', $sorteio, ['numeros_sorteados' => $perde, 'motivo' => 'x']), $classe);
                         });
                         assertSameValue('N', rp_sorteado($pdo, $sorteio), "{$classe}: cartela deixa de ganhar");
+                        assertSameValue(0.0, rp_premio_total($pdo, $sorteio), "{$classe}: prêmio zerado");
                         assertSameValue(['Corrigir'], array_column(rp_logs($pdo, $sorteio), 'columnname'), $classe);
+                        // Repetir a apuração: volta ao mesmo prêmio e zera de novo.
+                        foreach ([$ganha => $premio, $perde => 0.0] as $numeros => $esperado) {
+                            $pdo->exec("UPDATE mov_sorteio SET numeros_sorteados = '{$numeros}' WHERE sorteio_id = {$sorteio}");
+                            assertSameValue($esperado, rp_premio_total($pdo, $sorteio), "{$classe}: reapuração com {$numeros}");
+                        }
                     } finally {
                         $pdo->exec("DELETE FROM system_change_log WHERE operation = 'Resultado' AND pkvalue = '{$sorteio}'");
                     }
@@ -374,6 +397,30 @@ function rp_tela(string $classe, int $sorteio): string
         (new ReflectionProperty($classe, 'form'))->getValue($page)->show();
     });
 }
+
+/** Botões do rodapé do form que a tela mostra, na ordem. */
+function rp_botoes(int $sorteio): array
+{
+    preg_match_all('/<button[^>]*>/', rp_tela('ResultadoForm', $sorteio), $m);
+    $visiveis = array_filter($m[0], fn ($b) => !str_contains($b, 'display:none'));
+    preg_match_all('/ name="(btn_[^"]+)"/', implode('', $visiveis), $nomes);
+    return $nomes[1];
+}
+
+test('resultado JB: Salvar, Limpar e Encerrar somem no sorteio encerrado e ficam no aberto', function () {
+    eg_com_fixture(function (array $f) {
+        rp_com_sorteio(1, function (PDO $pdo, int $sorteio) use ($f) {
+            eg_como($f['usuarios'][0], function () use ($pdo, $sorteio) {
+                assertSameValue(['btn_salvar', 'btn_limpar', 'btn_fechar'], rp_botoes($sorteio), 'aberto sem números: não há o que encerrar');
+                $pdo->exec("UPDATE mov_sorteio SET numeros_sorteados = '" . RP_JOGOS[1][1] . "' WHERE sorteio_id = {$sorteio}");
+                assertSameValue(['btn_salvar', 'btn_limpar', 'btn_encerrar', 'btn_fechar'], rp_botoes($sorteio), 'aberto com números');
+                $pdo->exec("UPDATE mov_sorteio SET situacao = 'F' WHERE sorteio_id = {$sorteio}");
+                assertSameValue(['btn_fechar'], rp_botoes($sorteio), 'encerrado');
+            });
+            eg_como($f['admin'], fn () => assertSameValue(['btn_fechar', 'btn_corrigir_resultado'], rp_botoes($sorteio), 'encerrado, Administrador'));
+        });
+    });
+});
 
 test('correção: recusa prêmio pago, sem motivo, números iguais, resultado inválido e sorteio aberto', function () {
     eg_com_fixture(function (array $f) {

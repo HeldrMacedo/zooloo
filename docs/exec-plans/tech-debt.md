@@ -64,13 +64,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       transferido para outro vendedor entre a venda sem resposta e o `resolverPendencia`, a resposta é
       `descartada` mesmo com o bilhete gravado no vendedor anterior (o mesmo já vale para `porChave` e
       o reenvio). O app já guarda o vendedor. Falta enviá-lo e validá-lo no servidor.
-- [ ] [B28](active/2026-12-22-dt-resultados.md) **`CURRENT_DATE` com o banco em UTC** vira o dia às 21h de Brasília. Corrigido em
-      `BilheteRestService` (numeração do bilhete e limite diário de cancelamentos) e em
-      `ResultadoRestService::recentes` (2026-12-03). Ainda usa: `ResultadoList` (sorteios do dia). Trocar por data do PHP
-      ou `(now() AT TIME ZONE 'America/Sao_Paulo')::date`.
-      Efeito visto em 2026-12-01 às 21h28 de Brasília (00h28 UTC): 8 testes de integração de
-      caixa, coleta e fechamento falham (valores zerados), além de
-      `dezenas: recusa Milhar em extração de Quininha`. Falham igual sem as mudanças do QR do pule.
 
 - [ ] [B29](active/2026-12-22-dt-cartelas.md) **Apuração da cartela lê os multiplicadores vigentes (CR-05, 2026-12-21).** A trigger
   `func_trg_mv_sorteio_qui_sen` decide a 2ª e a 3ª faixa por `cad_modalidade.multiplicador_colocacao_0N > 0`
@@ -201,16 +194,6 @@ Não mudam sem resposta do negócio.
       prêmio já pago (decisão de 2026-12-07; vale também para sorteio aberto). Resultado errado
       descoberto depois do primeiro pagamento ainda exige SQL. Falta definir com o negócio o estorno
       (caixa do dia, coleta) e se o prêmio deveria ser pago só com o sorteio encerrado.
-- [ ] [B57](active/2026-12-22-dt-resultados.md) **`VendasPorSorteioList::onSalvarData` altera a data de sorteio encerrado:** a lista só mostra os
-      abertos, mas o salvar não confere `situacao`. Com o `sorteio_id` na URL, Master ou Administrador
-      muda a data de um encerrado e, com ela, o prazo de pagamento do prêmio. Exigir `situacao = 'A'`.
-- [ ] [B58](active/2026-12-22-dt-resultados.md) **`mov_jb_sort_palpite.ganhou_premio_total` fica com o valor antigo** quando o palpite deixa de
-      ganhar: as triggers de apuração zeram `ganhou_colocacao_NN`, mas não o total. Nenhuma tela nem o
-      app leem a coluna (o pagamento usa `mov_jb_sorteio`). Zerar junto nas três funções ao versionar
-      `func_trg_mv_sorteio_regular`.
-- [ ] [B59](active/2026-12-22-dt-resultados.md) **`ResultadoForm::controlFieldsAccess` não esconde botão nenhum:** procura `btn_save`,
-      `btn_clear` e `btn_close_draw`, mas os botões se chamam `btn_salvar`, `btn_limpar` e
-      `btn_encerrar`. Em sorteio encerrado eles aparecem e o servidor recusa.
 - [ ] [B60](active/2026-12-22-dt-painel.md) **`ParametrosForm::onSave` (campos de versão do app):** `ctype_digit` não dá `trim` antes
       de validar (`" 123"` é recusado), aceita `"0"` como versão mínima/atual válida, e uma
       string de dígitos acima do `int32` passa a validação e quebra no `INSERT` com erro bruto do

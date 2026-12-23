@@ -346,20 +346,13 @@ class ResultadoForm extends TPage
             $numeros_field->setEditable($editable);
         }
         
-        // Controla a visibilidade dos botões
-        if (!$editable) {
-            // Para sorteios encerrados, esconde botões de ação
-            TScript::create('
-                $("[name=\'btn_save\']").hide();
-                $("[name=\'btn_clear\']").hide();
-                $("[name=\'btn_close_draw\']").hide();
-            ');
-        } else {
-            // Para sorteios abertos, mostra botões apropriados
-            $has_numbers = !empty($this->sorteio_data->numeros_sorteados ?? '');
-            if (!$has_numbers) {
-                TScript::create('$("[name=\'btn_close_draw\']").hide();');
-            }
+        // Encerrado: só leitura. Aberto sem números: ainda não há o que encerrar.
+        $ocultos = $editable ? [] : ['btn_salvar', 'btn_limpar', 'btn_encerrar'];
+        if ($editable && empty($this->sorteio_data->numeros_sorteados)) {
+            $ocultos = ['btn_encerrar'];
+        }
+        foreach ($ocultos as $botao) {
+            $this->form->getField($botao)->setProperty('style', 'display:none');
         }
     }
     

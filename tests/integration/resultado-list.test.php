@@ -20,9 +20,9 @@ test('resultadoList: lista apenas resultados de extrações com filtro_banca = 1
             $stmt = $pdo->prepare(
                 "INSERT INTO mov_sorteio (extracao_id, data_sorteio, hora_sorteio, sorteio_numero, situacao)
                  VALUES (?, '2099-12-31', '23:59:00', 1, 'A'),
-                        (?, CURRENT_DATE, '23:59:00', 2, 'A')"
+                        (?, ?, '23:59:00', 2, 'A')"
             );
-            $stmt->execute([$extracaoIds[$banca], $extracaoIds[$banca]]);
+            $stmt->execute([$extracaoIds[$banca], $extracaoIds[$banca], fx_hoje()]);
         }
 
         $sorteios = [];
@@ -63,6 +63,38 @@ test('resultadoList: lista apenas resultados de extrações com filtro_banca = 1
     }
 });
 
+test('resultadoList: o combo vira o dia à meia-noite de Brasília, não às 21h (banco em UTC)', function () {
+    $pdo = fx_pdo();
+    $extracoes = [];
+    try {
+        foreach (['2030-01-31', '2030-02-01'] as $data) {
+            $extracoes[$data] = fx_criar_extracao($pdo, ['filtro_banca' => 1]);
+            $pdo->prepare("INSERT INTO mov_sorteio (extracao_id, data_sorteio, hora_sorteio, sorteio_numero, situacao) VALUES (?, ?, '23:59:59', 1, 'A')")
+                ->execute([$extracoes[$data], $data]);
+        }
+        fx_com_relogio($pdo, function (callable $acertar) use ($extracoes) {
+            $horas = [
+                '2030-01-31 20:59:00' => '2030-01-31',
+                '2030-01-31 21:01:00' => '2030-01-31',
+                '2030-01-31 23:59:00' => '2030-01-31',
+                '2030-02-01 00:01:00' => '2030-02-01',
+            ];
+            foreach ($horas as $agora => $dia) {
+                $acertar($agora);
+                $form = (new ReflectionProperty(ResultadoList::class, 'form'))->getValue(new ResultadoList());
+                $combo = $form->getField('extracao_id')->getItems();
+                foreach ($extracoes as $data => $id) {
+                    assertSameValue($data === $dia, array_key_exists($id, $combo), "às {$agora}, sorteio de {$data}");
+                }
+            }
+        });
+    } finally {
+        foreach ($extracoes as $id) {
+            fx_limpar_extracao($pdo, $id);
+        }
+    }
+});
+
 test('resultadoList: sorteio instantâneo aparece na lista e a extração no combo; resultado não pode ser alterado', function () {
     $pdo = fx_pdo();
     [$extracaoId, $criou] = ji_extracao($pdo);
@@ -70,10 +102,10 @@ test('resultadoList: sorteio instantâneo aparece na lista e a extração no com
     try {
         $stmt = $pdo->prepare(
             "INSERT INTO mov_sorteio (extracao_id, data_sorteio, hora_sorteio, sorteio_numero, situacao, numeros_sorteados)
-             VALUES (?, CURRENT_DATE, '10:00:00', (SELECT COALESCE(MAX(sorteio_numero), 0) + 1 FROM mov_sorteio WHERE extracao_id = ?),
+             VALUES (?, ?, '10:00:00', (SELECT COALESCE(MAX(sorteio_numero), 0) + 1 FROM mov_sorteio WHERE extracao_id = ?),
                      'F', '1234,5678,9012,3456,7890') RETURNING sorteio_id"
         );
-        $stmt->execute([$extracaoId, $extracaoId]);
+        $stmt->execute([$extracaoId, fx_hoje(), $extracaoId]);
         $sorteioId = (int) $stmt->fetchColumn();
 
         TSession::setValue('MovSorteio_filter_data', null);
