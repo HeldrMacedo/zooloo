@@ -66,5 +66,5 @@ arredondamento de valor em reais usam `Dinheiro` (`app/lib/util/Dinheiro.php`); 
 array de resposta, via `paraFloat()`. Multiplicador, cotação e percentual não são dinheiro.
 Decisão: [ADR-001](adr/ADR-001-dinheiro-numeric-no-banco-dinheiro-no-php.md).
 
-- **Verificação:** `tests/dinheiro-sem-float.test.php` (arquivos migrados). Restante em
-  `docs/exec-plans/tech-debt.md`.
+- **Verificação:** `tests/dinheiro-sem-float.test.php` (serviços REST e telas de
+  relatório, premiação e descarrego). Restante em `docs/exec-plans/tech-debt.md` (B85).

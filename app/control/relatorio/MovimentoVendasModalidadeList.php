@@ -83,7 +83,7 @@ class MovimentoVendasModalidadeList extends TPage
         $col_premio   = new TDataGridColumn('premio', 'Prêmio', 'right', '14%');
         $col_total    = new TDataGridColumn('total', 'Total', 'right', '16%');
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl = fn($v) => Dinheiro::de($v)->formatar();
         $col_qtde->setTotalFunction(fn() => $this->totais['qtde'] ?? '0');
         foreach ([$col_apurado, $col_comissao, $col_liquido, $col_premio, $col_total] as $c) {
             $c->setTransformer($fmt_brl);

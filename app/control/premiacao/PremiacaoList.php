@@ -90,7 +90,7 @@ class PremiacaoList extends TPage
         $col_colocacao = new TDataGridColumn('sorteado_colocacao', 'Colocação', 'center', '7%');
         $col_pago      = new TDataGridColumn('sorteado_pago', 'Pago', 'center', '7%');
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl = fn($v) => Dinheiro::de($v)->formatar();
         $col_apostado->setTransformer($fmt_brl);
         $col_premio->setTransformer($fmt_brl);
         $col_apostado->setTotalFunction(fn() => $this->totais['total_sorteio'] ?? '0');
@@ -263,7 +263,7 @@ class PremiacaoList extends TPage
             $item = new MovJbSorteio($jb_sorteio_id);
             $jb   = !empty($item->jb_id) ? new MovJb($item->jb_id) : null;
             $situacao = null;
-            if ($item && $jb && EscopoAcesso::podeArea($jb->area_id) && $item->sorteado_pago !== 'S' && (float) $item->sorteado_valor > 0) {
+            if ($item && $jb && EscopoAcesso::podeArea($jb->area_id) && $item->sorteado_pago !== 'S' && Dinheiro::de($item->sorteado_valor)->ehPositivo()) {
                 // Consulta do que será pago: o operador confirma este total e esta versão.
                 $situacao = PagamentoPremio::situacao(
                     TTransaction::get(), (int) $jb->jb_id, (int) $jb->vendedor_id,
@@ -281,7 +281,7 @@ class PremiacaoList extends TPage
                 return;
             }
 
-            if ((float) $item->sorteado_valor <= 0) {
+            if (!Dinheiro::de($item->sorteado_valor)->ehPositivo()) {
                 new TMessage('warning', 'Não há prêmio para este jogo.');
                 return;
             }
@@ -294,8 +294,8 @@ class PremiacaoList extends TPage
             $action = new TAction([$this, 'onConfirmPagar']);
             $action->setParameter('jb_sorteio_id', $jb_sorteio_id);
             $action->setParameter('versao_pagamento', $situacao['versao_pagamento']);
-            new TQuestion('Deseja pagar todos os prêmios deste bilhete? Total a pagar: R$ '
-                . number_format($situacao['total_a_pagar'], 2, ',', '.'), $action);
+            new TQuestion('Deseja pagar todos os prêmios deste bilhete? Total a pagar: '
+                . Dinheiro::de($situacao['total_a_pagar'])->formatar(), $action);
 
         } catch (Exception $e) {
             TTransaction::rollback();
@@ -327,7 +327,7 @@ class PremiacaoList extends TPage
             );
             TTransaction::close();
 
-            new TMessage('info', 'Prêmio pago: R$ ' . number_format($comprovante['total_pago'], 2, ',', '.'));
+            new TMessage('info', 'Prêmio pago: ' . Dinheiro::de($comprovante['total_pago'])->formatar());
             $this->onReload([]);
         } catch (Exception $e) {
             TTransaction::rollback();

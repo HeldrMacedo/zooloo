@@ -54,8 +54,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] [B23](active/2026-12-22-dt-instantaneos.md) **Relatórios por tipo mostram os instantâneos no tipo 5** ("Mod. Instantânea"), não no
       Jogo do Bicho como no legado (decisão 16 do plano `2026-12-03-milhar-instantanea.md`).
 
-- [ ] [B24](active/2026-12-22-dt-rest.md) **Validações de negócio viram `Erro interno` em produção.** `BilheteRestService` migrado para
-      `BusinessException` (CR-15, 2026-12-21). Faltam as `Exception` de outros serviços REST.
 - [ ] [B25](active/2026-12-22-dt-repeticao.md) **Repetir não recupera "por cada" nem o valor digitado (CR-09/10).** `mov_jb_sorteio` não guarda
       a opção; o item volta rateado com o total das colocações (avisa só se passar do limite por palpite).
       Guardar `rateado` exige o app estimar "por cada" no carrinho (`utils/repeticao.ts`) antes.
@@ -104,18 +102,21 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       segundo, recusar quando o banco não responde. Achados da revisão Codex de 2026-12-23, anteriores a B61.
 - [ ] B76 **Renovação e login com terminal real no aparelho não testados depois de B61:** o serial do aparelho
       de teste é do terminal de um vendedor existente. O fluxo foi exercitado por HTTP.
+- [ ] B86 **Falha técnica em `refreshToken` responde 200 com `success: false`** (B24, 2026-12-23): o app
+      (`services/auth.ts`) lê como recusa definitiva e encerra a sessão, embora o refresh continue válido. Já era assim. Responder 5xx
+      muda o contrato: decidir e coordenar com o app.
+- [ ] B87 **Mensagens de recusa do B24 não conferidas no aparelho** (2026-12-23): o app estava deslogado. Conferir, com
+      o vendedor do terminal, resultados, caixa, fechamento e pagamento de prêmio.
 - [ ] B77 **`docs/`, `scripts/`, `tests/` e `app/migrations/` são servidos pelo Apache** (B01, 2026-12-23): a
       raiz do projeto é a raiz web, e os `.md` e as migrations abrem sem login (200), com a regra de premiação.
       `docs/generated/` já responde 403. Bloquear as outras pastas no `.htaccess` da raiz ou no Dockerfile.
 
 ## Verificação mecânica
 
-- [ ] [B35](active/2026-12-22-dt-rest.md) **Dinheiro ainda em float fora dos serviços migrados (ADR-001).** Só ecoam valor, sem conta,
-  mas devem passar por `Dinheiro` e entrar em `tests/dinheiro-sem-float.test.php`:
-  `VendasJbRestService` (`comissao_sorteio`, `total_sorteio`, `sorteado_valor*`, `previsao_premio`),
-  `ModalidadeRestService` (`limite_palpite`, `limite_aceite`, `limite_descarga`; multiplicadores
-  ficam float), `VendedorRestService` e `ApplicationAuthenticationRestService` (`limite_venda`) e
-  as telas de `app/control/relatorio/`, `premiacao/`, `descarrego/`.
+- [ ] B85 **Telas de cadastro ainda formatam dinheiro com float** (resto do B35, 2026-12-23): `AreaLimiteList`,
+      `ModalidadeList`, `ParametrosList`, `VendedorList`, `ExtracaoDescargaList` e as listas e o formulário de
+      modalidade de quininha, seninha, lotinha e instantânea. Só exibem ou comparam com zero. Trocar por `Dinheiro` e incluir em
+      `tests/dinheiro-sem-float.test.php`.
 - [ ] B78 **Telas e serviços abaixo de 90% de cobertura** (B43, 2026-12-23): 39 arquivos nossos em
       `tests/coverage-fora-do-alvo.php`, com o percentual medido. Os piores são `AreaForm`,
       `LotinhaModalidadeForm`, as telas `*Extracao*` de loteria e `TerminalRestService`. A cada lote
@@ -137,10 +138,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       Pagamento de bilhete cancelado depois também conta (o dinheiro saiu). `GeralCaixaJbList` segue
       por data da venda e **exclui** bilhete cancelado (inclusive o prêmio já pago dele); por isso difere
       do Geral Financeiro nos prêmios pagos de dias anteriores e nos de bilhete cancelado depois.
-- [ ] [B42](active/2026-12-22-dt-rest.md) `tests/rest-endpoints-contract.test.php` confere que o `unset($request['_auth'],
-      $request['_app_versao'])` existe (duas asserções com o mesmo literal), mas não que ele vem
-      antes de `$request['_app_versao'] = AppVersao::lerHeader($headers)`. Trocar por uma
-      asserção de ordem (posição do `unset` antes da atribuição no texto do arquivo).
 
 ## Docs e código divergentes
 

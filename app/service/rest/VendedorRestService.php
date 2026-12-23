@@ -46,7 +46,7 @@ class VendedorRestService
                 'area_descricao'                  => $area ? $area->descricao : '',
                 'coletor_id'                      => (int) $vendedor->coletor_id,
                 'comissao'                        => $vendedor->exibe_comissao === 'S' ? (float) $vendedor->comissao : null,
-                'limite_venda'                    => (float) $vendedor->limite_venda,
+                'limite_venda'                    => Dinheiro::de($vendedor->limite_venda)->paraFloat(),
                 'tipo_limite'                     => $vendedor->tipo_limite,
                 'exibe_comissao'                  => $vendedor->exibe_comissao,
                 'exibe_premiacao'                 => $vendedor->exibe_premiacao,

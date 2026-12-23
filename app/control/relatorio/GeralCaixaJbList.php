@@ -67,7 +67,7 @@ class GeralCaixaJbList extends TPage
         $col_ppago    = new TDataGridColumn('premio_pago', 'Prêmio Pago', 'right', '10%');
         $col_diff     = new TDataGridColumn('diferenca', 'Diferença', 'right', '10%');
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl = fn($v) => Dinheiro::de($v)->formatar();
         foreach ([$col_apurado,$col_comissao,$col_total,$col_premio,$col_tgeral,$col_ppago,$col_diff] as $c) {
             $c->setTransformer($fmt_brl);
             $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');

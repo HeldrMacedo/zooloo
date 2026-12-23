@@ -55,30 +55,30 @@ class TerminalAuthHelper
 
     /**
      * Valida se o terminal pode ser usado pelo vendedor.
-     * Lança Exception com mensagem amigável em caso de falha.
+     * Lança BusinessException com mensagem amigável em caso de falha.
      *
      * @param object|null $terminal    registro Terminal
      * @param int|null    $vendedor_id id do vendedor autenticado (pode ser null)
      * @return object terminal validado
-     * @throws Exception
+     * @throws BusinessException
      */
     public static function assertUsable($terminal, $vendedor_id = null)
     {
         if (!$terminal) {
-            throw new Exception('Terminal não cadastrado. Informe o serial ao administrador.');
+            throw new BusinessException('Terminal não cadastrado. Informe o serial ao administrador.');
         }
 
         if (($terminal->ativo ?? 'N') !== 'S') {
-            throw new Exception('Terminal bloqueado.');
+            throw new BusinessException('Terminal bloqueado.');
         }
 
         $multi = strtoupper((string) ($terminal->multi_usuario ?? 'N'));
         if ($multi !== 'S') {
             if ($vendedor_id === null || (int) $vendedor_id <= 0) {
-                throw new Exception('Terminal vinculado a outro vendedor.');
+                throw new BusinessException('Terminal vinculado a outro vendedor.');
             }
             if ((int) $terminal->vendedor_id !== (int) $vendedor_id) {
-                throw new Exception('Terminal vinculado a outro vendedor.');
+                throw new BusinessException('Terminal vinculado a outro vendedor.');
             }
         }
 
@@ -89,13 +89,13 @@ class TerminalAuthHelper
      * Valida serial no contexto de login.
      *
      * @return array{terminal_id:int,serial:string,tipo:string,multi_usuario:string}
-     * @throws Exception
+     * @throws BusinessException
      */
     public static function validateForLogin(string $serial, $vendedor_id = null): array
     {
         $serial = trim($serial);
         if ($serial === '') {
-            throw new Exception('Serial do terminal é obrigatório.');
+            throw new BusinessException('Serial do terminal é obrigatório.');
         }
 
         $terminal = self::findBySerial($serial);
@@ -112,7 +112,7 @@ class TerminalAuthHelper
     /**
      * Valida terminal_id no contexto de emissão de bilhete.
      *
-     * @throws Exception
+     * @throws BusinessException
      */
     public static function validateForBilhete(int $terminal_id, $vendedor_id): void
     {

@@ -18,7 +18,7 @@ class SorteioRestService
         try {
             $usuario_id = $param['_auth']['id'] ?? null;
             if (!$usuario_id) {
-                throw new Exception('Usuário não autenticado');
+                throw new BusinessException('Usuário não autenticado');
             }
 
             $data_sorteio = self::validarData($param['data']['data_sorteio'] ?? self::hoje());
@@ -29,7 +29,7 @@ class SorteioRestService
             $vendedor = self::getVendedor($usuario_id);
 
             if (SorteioDisponibilidade::dataAnteriorAHoje($conn, $data_sorteio)) {
-                throw new Exception('Data do sorteio não pode ser anterior a hoje');
+                throw new BusinessException('Data do sorteio não pode ser anterior a hoje');
             }
 
             $rows = SorteioDisponibilidade::listarAbertos($conn, (int) $vendedor->area_id, $data_sorteio, $filtro_banca);
@@ -71,7 +71,7 @@ class SorteioRestService
         try {
             $usuario_id = $param['_auth']['id'] ?? null;
             if (!$usuario_id) {
-                throw new Exception('Usuário não autenticado');
+                throw new BusinessException('Usuário não autenticado');
             }
             $filtro_banca = self::filtroBanca($param);
 
@@ -98,7 +98,7 @@ class SorteioRestService
         $valor = $param['data']['filtro_banca'] ?? $param['filtro_banca'] ?? 1;
         $filtro = filter_var($valor, FILTER_VALIDATE_INT);
         if ($filtro === false || $filtro < 1 || $filtro > 4) {
-            throw new Exception('filtro_banca inválido');
+            throw new BusinessException('filtro_banca inválido');
         }
         return $filtro;
     }
@@ -107,7 +107,7 @@ class SorteioRestService
     {
         $d = is_string($data) ? \DateTime::createFromFormat('!Y-m-d', $data) : false;
         if (!$d || $d->format('Y-m-d') !== $data) {
-            throw new Exception('data_sorteio inválida');
+            throw new BusinessException('data_sorteio inválida');
         }
         return $data;
     }
@@ -121,7 +121,7 @@ class SorteioRestService
         $lista = $repo->load($criteria);
 
         if (empty($lista)) {
-            throw new Exception('Vendedor não encontrado');
+            throw new BusinessException('Vendedor não encontrado');
         }
         return $lista[0];
     }

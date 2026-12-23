@@ -28,11 +28,11 @@ class TerminalRestService
 
             if (!$usuario_id)
             {
-                throw new Exception('Usuário não autenticado');
+                throw new BusinessException('Usuário não autenticado');
             }
             if ($serial === '')
             {
-                throw new Exception('Serial do dispositivo é obrigatório');
+                throw new BusinessException('Serial do dispositivo é obrigatório');
             }
 
             TTransaction::open('permission');
@@ -78,7 +78,7 @@ class TerminalRestService
 
         if (empty($lista))
         {
-            throw new Exception('Vendedor não encontrado para este usuário');
+            throw new BusinessException('Vendedor não encontrado para este usuário');
         }
         return $lista[0];
     }

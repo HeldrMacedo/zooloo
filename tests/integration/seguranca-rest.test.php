@@ -35,10 +35,10 @@ function seg_com_servidor(array $env, callable $fn): void
 
 const SEG_INFO = ['class' => 'AppVersaoRestService', 'method' => 'info'];
 
-function seg_access(string $seed): string
+function seg_access(string $seed, int $usuarioId = 1): string
 {
     return \Firebase\JWT\JWT::encode([
-        'exp' => time() + 60, 'type' => 'access', 'userid' => 1, 'user' => 'teste',
+        'exp' => time() + 60, 'type' => 'access', 'userid' => $usuarioId, 'user' => 'teste',
     ], APPLICATION_NAME . $seed, 'HS256');
 }
 

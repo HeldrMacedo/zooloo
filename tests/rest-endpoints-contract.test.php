@@ -9,16 +9,43 @@ test('rest.php mantém bypass de autorização apenas para login', function () {
     // Sem Authorization agora responde 401 com envelope JSON (antes lançava Exception → 500).
     assertContainsText("'data' => 'Authorization required'", $content);
     assertContainsText('http_response_code(401)', $content);
-    assertContainsText("\$request['_auth'] = \$validation['user'];", $content);
-    assertContainsText("unset(\$request['_auth'], \$request['_app_versao']);", $content, '_auth do corpo da requisição deve ser descartado');
 });
 
 test('rest.php: info de versão é público e X-App-Version só vem do header', function () {
     $content = file_get_contents(__DIR__ . '/../rest.php');
     assertContainsText("\$class === 'AppVersaoRestService' && \$method === 'info'", $content);
-    assertContainsText("\$request['_app_versao'] = AppVersao::lerHeader(\$headers);", $content);
-    assertContainsText("unset(\$request['_auth'], \$request['_app_versao']);", $content, '_app_versao do corpo deve ser descartado');
     assertContainsText('X-App-Version', $content, 'CORS Allow-Headers');
+});
+
+/** Trechos de rest.php que precisam vir nesta ordem: o corpo é descartado antes de o servidor preencher. */
+const REST_ORDEM_IDENTIDADE = [
+    '$request  = array_merge($request, (array) $input);',
+    "unset(\$request['_auth'], \$request['_app_versao']);",
+    "\$request['_app_versao'] = AppVersao::lerHeader(\$headers);",
+    "\$request['_auth'] = \$validation['user'];",
+    'call_user_func([$class, $method], $request)',
+];
+
+function restExigeOrdem(string $fonte): void
+{
+    $anterior = -1;
+    foreach (REST_ORDEM_IDENTIDADE as $trecho) {
+        assertSameValue(1, substr_count($fonte, $trecho), "rest.php deve ter uma vez: {$trecho}");
+        $posicao = strpos($fonte, $trecho);
+        assertTrue($posicao > $anterior, "rest.php fora de ordem: {$trecho}");
+        $anterior = $posicao;
+    }
+}
+
+test('rest.php descarta _auth e _app_versao do corpo antes de preencher com token e header', function () {
+    $fonte = (string) file_get_contents(__DIR__ . '/../rest.php');
+    restExigeOrdem($fonte);
+
+    // A guarda pega a inversão: cada par vizinho trocado de lugar numa cópia do texto tem de falhar.
+    for ($i = 1; $i < count(REST_ORDEM_IDENTIDADE); $i++) {
+        [$a, $b] = [REST_ORDEM_IDENTIDADE[$i - 1], REST_ORDEM_IDENTIDADE[$i]];
+        assertThrows(fn () => restExigeOrdem(strtr($fonte, [$a => $b, $b => $a])), 'rest.php fora de ordem');
+    }
 });
 
 test('test-login-api.php cobre fluxo completo de autenticação', function () {

@@ -29,7 +29,7 @@ final class Coleta
     /** @return array{coletor_id:int, nome:string, area_id:?int, outras_areas:string} */
     public static function resolverColetor(PDO $conn, $usuario_id): array
     {
-        if (!$usuario_id) throw new Exception('Usuário não autenticado');
+        if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
 
         $stmt = $conn->prepare(
             "SELECT coletor_id, nome, area_id, outras_areas FROM cad_coletor

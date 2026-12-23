@@ -95,7 +95,7 @@ class GeralFinanceiroList extends TPage
             new TDataGridColumn('diferenca', 'Total', 'right', '10%'),
         ];
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl = fn($v) => Dinheiro::de($v)->formatar();
         $this->datagrid->addColumn($col_vendedor);
         foreach ($colunas as $c) {
             $c->setTransformer($fmt_brl);

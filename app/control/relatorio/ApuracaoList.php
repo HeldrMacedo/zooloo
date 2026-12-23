@@ -72,7 +72,7 @@ class ApuracaoList extends TPage
         $col_data->setTransformer(fn($v) => $v ? date('d/m/Y H:i:s', strtotime($v)) : '');
         $col_palpites->setTransformer(fn($v) => $v ? str_replace(',', ' ', $v) : '');
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl = fn($v) => Dinheiro::de($v)->formatar();
         $col_valor->setTransformer($fmt_brl);
         $col_valor->setTotalFunction(fn() => $this->totais['total_sorteio'] ?? '0');
 

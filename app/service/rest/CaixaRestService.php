@@ -19,7 +19,7 @@ class CaixaRestService
         {
             $usuario_id = $param['_auth']['id'] ?? null;
 
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
 
             [$data_inicio, $data_fim] = CaixaResumo::periodo($param);
 
@@ -46,7 +46,7 @@ class CaixaRestService
         $criteria->add(new TFilter('ativo', '=', 'S'));
         $lista = $repo->load($criteria);
 
-        if (empty($lista)) throw new Exception('Vendedor não encontrado');
+        if (empty($lista)) throw new BusinessException('Vendedor não encontrado');
         return $lista[0];
     }
 }

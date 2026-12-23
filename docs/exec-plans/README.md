@@ -40,7 +40,6 @@ Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento
 - **P1** [Preservar a intenção da aposta repetida](active/2026-12-22-dt-repeticao.md) — B25
 - **P1** [Cartelas abertas e faixas de prêmio](active/2026-12-22-dt-cartelas.md) — B29, B30, B31, B32, B33
 - **P1** [Cadastros e validações do painel](active/2026-12-22-dt-painel.md) — B06, B07, B17, B60
-- **P1** [Erros públicos e representação monetária](active/2026-12-22-dt-rest.md) — B24, B35, B42
 - **P1** [Caixa, prêmios pagos e fechamento](active/2026-12-22-dt-financeiro.md) — B34, B41, B13, B56, B66
 - **P1** [Auditoria dos bilhetes anteriores a 24/10/2026](active/2026-12-22-dt-historico.md) — B62
 - **P2** [Saldos de coleta e consulta no painel](active/2026-12-22-dt-coleta.md) — B64, B65
@@ -57,6 +56,8 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-rest](completed/2026-12-22-dt-rest.md) — B24, B35, B42: recusas de todos os serviços REST em 422 com
+  mensagem, `Dinheiro` nos serviços e nas telas de relatório, premiação e descarrego, ordem do `unset` testada
 - [2026-12-22-dt-pendencia](completed/2026-12-22-dt-pendencia.md) — B27, B26: `vendedor_esperado` opcional em
   `registrar`, `porChave` e `resolverPendencia` (409 se o usuário mudou de vendedor), descarte sem expurgo; envio pelo
   app fica no A15

@@ -1257,18 +1257,10 @@ class BilheteRestService
         {
             TerminalAuthHelper::validateForBilhete((int) $terminal_id, $vendedor_id);
         }
-        catch (Exception $e)
+        catch (BusinessException $e)
         {
             // Mantém mensagem legada para o app quando o terminal não se aplica ao vendedor.
-            $msg = $e->getMessage();
-            if (
-                strpos($msg, 'não cadastrado') !== false
-                || strpos($msg, 'bloqueado') !== false
-                || strpos($msg, 'vinculado') !== false
-            ) {
-                throw new BusinessException('Terminal inválido para este vendedor');
-            }
-            throw $e;
+            throw new BusinessException('Terminal inválido para este vendedor');
         }
     }
 

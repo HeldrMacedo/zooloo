@@ -19,7 +19,7 @@ class ResultadoRestService
         try
         {
             $usuario_id = $param['_auth']['id'] ?? null;
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
 
             $hoje         = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
             $data         = ResultadoSorteio::validarData($param['data'] ?? null, $hoje);
@@ -64,7 +64,7 @@ class ResultadoRestService
         $criteria->add(new TFilter('ativo', '=', 'S'));
         $lista = $repo->load($criteria);
 
-        if (empty($lista)) throw new Exception('Vendedor não encontrado');
+        if (empty($lista)) throw new BusinessException('Vendedor não encontrado');
         return $lista[0];
     }
 }

@@ -76,8 +76,16 @@ inválido do caixa, `Dia fechado...`, `O dia mudou...`, as validações de `troc
 recusas do `BilheteRestService` (exceto o conflito de `vendedor_esperado`, que é **409**, inclusive depois da venda gravada; limite de venda e por palpite, sorteio encerrado, terminal, item inválido, cancelamento,
 bilhete inexistente ou de outro vendedor, com a mesma mensagem). Erro técnico continua 500 `Erro interno`; também são 500,
 de propósito, `Vendedor não encontrado` e qualquer falha ao montar a resposta depois de a venda gravada, para o app
-não dar como recusada uma venda que pode existir. Em outros serviços ainda há validações com `Exception`
-(ver `tech-debt.md`).
+não dar como recusada uma venda que pode existir.
+
+Desde 2026-12-23 (B24) as recusas dos demais serviços da allowlist também são 422 (antes, 500 `Erro interno` com
+`debug='0'`): `Usuário não autenticado` (chamada com `rest_key`, sem usuário) e `Vendedor não encontrado` em
+`CaixaRestService`, `FechamentoDiaRestService`, `ModalidadeRestService::disponiveis`, `PremioRestService`,
+`ResultadoRestService`, `SorteioRestService` e `TerminalRestService`; `Usuário não autenticado` no `ColetaRestService`; `sorteio_id é obrigatório` e `Sorteio não encontrado
+ou não está aberto` (`disponiveis`); as validações de data e `filtro_banca` do `SorteioRestService`; e o serial
+obrigatório e as recusas de terminal do `TerminalRestService`. Exceção: `PremioRestService::pagar` mantém
+`Vendedor não encontrado` como 500, porque no reenvio o prêmio pode já estar pago e o app trocaria a chave.
+O formato dos valores não mudou (números em reais).
 
 Doc completa do fluxo (diagrama, checklist de produção):
 `../app-zooloo/docs/design-docs/autenticacao.md`.
@@ -567,14 +575,14 @@ Sorteio **vendável** = `situacao = 'A'`, sem resultado lançado (`numeros_sorte
 (`validarSorteioAberto`), que recusa com `Sorteio N não disponível para esta área ou já encerrado`.
 
 Os dois aceitam `filtro_banca` (1 = JB, 2 = Quininha, 3 = Seninha, 4 = Lotinha; padrão 1) e
-devolvem só as extrações daquele jogo. Fora de 1 a 4: `filtro_banca inválido`.
+devolvem só as extrações daquele jogo. Fora de 1 a 4: 422 `filtro_banca inválido`.
 
 - `abertos` — body `{ data_sorteio?: "AAAA-MM-DD", filtro_banca?: int }` (padrão: hoje em São
   Paulo). Devolve os sorteios vendáveis daquela data, por hora limite: `sorteio_id`, `sorteio_numero`,
   `data_sorteio`, `hora_sorteio`, `situacao`, `extracao_id`, `descricao_mobile`, `descricao`,
   `hora_limite`, `extracao_instantanea`, `premiacao_maxima` (int, desde 2026-12-14: colocação
   máxima que o `registrar` aceita no JB comum), `minutos_restantes`, `urgente` (≤ 30 min).
-  Erros: `data_sorteio inválida`; `Data do sorteio não pode ser anterior a hoje`.
+  Erros 422: `data_sorteio inválida`; `Data do sorteio não pode ser anterior a hoje`.
 - `datas` — body `{ filtro_banca?: int }`. Devolve `string[]` com as datas (`AAAA-MM-DD`, crescentes, sem repetir) que
   têm ao menos um sorteio vendável na área. Alimenta o calendário do app (venda antecipada).
 

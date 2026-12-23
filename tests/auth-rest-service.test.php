@@ -80,10 +80,11 @@ namespace {
     class MockRepository
     {
         public static array $data = []; // class => [records]
-        public static ?string $falhaEm = null; // classe cuja consulta lança erro de banco
-        public static function reset(): void { self::$data = []; self::$falhaEm = null; }
+        public static ?string $falhaEm = null; // classe cuja consulta lança $falha
+        public static ?Throwable $falha = null;
+        public static function reset(): void { self::$data = []; self::$falhaEm = self::$falha = null; }
         public static function load($class, $criteria) {
-            if ($class === self::$falhaEm) throw new PDOException('SQLSTATE detalhe-interno');
+            if ($class === self::$falhaEm) throw self::$falha ?? new PDOException('SQLSTATE detalhe-interno');
             $rows = self::$data[$class] ?? [];
             if (!$criteria || empty($criteria->filters)) return $rows;
             return array_values(array_filter($rows, function ($row) use ($criteria) {
@@ -602,7 +603,7 @@ namespace {
         }
     });
 
-    test('login e refreshToken: erro de banco ao ler o terminal não vaza detalhe nem vira recusa de terminal', function () {
+    test('login e refreshToken: erro técnico ao ler o terminal não vaza detalhe nem vira recusa de terminal', function () {
         resetAuthState();
         ApplicationAuthenticationService::$fakeUser = makeUser();
         SystemUser::$fakeUser = makeUser();
@@ -610,10 +611,13 @@ namespace {
         $login = ApplicationAuthenticationRestService::login(loginPayload());
         MockRepository::$falhaEm = 'Terminal';
         $log = capturarAuditoria(function () use ($login) {
-            $r = ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $login['refresh_token']]);
-            assertSameValue('Erro ao renovar token', $r['message']);
-            $l = ApplicationAuthenticationRestService::login(loginPayload());
-            assertSameValue('Falha interna na autenticação.', $l['message']);
+            foreach ([new PDOException('SQLSTATE detalhe-interno'), new RuntimeException('detalhe-interno')] as $falha) {
+                MockRepository::$falha = $falha;
+                $r = ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $login['refresh_token']]);
+                assertSameValue('Erro ao renovar token', $r['message']);
+                $l = ApplicationAuthenticationRestService::login(loginPayload());
+                assertSameValue('Falha interna na autenticação.', $l['message']);
+            }
         });
         assertTrue(strpos($log, 'refresh_recusado_terminal') === false);
     });

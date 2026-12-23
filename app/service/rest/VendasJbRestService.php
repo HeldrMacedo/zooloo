@@ -29,7 +29,7 @@ class VendasJbRestService
             $extracao_id   = self::toNullableInt(self::getParam($param, 'extracao'));
             $vendedor_id   = self::toNullableInt(self::getParam($param, 'vendedor'));
             $situacao      = self::getParam($param, 'situacao');
-            $valor_min     = self::toNullableFloat(self::getParam($param, 'total_sorteio'));
+            $valor_min     = self::valorMinimo(self::getParam($param, 'total_sorteio'));
             $nsu           = self::toNullableInt(self::getParam($param, 'nsu'));
 
             $inicio = new DateTime($data_inicio . ' 00:00:00');
@@ -222,8 +222,8 @@ class VendasJbRestService
             'modalidade'         => $row['modalidade'] ?? null,
             'situacao'           => $row['situacao'] ?? null,
             'extracao'           => $row['extracao'] ?? null,
-            'comissao_sorteio'   => isset($row['comissao_sorteio']) ? (float) $row['comissao_sorteio'] : 0.0,
-            'total_sorteio'      => isset($row['total_sorteio']) ? (float) $row['total_sorteio'] : 0.0,
+            'comissao_sorteio'   => Dinheiro::de($row['comissao_sorteio'] ?? null)->paraFloat(),
+            'total_sorteio'      => Dinheiro::de($row['total_sorteio'] ?? null)->paraFloat(),
             'cancelado'          => $row['cancelado'] ?? null,
             'fone'               => $row['fone'] ?? null,
             'palpite'            => $row['palpites'] ?? null,
@@ -236,9 +236,9 @@ class VendasJbRestService
             'colocacao_inicial'  => isset($row['colocao_inicial']) ? (int) $row['colocao_inicial'] : 0,
             'colocacao_final'    => isset($row['colocao_final']) ? (int) $row['colocao_final'] : 0,
             'sorteado'           => $row['sorteado'] ?? null,
-            'sorteado_valor'     => isset($row['sorteado_valor']) ? (float) $row['sorteado_valor'] : 0.0,
-            'previsao_premio'    => isset($row['previsao_premio']) ? (float) $row['previsao_premio'] : 0.0,
-            'sorteado_valor_pago'=> isset($row['sorteado_valor_pago']) ? (float) $row['sorteado_valor_pago'] : 0.0,
+            'sorteado_valor'     => Dinheiro::de($row['sorteado_valor'] ?? null)->paraFloat(),
+            'previsao_premio'    => Dinheiro::de($row['previsao_premio'] ?? null)->paraFloat(),
+            'sorteado_valor_pago'=> Dinheiro::de($row['sorteado_valor_pago'] ?? null)->paraFloat(),
             'apresentacao'       => $row['apresentacao'] ?? null,
             'reimpressao'        => isset($row['reimpressao']) ? (int) $row['reimpressao'] : 0,
             'data_reimpressao'   => $row['data_reimpressao'] ?? null,
@@ -267,13 +267,15 @@ class VendasJbRestService
         return (int) $value;
     }
 
-    private static function toNullableFloat($value)
+    private static function valorMinimo($value): ?string
     {
         if ($value === null || $value === '')
         {
             return null;
         }
-        return (float) $value;
+        $valor = Dinheiro::exato($value);
+        if ($valor === null) throw new BusinessException('total_sorteio inválido');
+        return $valor->paraBanco();
     }
 
     private static function isDate(string $value)

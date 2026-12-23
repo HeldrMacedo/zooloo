@@ -176,9 +176,9 @@ class ModalidadeRestService {
                     'nome'                        => $row['apresentacao'],
                     'ordem'                       => (int) $row['ordem'],
                     'multiplicador'               => (float) $row['multiplicador'],
-                    'limite_palpite'              => (float) $row['limite_palpite'],
-                    'limite_aceite'               => (float) $row['limite_aceite'],
-                    'limite_descarga'             => (float) $row['limite_descarga'],
+                    'limite_palpite'              => Dinheiro::de($row['limite_palpite'])->paraFloat(),
+                    'limite_aceite'               => Dinheiro::de($row['limite_aceite'])->paraFloat(),
+                    'limite_descarga'             => Dinheiro::de($row['limite_descarga'])->paraFloat(),
                     'ativo'                       => $row['ativo'],
                     'ativa'                       => $row['ativo'] === 'S',
                     'jogo_id'                     => (int) $row['jogo_id'],
@@ -230,11 +230,11 @@ class ModalidadeRestService {
 
             if (!$usuario_id)
             {
-                throw new Exception('Usuário não autenticado');
+                throw new BusinessException('Usuário não autenticado');
             }
             if (!$sorteio_id)
             {
-                throw new Exception('sorteio_id é obrigatório');
+                throw new BusinessException('sorteio_id é obrigatório');
             }
 
             TTransaction::open('permission');
@@ -256,7 +256,7 @@ class ModalidadeRestService {
             if (!$sorteio)
             {
                 TTransaction::close();
-                throw new Exception('Sorteio não encontrado ou não está aberto');
+                throw new BusinessException('Sorteio não encontrado ou não está aberto');
             }
 
             $extracao_id = (int) $sorteio['extracao_id'];
@@ -334,8 +334,8 @@ class ModalidadeRestService {
                     'apresentacao'                => $row['apresentacao'],
                     'ordem'                       => (int) $row['ordem'],
                     'multiplicador'               => (float) $row['multiplicador'],
-                    'limite_palpite'              => (float) $row['limite_palpite'],
-                    'limite_aceite'               => (float) $row['limite_aceite'],
+                    'limite_palpite'              => Dinheiro::de($row['limite_palpite'])->paraFloat(),
+                    'limite_aceite'               => Dinheiro::de($row['limite_aceite'])->paraFloat(),
                     'jogo_id'                     => (int) $row['jogo_id'],
                     'jogo_descricao'              => $row['jogo_descricao'],
                     'jogo_abreviacao'             => $row['abreviacao'],
@@ -371,7 +371,7 @@ class ModalidadeRestService {
 
         if (empty($lista))
         {
-            throw new Exception('Vendedor não encontrado');
+            throw new BusinessException('Vendedor não encontrado');
         }
         return $lista[0];
     }

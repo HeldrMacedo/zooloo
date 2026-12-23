@@ -125,6 +125,28 @@ test('bilhete validar: recusas previstas do item e do terminal são de negócio'
     });
 });
 
+test('B24: falha técnica ao validar o terminal não vira recusa, mesmo com "bloqueado" no texto', function () {
+    $validar = new ReflectionMethod(BilheteRestService::class, 'validarTerminal');
+    TTransaction::open('permission');
+    try {
+        // A view temporária encobre cad_terminal só nesta transação.
+        TTransaction::get()->exec("CREATE FUNCTION pg_temp.falha() RETURNS int LANGUAGE plpgsql AS
+            $$ BEGIN RAISE EXCEPTION 'recurso bloqueado'; END $$");
+        TTransaction::get()->exec('CREATE TEMP VIEW cad_terminal AS
+            SELECT pg_temp.falha() AS terminal_id, 1 AS vendedor_id, 1 AS tipo, 1 AS serial, 1 AS multi_usuario, 1 AS ativo');
+        $erro = null;
+        try {
+            $validar->invoke(null, 1, 1);
+        } catch (Throwable $e) {
+            $erro = $e;
+        }
+    } finally {
+        TTransaction::rollback();
+    }
+    assertContainsText('recurso bloqueado', $erro ? $erro->getMessage() : '(sem erro)');
+    assertSameValue(false, $erro instanceof BusinessException);
+});
+
 test('bilhete validar: jogos que não é lista é recusado sem gravar', function () {
     $pdo = fx_pdo();
     $v = fx_vendedor($pdo);

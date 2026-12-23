@@ -17,7 +17,7 @@ class PremioRestService
         try
         {
             $usuario_id = $param['_auth']['id'] ?? null;
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
             $jb_id = (int) ($param['bilhete_id'] ?? 0);
             if (!$jb_id) throw new BusinessException('bilhete_id é obrigatório');
 
@@ -47,13 +47,15 @@ class PremioRestService
         try
         {
             $usuario_id = $param['_auth']['id'] ?? null;
-            if (!$usuario_id) throw new Exception('Usuário não autenticado');
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
             $jb_id = (int) ($param['bilhete_id'] ?? 0);
             if (!$jb_id) throw new BusinessException('bilhete_id é obrigatório');
             $chave = PagamentoPremio::validarChave($param['chave_idempotencia'] ?? null);
 
             TTransaction::open('permission');
-            $vendedor = self::getVendedor($usuario_id);
+            // Exception (500), não BusinessException: no reenvio o prêmio pode já estar pago, e um 422
+            // faria o app trocar a chave e perder o comprovante.
+            $vendedor = self::getVendedor($usuario_id, Exception::class);
             $comprovante = PagamentoPremio::pagar(
                 TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, (int) $usuario_id, $chave,
                 self::agora()->format('Y-m-d H:i:s'), true,
@@ -80,7 +82,7 @@ class PremioRestService
         return new DateTime('now', new DateTimeZone('America/Sao_Paulo'));
     }
 
-    private static function getVendedor($usuario_id)
+    private static function getVendedor($usuario_id, string $erro = BusinessException::class)
     {
         $repo = new TRepository('Vendedor');
         $criteria = new TCriteria;
@@ -88,7 +90,7 @@ class PremioRestService
         $criteria->add(new TFilter('ativo', '=', 'S'));
         $lista = $repo->load($criteria);
 
-        if (empty($lista)) throw new Exception('Vendedor não encontrado');
+        if (empty($lista)) throw new $erro('Vendedor não encontrado');
         return $lista[0];
     }
 }

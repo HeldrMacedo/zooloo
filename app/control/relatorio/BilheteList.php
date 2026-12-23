@@ -79,7 +79,7 @@ class BilheteList extends TPage
             return trim(($object->modalidade ?? '') . ' | ' . $palpites);
         });
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl = fn($v) => Dinheiro::de($v)->formatar();
         $col_apostado->setTransformer($fmt_brl);
         $col_total_apos->setTransformer($fmt_brl);
         $col_apostado->setTotalFunction(fn() => $this->totais['valor_palpites'] ?? '0');

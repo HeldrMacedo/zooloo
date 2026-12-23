@@ -163,7 +163,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
             'coletor_id'    => isset($v->coletor_id) ? (int) $v->coletor_id : null,
             'nome'          => $v->nome,
             'comissao'      => ($v->exibe_comissao ?? 'N') === 'S' ? (float) ($v->comissao ?? 0) : null,
-            'limite_venda'  => isset($v->limite_venda) ? (float) $v->limite_venda : 0.0,
+            'limite_venda'  => Dinheiro::de($v->limite_venda ?? null)->paraFloat(),
             'tipo_limite'   => $v->tipo_limite ?? null,
             'treinamento'   => $v->treinamento ?? 'N',
             'ativo'         => $v->ativo ?? 'N',
@@ -269,9 +269,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
 
             try {
                 $terminal = TerminalAuthHelper::validateForLogin($serial, $vendedor_id);
-            } catch (PDOException $e) {
-                throw $e; // erro de banco: mensagem genérica no catch externo
-            } catch (Exception $termEx) {
+            } catch (BusinessException $termEx) { // falha técnica: mensagem genérica no catch externo
                 TTransaction::close();
                 // Falha de terminal não conta como rate-limit de credenciais (operacional).
                 return ['success' => false, 'message' => $termEx->getMessage()];
@@ -436,12 +434,10 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
                     $vendedor_id
                 );
                 if ((string) $reg->serial !== (string) ($decoded['serial'] ?? '')) {
-                    throw new Exception('Terminal alterado. Faça login novamente.');
+                    throw new BusinessException('Terminal alterado. Faça login novamente.');
                 }
                 $terminal = ['terminal_id' => (int) $reg->terminal_id, 'serial' => (string) $reg->serial];
-            } catch (PDOException $e) {
-                throw $e; // erro de banco: mensagem genérica no catch externo
-            } catch (Exception $termEx) {
+            } catch (BusinessException $termEx) { // falha técnica: mensagem genérica no catch externo
                 TTransaction::close();
                 self::auditar('refresh_recusado_terminal', $userid, $decoded['terminal_id'] ?? null);
                 return ['success' => false, 'message' => $termEx->getMessage()];

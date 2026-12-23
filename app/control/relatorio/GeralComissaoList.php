@@ -96,7 +96,7 @@ class GeralComissaoList extends TPage
         $col_comissao    = new TDataGridColumn('comissao', 'Comissão', 'right', '14%');
         $col_liquido     = new TDataGridColumn('liquido', 'Líquido', 'right', '14%');
 
-        $fmt_brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl = fn($v) => Dinheiro::de($v)->formatar();
         foreach ([$col_total, $col_comissao, $col_liquido] as $c) {
             $c->setTransformer($fmt_brl);
             $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');

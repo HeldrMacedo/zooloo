@@ -92,7 +92,7 @@ class ConsultaVendasList extends TPage
         $col_total     = new TDataGridColumn('total_sorteio', 'Total', 'right', '9%');
         $col_previsto  = new TDataGridColumn('previsao_premio', 'Prev. Prêmio', 'right', '9%');
 
-        $fmt_brl   = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+        $fmt_brl   = fn($v) => Dinheiro::de($v)->formatar();
         $col_comissao->setTransformer($fmt_brl);
         $col_total->setTransformer($fmt_brl);
         $col_previsto->setTransformer($fmt_brl);
@@ -269,14 +269,14 @@ class ConsultaVendasList extends TPage
 
             // Status de pagamento conforme regra original
             if ($venda->sorteado === 'S') {
-                $sorteado_valor      = (float) ($venda->sorteado_valor ?? 0);
-                $sorteado_valor_pago = (float) ($venda->sorteado_valor_pago ?? 0);
+                $sorteado_valor      = Dinheiro::de($venda->sorteado_valor);
+                $sorteado_valor_pago = Dinheiro::de($venda->sorteado_valor_pago);
 
-                if ($sorteado_valor_pago <= 0) {
+                if (!$sorteado_valor_pago->ehPositivo()) {
                     $pago_html = "<span class='badge bg-warning text-dark'>Não foi pago!</span>";
-                } elseif ($sorteado_valor > 0 && $sorteado_valor == $sorteado_valor_pago) {
+                } elseif ($sorteado_valor->comparar($sorteado_valor_pago) === 0) {
                     $pago_html = "<span class='badge bg-success'>Pago totalmente!</span>";
-                } elseif ($sorteado_valor_pago > 0 && $sorteado_valor > $sorteado_valor_pago) {
+                } elseif ($sorteado_valor->maiorQue($sorteado_valor_pago)) {
                     $pago_html = "<span class='badge bg-info text-white'>Pago parcialmente!</span>";
                 } else {
                     $pago_html = "<span class='badge bg-success'>Pago!</span>";
@@ -297,10 +297,9 @@ class ConsultaVendasList extends TPage
             $data_hora     = $venda->data_hora ? date('d/m/Y H:i:s', strtotime($venda->data_hora)) : '—';
             $poule         = $venda->poule ?? $venda->pouple ?? '—';
             $palpites      = !empty($venda->palpites) ? str_replace(',', ' ', $venda->palpites) : (!empty($venda->palpite) ? str_replace(',', ' ', $venda->palpite) : '—');
-            $total_fmt     = 'R$ ' . number_format((float)$venda->total_sorteio, 2, ',', '.');
-            $comissao_fmt  = 'R$ ' . number_format((float)($venda->comissao_sorteio ?? 0), 2, ',', '.');
-            $premio_fmt    = 'R$ ' . number_format((float)($venda->sorteado_valor ?? 0), 2, ',', '.');
-            $previsto_fmt  = 'R$ ' . number_format((float)($venda->previsao_premio ?? 0), 2, ',', '.');
+            $total_fmt     = Dinheiro::de($venda->total_sorteio)->formatar();
+            $comissao_fmt  = Dinheiro::de($venda->comissao_sorteio)->formatar();
+            $previsto_fmt  = Dinheiro::de($venda->previsao_premio)->formatar();
             $coloc_ini     = $venda->colocao_inicial ?? $venda->colocacao_inicial ?? '1';
             $coloc_fim     = $venda->colocao_final ?? $venda->colocacao_final ?? '1';
 

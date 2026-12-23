@@ -93,7 +93,7 @@ class MapaApostasList extends TPage
         $col_total   = new TDataGridColumn('total', 'Total', 'right', '25%');
 
         $col_bicho->setTransformer(fn($v) => $v ?: '<em class="text-muted">—</em>');
-        $col_total->setTransformer(fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.'));
+        $col_total->setTransformer(fn($v) => Dinheiro::de($v)->formatar());
         $col_total->setTotalFunction(fn() => $this->totais['total'] ?? '0');
 
         foreach ([$col_bicho, $col_palpite, $col_jogos, $col_total] as $c) {

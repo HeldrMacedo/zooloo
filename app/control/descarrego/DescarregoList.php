@@ -59,7 +59,7 @@ class DescarregoList extends TPage
     protected $loaded;
     protected $modo;
     protected $contador;
-    protected $totalGeral = 0.0;
+    protected $totalGeral = '0';
 
     public function __construct()
     {
@@ -165,7 +165,7 @@ class DescarregoList extends TPage
         $col_apostado = new TDataGridColumn('apostado', 'Apostado', 'right', '18%');
         $col_jogou    = new TDataGridColumn('jogou', 'Jogo', 'left', '40%');
 
-        $col_apostado->setTransformer(fn($v) => self::formatarMoeda($v));
+        $col_apostado->setTransformer(fn($v) => Dinheiro::de($v)->formatar());
         // Legado soma todas as linhas da consulta, não só a página exibida.
         $col_apostado->setTotalFunction(fn($values) => $this->totalGeral);
 
@@ -271,7 +271,7 @@ class DescarregoList extends TPage
             $stmtTotal = $conn->prepare("SELECT COALESCE(SUM(apostado), 0) FROM ({$sql}) AS _total");
             RelatorioPaginacaoHelper::bindParams($stmtTotal, $params);
             $stmtTotal->execute();
-            $this->totalGeral = (float) $stmtTotal->fetchColumn();
+            $this->totalGeral = (string) $stmtTotal->fetchColumn();
 
             $stmtHora = $conn->prepare('SELECT hora_limite FROM cad_extracao WHERE extracao_id = :e');
             $stmtHora->execute([':e' => (int) $filter['extracao_id']]);
@@ -566,11 +566,12 @@ class DescarregoList extends TPage
     public static function htmlPdf(string $banca, string $extracao, array $linhas): string
     {
         $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-        $total = 0.0;
+        $total = Dinheiro::zero();
         $corpo = '';
         foreach (array_values($linhas) as $i => $l) {
-            $total += (float) $l->apostado;
-            $corpo .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($l->jogou) . '</td><td>' . $e(self::formatarMoeda($l->apostado)) . '</td></tr>';
+            $apostado = Dinheiro::de($l->apostado);
+            $total = $total->somar($apostado);
+            $corpo .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($l->jogou) . '</td><td>' . $e($apostado->formatar()) . '</td></tr>';
         }
 
         return '<html><head><meta charset="utf-8"><style>'
@@ -580,7 +581,7 @@ class DescarregoList extends TPage
             . '<h2>' . $e($banca) . '</h2>'
             . '<p>Descarrego: ' . $e($extracao) . '</p>'
             . '<table><thead><tr><th>#</th><th>Jogo</th><th>Valor</th></tr></thead><tbody>' . $corpo . '</tbody>'
-            . '<tfoot><tr><td></td><td>TOTAL</td><td>' . $e(self::formatarMoeda($total)) . '</td></tr></tfoot></table>'
+            . '<tfoot><tr><td></td><td>TOTAL</td><td>' . $e($total->formatar()) . '</td></tr></tfoot></table>'
             . '</body></html>';
     }
 
@@ -590,11 +591,6 @@ class DescarregoList extends TPage
         if (count($pendentes) > 10) {
             throw new Exception('Erro na consulta de descarrego, resultado = ' . count($pendentes));
         }
-    }
-
-    private static function formatarMoeda($valor): string
-    {
-        return 'R$ ' . number_format((float) $valor, 2, ',', '.');
     }
 
     /** @return array{0:int, 1:string} id e nome do usuário logado (chaves gravadas no login) */
