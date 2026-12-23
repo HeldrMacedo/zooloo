@@ -40,3 +40,8 @@ test('CR-06: lista esconde comissao_valor de quem não vê a comissão', functio
         });
     });
 });
+
+test('lista: usuário sem vendedor recebe erro e não deixa transação aberta', function () {
+    assertThrows(fn () => BilheteRestService::lista(['_auth' => ['id' => 999999999]]), 'Vendedor');
+    assertTrue(!Adianti\Database\TTransaction::get(), 'transação fechada');
+});

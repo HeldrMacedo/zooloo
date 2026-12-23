@@ -35,7 +35,7 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
 
-Segurança e reprodução do schema concluídas em 23/12. Seguir por corridas de venda e pagamento. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
+Segurança, reprodução do schema e testes com CI concluídos em 23/12. Seguir por corridas de venda e pagamento. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
 
 - **P0** [Venda, resultado e autorização de pagamento](active/2026-12-22-dt-concorrencia.md) — B70, B67, B71
 - **P0** [Identidade do vendedor e descarte idempotente](active/2026-12-22-dt-pendencia.md) — B27, B26
@@ -44,7 +44,6 @@ Segurança e reprodução do schema concluídas em 23/12. Seguir por corridas de
 - **P1** [Cartelas abertas e faixas de prêmio](active/2026-12-22-dt-cartelas.md) — B29, B30, B31, B32, B33
 - **P1** [Cadastros e validações do painel](active/2026-12-22-dt-painel.md) — B06, B07, B17, B60
 - **P1** [Erros públicos e representação monetária](active/2026-12-22-dt-rest.md) — B24, B35, B42
-- **P1** [Banco de testes, integração e CI](active/2026-12-22-dt-testes.md) — B40, B39, B38, B36, B37, B43
 - **P1** [Caixa, prêmios pagos e fechamento](active/2026-12-22-dt-financeiro.md) — B34, B41, B13, B56, B66
 - **P1** [Auditoria dos bilhetes anteriores a 24/10/2026](active/2026-12-22-dt-historico.md) — B62
 - **P2** [Saldos de coleta e consulta no painel](active/2026-12-22-dt-coleta.md) — B64, B65
@@ -61,6 +60,8 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-testes](completed/2026-12-22-dt-testes.md) — B36–B40, B43: CI de PR com banco do zero
+  (`seed.sql`), PHPStan no `composer check`, suíte que se recupera de interrupção, gate de 90% em 61 arquivos
 - [2026-12-22-dt-schema](completed/2026-12-22-dt-schema.md) — B01: `scripts/exportar-schema.sh`,
   `docs/generated/schema.sql` com as triggers e teste que o compara com o banco `teste`
 - [2026-12-22-dt-seguranca](completed/2026-12-22-dt-seguranca.md) — segredos, debug e CORS por ambiente,

@@ -1,0 +1,9 @@
+parameters:
+    bootstrapFiles:
+        - bootstrap.php
+    scanFiles:
+        - ../../engine.php
+    stubFiles:
+        - adianti.stub
+    universalObjectCratesClasses:
+        - Adianti\Database\TRecord

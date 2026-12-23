@@ -93,6 +93,47 @@ test('cancelar: dia já fechado pelo vendedor é recusado', function () {
     });
 });
 
+test('cancelar: vendedor sem permissão é recusado', function () {
+    bc_com_bilhete(function (PDO $pdo, int $sorteioId, int $jbId) {
+        pv_com_flags(['pode_cancelar' => 'N'], fn () => assertThrows(fn () => bc_cancelar($jbId), 'não tem permissão para cancelar'));
+        assertSameValue('N', bc_cancelado($pdo, $jbId));
+    });
+});
+
+test('cancelar: bilhete inexistente ou de outro vendedor é recusado', function () {
+    bc_com_bilhete(function (PDO $pdo, int $sorteioId, int $jbId) {
+        assertThrows(fn () => bc_cancelar(999999999), 'Bilhete não pertence a este vendedor');
+        eg_com_fixture(function (array $f) use ($pdo, $jbId) {
+            $dono = $pdo->query("SELECT vendedor_id FROM mov_jb WHERE jb_id = {$jbId}")->fetchColumn();
+            $pdo->exec("UPDATE mov_jb SET vendedor_id = {$f['vendedores'][0]} WHERE jb_id = {$jbId}");
+            try {
+                assertThrows(fn () => bc_cancelar($jbId), 'Bilhete não pertence a este vendedor');
+            } finally {
+                $pdo->exec("UPDATE mov_jb SET vendedor_id = {$dono} WHERE jb_id = {$jbId}");
+            }
+        });
+        assertSameValue('N', bc_cancelado($pdo, $jbId));
+    });
+});
+
+test('cancelar: depois do tempo limite é recusado', function () {
+    bc_com_bilhete(function (PDO $pdo, int $sorteioId, int $jbId) {
+        pv_com_flags(['pode_cancelar_tempo' => '00:10:00'], function () use ($pdo, $jbId) {
+            $pdo->prepare('UPDATE mov_jb SET data_hora = ? WHERE jb_id = ?')->execute([date('Y-m-d H:i:s', time() - 660), $jbId]);
+            assertThrows(fn () => bc_cancelar($jbId), 'Tempo limite para cancelamento esgotado');
+        });
+        assertSameValue('N', bc_cancelado($pdo, $jbId));
+    });
+});
+
+test('cancelar: cota do dia usada recusa o próximo', function () {
+    bc_com_dois_bilhetes(1, function (PDO $pdo, int $a, int $b) {
+        assertSameValue(true, bc_cancelar($a)['cancelado']);
+        assertThrows(fn () => bc_cancelar($b), 'Limite diário de cancelamentos atingido');
+        assertSameValue('N', bc_cancelado($pdo, $b));
+    });
+});
+
 // ─── CR-14: cota diária de cancelamento sob concorrência ───
 
 /** Cancelamentos de hoje (data local, como a gravação) do vendedor de teste. */

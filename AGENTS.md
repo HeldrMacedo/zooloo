@@ -44,7 +44,7 @@ Não há PHP no host — tudo roda nos containers.
 
 ```bash
 docker compose up -d                                               # sobe www, postgres, php
-docker exec -i applications_www sh -lc "cd /var/www/html && composer check"   # lint + testes + docs
+docker exec -i applications_www sh -lc "cd /var/www/html && composer check"   # lint + stan + testes + docs (~13 min)
 docker exec -i applications_www sh -lc "cd /var/www/html && composer test"    # só testes
 docker exec -i applications_www sh -lc "cd /var/www/html && php -r \"require 'tests/bootstrap.php'; require 'tests/NOME.test.php'; exit(runTests());\""
 docker exec applications_db psql -U postgres -d applications       # banco de dev

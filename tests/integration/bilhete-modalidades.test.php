@@ -60,7 +60,7 @@ function bm_garantir_modalidades(PDO $pdo, array $siglas): array
             throw new RuntimeException("int_jogo sem sigla {$sigla}");
         }
 
-        $stmtInsere->execute([(int) $jogo['jogo_id'], $ordem++, $jogo['descricao']]);
+        $stmtInsere->execute([(int) $jogo['jogo_id'], $ordem++, 'TESTE ' . $jogo['descricao']]);
         $novoId = (int) $stmtInsere->fetchColumn();
         $mapa[$sigla] = $novoId;
         $criadas[] = $novoId;
@@ -237,7 +237,7 @@ test('bilhete: compostos usam a Milhar base de menor id mesmo com duas Milhares 
         // Segunda Milhar com multiplicador diferente e cotado próprio: não pode ser a base.
         $ins = $pdo->prepare(
             "INSERT INTO cad_modalidade (jogo_id, ordem, apresentacao, multiplicador, limite_descarga, limite_palpite, limite_aceite, ativo)
-             VALUES (2, 199, 'MILHAR EXTRA', 1.00, 0, 0, 0, 'S') RETURNING modalidade_id"
+             VALUES (2, 199, 'TESTE MILHAR EXTRA', 1.00, 0, 0, 0, 'S') RETURNING modalidade_id"
         );
         $ins->execute();
         $extraId = (int) $ins->fetchColumn();

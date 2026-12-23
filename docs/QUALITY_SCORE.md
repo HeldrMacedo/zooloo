@@ -12,5 +12,5 @@ A (sólido, testado, documentado) a D (frágil, sem teste ou sem versionamento).
 | Descarrego | B | Paridade com o legado (2026-12-05); 36 testes de integração no banco `teste` | Validar contagem/PDF no navegador |
 | Bilhetinho | D | Stack não implementado | Exec-plan próprio |
 | Relatórios | B- | Telas existem; totais e pagamentos (sem data, de terceiro, cancelado) conferidos entre painel, caixa e coleta (CR-12, 2026-12-21) | Reconciliar `GeralCaixaJbList` (data da venda) com o financeiro |
-| Infra / CI | D | Sem CI; segredos fora do código (2026-12-23) | CI (B36) |
+| Infra / CI | B- | Workflow de PR com Postgres, PHPStan, integração e gate de cobertura por arquivo (2026-12-23), conferido em checkout limpo; segredos fora do código | Primeira execução no GitHub (B80); cobrir as telas de B78 |
 | Base de conhecimento | B | Reorganizada em 2026-10-05; `docs:check` | Agente de doc-gardening |

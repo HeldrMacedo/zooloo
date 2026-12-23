@@ -21,14 +21,13 @@ function fx_pdo(): PDO
             $cfg['pass'],
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
         );
-        fx_sincronizar_sequencias($pdo);
     }
     return $pdo;
 }
 
 /**
  * O banco `teste` foi populado com IDs explícitos e algumas sequências ficaram atrás do MAX(id);
- * sem isso o INSERT das fixtures colide com a PK.
+ * sem isso o INSERT das fixtures colide com a PK. Só com a trava da suíte: o setval não pode concorrer com um nextval.
  */
 function fx_sincronizar_sequencias(PDO $pdo): void
 {
@@ -122,9 +121,150 @@ function fx_limpar_extracao(PDO $pdo, int $extracaoId): void
     $pdo->prepare(
         'DELETE FROM mov_bilhetinho_sorteio WHERE sorteio_id IN (SELECT sorteio_id FROM mov_sorteio WHERE extracao_id = ?)'
     )->execute([$extracaoId]);
-    $pdo->prepare('DELETE FROM mov_sorteio WHERE extracao_id = ?')->execute([$extracaoId]);
-    $pdo->prepare('DELETE FROM cfg_area_extracao WHERE extracao_id = ?')->execute([$extracaoId]);
+    foreach (['mov_sorteio', 'cfg_area_extracao', 'cfg_area_cotacao', 'cfg_extracao_descarga', 'cfg_extracao_modalidade'] as $tabela) {
+        $pdo->prepare("DELETE FROM {$tabela} WHERE extracao_id = ?")->execute([$extracaoId]);
+    }
+    // func_trg_cad_extracao_validacao ignora em silêncio o DELETE de extração que não é JB (B39):
+    // a de teste vira JB antes. As triggers seguem ligadas.
+    $pdo->prepare('UPDATE cad_extracao SET filtro_banca = 1 WHERE extracao_id = ? AND filtro_banca <> 1')->execute([$extracaoId]);
     $pdo->prepare('DELETE FROM cad_extracao WHERE extracao_id = ?')->execute([$extracaoId]);
+
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM cad_extracao WHERE extracao_id = ?');
+    $stmt->execute([$extracaoId]);
+    if ((int) $stmt->fetchColumn() > 0) {
+        throw new RuntimeException("extração de teste {$extracaoId} não foi apagada");
+    }
+}
+
+/**
+ * Só uma suíte por vez no banco: a faxina de uma apagaria as fixtures da outra. A trava é da
+ * conexão de fx_pdo() e cai com o processo.
+ */
+function fx_travar_suite(PDO $pdo): bool
+{
+    return (bool) $pdo->query("SELECT pg_try_advisory_lock(hashtext('zooloo-suite-integracao'))")->fetchColumn();
+}
+
+/** Tabelas com linha do próprio banco que algum teste altera e devolve no `finally`. Tabela => chave. */
+const FX_ORIGINAIS = [
+    'cad_coletor' => 'coletor_id', 'cad_vendedor' => 'vendedor_id', 'cad_modalidade' => 'modalidade_id',
+    'cfg_coletor_area' => 'coletor_area_id', 'cfg_parametros' => 'parametros_id',
+];
+
+/** Tabelas em que a linha criada pelos testes não tem nome que a identifique: sai o que não estava na cópia. */
+const FX_SEM_NOME = [
+    'cfg_coletor_area' => 'coletor_area_id', 'cfg_parametros' => 'parametros_id', 'mov_jb' => 'jb_id', 'mov_jb_descarte' => 'vendedor_id, chave_idempotencia',
+    'mov_caixa_lancamentos' => 'lancamento_id', 'mov_caixa' => 'caixa_id', 'mov_fechamento_dia' => 'fechamento_id',
+    'mov_coleta_chave_excluida' => 'coletor_id, chave_idempotencia',
+];
+
+/** Copia essas tabelas no início da suíte. A cópia some no fim; se ficou, a execução foi interrompida. */
+function fx_guardar_originais(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $pdo->exec('DROP SCHEMA IF EXISTS suite_originais CASCADE');
+    $pdo->exec('CREATE SCHEMA suite_originais');
+    foreach (array_keys(FX_ORIGINAIS + FX_SEM_NOME) as $tabela) {
+        $pdo->exec("CREATE TABLE suite_originais.{$tabela} AS TABLE public.{$tabela}");
+    }
+    $pdo->commit();
+}
+
+/** Desfaz, pela cópia, o que a execução interrompida criou, alterou ou apagou nessas tabelas. Sem cópia, não faz nada. */
+function fx_restaurar_originais(PDO $pdo): void
+{
+    if ($pdo->query("SELECT to_regclass('suite_originais.cfg_parametros')")->fetchColumn() === null) {
+        return;
+    }
+    foreach (FX_SEM_NOME as $tabela => $chave) {
+        $pdo->exec("DELETE FROM {$tabela} WHERE ({$chave}) NOT IN (SELECT {$chave} FROM suite_originais.{$tabela})");
+    }
+    $pdo->exec('UPDATE cfg_coletor_area SET ativo = false'); // uq_coletor_area_area_ativa: um vínculo ativo por área, também durante a volta
+    foreach (FX_ORIGINAIS as $tabela => $pk) {
+        $colunas = $pdo->query(
+            "SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) FROM pg_attribute
+             WHERE attrelid = 'public.{$tabela}'::regclass AND attnum > 0 AND NOT attisdropped"
+        )->fetchColumn();
+        $pdo->exec(
+            "INSERT INTO {$tabela} ({$colunas}) SELECT {$colunas} FROM suite_originais.{$tabela}
+             ON CONFLICT ({$pk}) DO UPDATE SET ({$colunas}) = (SELECT {$colunas} FROM suite_originais.{$tabela} o WHERE o.{$pk} = EXCLUDED.{$pk})"
+        );
+    }
+}
+
+/**
+ * Apaga o que uma execução interrompida deixou (o `finally` dos testes não rodou), pelo nome de fixture, e
+ * restaura as linhas do próprio banco que ela tinha alterado.
+ */
+function fx_apagar_sobras(PDO $pdo): void
+{
+    $ids = fn (string $sql) => array_map('intval', $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN));
+    $in = fn (array $lista) => '(' . implode(',', $lista ?: ['NULL']) . ')';
+
+    $pdo->beginTransaction();
+    try {
+        $pdo->exec('DROP SCHEMA IF EXISTS relogio_teste CASCADE');
+        foreach ($pdo->query("SELECT oid::regprocedure FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'tst\_%'")->fetchAll(PDO::FETCH_COLUMN) as $funcao) {
+            $pdo->exec("DROP FUNCTION {$funcao} CASCADE"); // com as triggers que os testes de concorrência penduram
+        }
+        fx_restaurar_originais($pdo); // antes: linha do banco presa a um usuário de fixture não pode sair junto
+        foreach ($ids("SELECT extracao_id FROM cad_extracao WHERE descricao LIKE 'TESTE-%' OR descricao = 'INSTANTANEO-TESTE'") as $id) {
+            fx_limpar_extracao($pdo, $id);
+        }
+
+        $modalidades = $in($ids("SELECT modalidade_id FROM cad_modalidade WHERE apresentacao LIKE 'TESTE %' OR apresentacao ILIKE '% INST TESTE'"));
+        $pdo->exec("DELETE FROM mov_jb WHERE jb_id IN (SELECT jb_id FROM mov_jb_sorteio WHERE modalidade_id IN {$modalidades})");
+        foreach (['cfg_area_cotacao', 'cfg_area_limite', 'cfg_extracao_descarga', 'cfg_extracao_modalidade', 'cfg_palpite_cotado',
+                  'cfg_vendedor_mod_comissao', 'cad_modalidade'] as $tabela) {
+            $pdo->exec("DELETE FROM {$tabela} WHERE modalidade_id IN {$modalidades}");
+        }
+
+        $areas = $in($ids("SELECT area_id FROM cad_area WHERE descricao ~ '^(EG|CAD-AREA|CR18-AREA)-'"));
+        $usuarios = $in($ids("SELECT id FROM system_users WHERE login ~* '^(eg|cad|ds|int|ua|pa_admin|novo|hack|teste_anonimo)_'"));
+        $coletores = $in($ids("SELECT coletor_id FROM cad_coletor WHERE nome LIKE 'EG %' OR nome = 'CAD GERENTE LIVRE' OR usuario_id IN {$usuarios}"));
+        $vendedores = $in($ids(
+            "SELECT vendedor_id FROM cad_vendedor
+             WHERE nome LIKE 'EG %' OR nome LIKE 'TESTE-%' OR area_id IN {$areas} OR coletor_id IN {$coletores} OR usuario_id IN {$usuarios}"
+        ));
+        foreach (['mov_jb', 'mov_caixa_lancamentos', 'mov_caixa', 'mov_fechamento_dia', 'cfg_vendedor_mod_comissao', 'cad_terminal', 'cad_vendedor'] as $tabela) {
+            $pdo->exec("DELETE FROM {$tabela} WHERE vendedor_id IN {$vendedores}");
+        }
+        $pdo->exec("DELETE FROM cfg_coletor_area WHERE coletor_id IN {$coletores} OR area_id IN {$areas}");
+        $pdo->exec("DELETE FROM mov_coleta_chave_excluida WHERE coletor_id IN {$coletores}");
+        $pdo->exec("DELETE FROM cad_coletor WHERE coletor_id IN {$coletores}");
+        foreach (['cfg_area_cotacao', 'cfg_area_extracao', 'cfg_area_limite', 'cfg_vendedor_mod_comissao', 'cad_area'] as $tabela) {
+            $pdo->exec("DELETE FROM {$tabela} WHERE area_id IN {$areas}");
+        }
+        $pdo->exec("DELETE FROM system_user_old_password WHERE system_user_id IN {$usuarios}");
+        $pdo->exec("DELETE FROM system_user_group WHERE system_user_id IN {$usuarios}");
+        $pdo->exec("DELETE FROM system_users WHERE id IN {$usuarios}");
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/**
+ * Roda $fn($acertar) com o now() do banco parado; $acertar('2030-01-10 14:00:00') muda o instante
+ * (horário de São Paulo). Vale para o SQL e as triggers das conexões abertas dentro de $fn: um now()
+ * em outro schema passa na frente do pg_catalog pelo search_path. O date() do PHP não muda.
+ */
+function fx_com_relogio(PDO $pdo, callable $fn): void
+{
+    $antes = getenv('PGOPTIONS');
+    $acertar = fn (string $instante) => $pdo->exec(
+        "CREATE OR REPLACE FUNCTION relogio_teste.now() RETURNS timestamptz LANGUAGE sql STABLE
+         AS \$f\$ SELECT timestamp " . $pdo->quote($instante) . " AT TIME ZONE 'America/Sao_Paulo' \$f\$"
+    );
+    $pdo->exec('CREATE SCHEMA relogio_teste');
+    try {
+        putenv('PGOPTIONS=-c search_path=relogio_teste,pg_catalog,public');
+        $fn($acertar);
+    } finally {
+        putenv($antes === false ? 'PGOPTIONS' : "PGOPTIONS={$antes}");
+        $pdo->exec('DROP SCHEMA relogio_teste CASCADE');
+    }
 }
 
 /** Sorteios abertos da extração, por data. */
@@ -152,20 +292,32 @@ function fx_aposta(PDO $pdo, int $sorteioId): int
         throw new RuntimeException('banco teste sem cad_terminal ou modalidade Milhar Brinde');
     }
 
-    $stmt = $pdo->prepare(
-        "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
-                             bilhete_numero, data_hora, total_bilhete, comissao_valor)
-         VALUES (?, ?, ?, ?, 1, ?, 999999, now(), 1, 0) RETURNING jb_id"
-    );
-    $stmt->execute([$v['area_id'], $v['coletor_id'], $terminal, (string) $sorteioId, $v['vendedor_id']]);
-    $jbId = (int) $stmt->fetchColumn();
+    // Junto: interrompida no meio, não deixa bilhete sem item, que fx_apagar_sobras não acharia.
+    $propria = !$pdo->inTransaction() && $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare(
+            "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
+                                 bilhete_numero, data_hora, total_bilhete, comissao_valor)
+             VALUES (?, ?, ?, ?, 1, ?, 999999, now(), 1, 0) RETURNING jb_id"
+        );
+        $stmt->execute([$v['area_id'], $v['coletor_id'], $terminal, (string) $sorteioId, $v['vendedor_id']]);
+        $jbId = (int) $stmt->fetchColumn();
 
-    $pdo->prepare(
-        "INSERT INTO mov_jb_sorteio (jb_id, sorteio_id, modalidade_id, palpites, palpites_quantidade,
-                                     colocao_inicial, colocao_final, valor_palpites, total_sorteio,
-                                     comissao_sorteio, sorteado_valor, previsao_premio)
-         VALUES (?, ?, ?, '1234', 1, 1, 1, 1, 1, 0, 0, 0)"
-    )->execute([$jbId, $sorteioId, $modalidade]);
+        $pdo->prepare(
+            "INSERT INTO mov_jb_sorteio (jb_id, sorteio_id, modalidade_id, palpites, palpites_quantidade,
+                                         colocao_inicial, colocao_final, valor_palpites, total_sorteio,
+                                         comissao_sorteio, sorteado_valor, previsao_premio)
+             VALUES (?, ?, ?, '1234', 1, 1, 1, 1, 1, 0, 0, 0)"
+        )->execute([$jbId, $sorteioId, $modalidade]);
+        if ($propria) {
+            $pdo->commit();
+        }
+    } catch (Throwable $e) {
+        if ($propria) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
 
     return $jbId;
 }

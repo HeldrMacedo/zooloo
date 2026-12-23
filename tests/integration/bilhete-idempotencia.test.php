@@ -190,7 +190,7 @@ function cc_criar_vendedor2(PDO $pdo): array
     $ins = $pdo->prepare(
         "INSERT INTO cad_vendedor (area_id, coletor_id, nome, comissao, pode_cancelar, limite_venda, exibe_comissao,
                                    exibe_premiacao, treinamento, usuario_id, ativo)
-         SELECT area_id, coletor_id, 'CC teste 2', comissao, pode_cancelar, limite_venda, exibe_comissao,
+         SELECT area_id, coletor_id, 'TESTE-CC 2', comissao, pode_cancelar, limite_venda, exibe_comissao,
                 exibe_premiacao, treinamento, ?, 'S'
          FROM cad_vendedor WHERE vendedor_id = ? RETURNING vendedor_id"
     );

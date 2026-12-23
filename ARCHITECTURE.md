@@ -51,6 +51,7 @@ rest/                request.php (cliente cURL dos scripts manuais test-*-api.ph
 menu.xml             menu do painel — fonte da verdade da navegação (não copie para docs)
 tests/               harness próprio; *.test.php rodam no composer test
 tests/integration/   testes com Adianti real + banco `teste` (composer test:integration)
+tools/phpstan/       análise estática (composer stan)
 ```
 
 ## Testes
@@ -58,11 +59,21 @@ tests/integration/   testes com Adianti real + banco `teste` (composer test:inte
 - **Unitários** (`tests/*.test.php`, `composer test`): mocks das classes Adianti, sem banco.
 - **Integração** (`tests/integration/*.test.php`, `composer test:integration`): Adianti real e
   banco `teste` (nunca `applications`). Helpers `fx_*` em `tests/integration/fixtures.php`; cada
-  teste cria os próprios dados e limpa no `finally`. É aqui que triggers e SQL são testados.
+  teste cria os próprios dados e limpa no `finally`. É aqui que triggers e SQL são testados. O runner
+  trava o banco (uma suíte por vez) e desfaz o que uma execução interrompida deixou: apaga pelo nome de
+  fixture (`TESTE-*`, `EG-*`, login `eg_*`...; não use em dado que deva ficar) e restaura as tabelas
+  copiadas em `suite_originais`. Teste que altera outra tabela do banco entra em `FX_ORIGINAIS` ou
+  `FX_SEM_NOME` (`fixtures.php`). Hora fixa: `fx_com_relogio`.
 - **Cobertura** (`composer coverage`, usa pcov do `Dockerfile`): roda as duas suítes e exige
   ≥ 90% de linhas em cada arquivo de `tests/coverage-targets.php`. Código de regra de negócio
-  criado/alterado entra nessa lista. Triggers PL/pgSQL não são medidas — cubra com integração.
-- `composer check` = lint + coverage + docs:check.
+  criado/alterado entra nessa lista. Tela ou serviço fora dela precisa de motivo em
+  `tests/coverage-fora-do-alvo.php`. Triggers PL/pgSQL não são medidas — cubra com integração.
+- **Análise estática** (`composer stan`): PHPStan em `tools/phpstan/` (fora do `vendor/` versionado; o
+  próprio script instala). `regras.neon` cobre serviços e regras no nível 5; `app.neon`, o resto do
+  código próprio no nível 0. Sem baseline: erro novo derruba o check.
+- `composer check` = lint + stan + coverage + docs:check. É o que o GitHub Actions roda em cada PR
+  (`.github/workflows/check.yml`), num banco criado do zero por `scripts/criar-banco-teste.sh`
+  (`schema.sql` + `tests/integration/seed.sql`, dados fictícios).
 
 ## Padrões Adianti
 

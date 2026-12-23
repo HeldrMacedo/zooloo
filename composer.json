@@ -4,9 +4,15 @@
     "test": "php tests/run.php",
     "test:integration": "php tests/integration/run.php",
     "coverage": "php scripts/coverage.php",
+    "stan": [
+      "@composer install --working-dir=tools/phpstan --no-interaction --quiet",
+      "tools/phpstan/vendor/bin/phpstan analyse -c tools/phpstan/regras.neon --memory-limit=1G --no-progress",
+      "tools/phpstan/vendor/bin/phpstan analyse -c tools/phpstan/app.neon --memory-limit=1G --no-progress"
+    ],
     "docs:check": "php scripts/check-docs.php",
     "check": [
       "@lint",
+      "@stan",
       "@coverage",
       "@docs:check"
     ]
@@ -34,6 +40,7 @@
     "jfcherng/php-diff": "^6.16"
   },
   "config": {
+    "process-timeout": 0,
     "preferred-install": {
       "*": "dist"
     }

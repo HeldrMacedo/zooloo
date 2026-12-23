@@ -123,22 +123,18 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   `ModalidadeRestService` (`limite_palpite`, `limite_aceite`, `limite_descarga`; multiplicadores
   ficam float), `VendedorRestService` e `ApplicationAuthenticationRestService` (`limite_venda`) e
   as telas de `app/control/relatorio/`, `premiacao/`, `descarrego/`.
-- [ ] [B36](active/2026-12-22-dt-testes.md) CI (GitHub Actions) com Postgres de serviço rodando `composer check` no banco `teste`.
-- [ ] [B37](active/2026-12-22-dt-testes.md) Análise estática (phpstan nível baixo) no `composer check`.
-- [ ] [B38](active/2026-12-22-dt-testes.md) `tests/bilhete-palpites-trigger.integration.php` é script solto, fora de `composer check`
-      (já usa a regra de data + hora limite). Migrar para `tests/integration/` quando o banco
-      `teste` tiver seeds de modalidade (item abaixo).
-- [ ] [B39](active/2026-12-22-dt-testes.md) **`fx_limpar_extracao` não apaga extração que não é JB.** `func_trg_cad_extracao_validacao`
-      (igual ao legado) devolve `NEW`, que é NULL no DELETE, quando `filtro_banca <> 1`: o delete
-      vira no-op sem erro. Cada `tests/integration/run.php` deixa ~14 extrações `TESTE-INT-*` de
-      Quininha/Lotinha no banco `teste`. Em 2026-12-07 havia 1039 sobrando, mais 68 fixtures
-      `EG-*` de execuções interrompidas que quebravam 2 testes; foram apagadas com
-      `SET LOCAL session_replication_role = replica` e checagem de órfãos depois. Corrigir o
-      fixture (ou a trigger, se o negócio quiser excluir extração de loteria).
-- [ ] [B40](active/2026-12-22-dt-testes.md) **`composer test:integration`/`composer check` estouram o `process-timeout` de 300 s do composer**
-      (a suíte leva ~12 min) e matam o runner no meio, deixando fixtures no banco. Rodar com
-      `COMPOSER_PROCESS_TIMEOUT=0`; manter o registro até uma execução integral limpa sem a variável
-      ou com `"process-timeout": 0` no `config` do `composer.json`.
+- [ ] B78 **Telas e serviços abaixo de 90% de cobertura** (B43, 2026-12-23): 39 arquivos nossos em
+      `tests/coverage-fora-do-alvo.php`, com o percentual medido. Os piores são `AreaForm`,
+      `LotinhaModalidadeForm`, as telas `*Extracao*` de loteria e `TerminalRestService`. A cada lote
+      coberto, mover o arquivo para `tests/coverage-targets.php`.
+- [ ] B79 **A CI não testa a migration, só o retrato** (B36, 2026-12-23): o banco da CI vem de
+      `docs/generated/schema.sql`. Migration nova sem `scripts/exportar-schema.sh` passa na CI com a trigger
+      antiga; quem pega é o `composer check` local, que compara o retrato com o banco `teste`.
+- [ ] B80 **Workflow ainda não executado no GitHub** (B36, 2026-12-23): os mesmos passos passaram em contêineres
+      com checkout limpo. Conferir a primeira execução depois do push e exigir o check na proteção do `main`.
+- [ ] B81 **Apuração instantânea em banco recém-criado leva minutos** (B38, 2026-12-23): sem linhas em
+      `mov_jb_sort_palpite` o planejador estima 1 linha e escolhe nested loop. O seed contorna com 8 bilhetes
+      e `ANALYZE`. Uma banca nova pode sentir o mesmo até o primeiro `ANALYZE`; medir antes de publicar.
 - [ ] [B41](active/2026-12-22-dt-financeiro.md) **Pagamento sem `pago_em` (histórico) conta no dia da venda (CR-12, 2026-12-21).** Vale para
       `CaixaResumo`, `Coleta` e `GeralFinanceiroList` (que antes o omitia, como o legado). O legado
       Java não conta esses pagamentos; sem pagador conhecido, o painel os mostra na linha `BANCA`.
@@ -149,9 +145,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       $request['_app_versao'])` existe (duas asserções com o mesmo literal), mas não que ele vem
       antes de `$request['_app_versao'] = AppVersao::lerHeader($headers)`. Trocar por uma
       asserção de ordem (posição do `unset` antes da atribuição no texto do arquivo).
-- [ ] [B43](active/2026-12-22-dt-testes.md) **Gate de 90% só nos arquivos de `tests/coverage-targets.php`.** Elevar para o projeto
-      inteiro exige cobrir `BilheteRestService` (cancelar, detalhe, lista, reimpressão) e as telas
-      Adianti. Triggers PL/pgSQL não são medidas por pcov — cobrir com testes de integração.
 
 ## Docs e código divergentes
 
@@ -163,6 +156,9 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 Iguais ao legado, mas suspeitos ([auditoria](../references/auditoria-paridade-2026-12-06.md)).
 Não mudam sem resposta do negócio.
 
+- [ ] B82 **Excluir extração que não é JB não apaga nada e não dá erro** (B39, 2026-12-23):
+      `func_trg_cad_extracao_validacao` devolve `NEW` (NULL no DELETE) quando `filtro_banca <> 1`, igual ao
+      legado. A loteria deve poder ser excluída, ou o painel deve recusar com mensagem? A trigger não mudou.
 - [ ] [B46](active/2026-12-22-dt-regras.md) **Cotação TODAS vence a da extração:** a trigger ordena `cfg_area_cotacao.extracao_id` com
       `NULLS FIRST`, então a cotação sem extração vale mesmo havendo uma específica. É a regra?
 - [ ] [B47](active/2026-12-22-dt-regras.md) **Comissão por vendedor só sem comissão de área:** com qualquer linha por área em

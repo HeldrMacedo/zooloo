@@ -15,7 +15,7 @@ if (!$runner || !$saida) {
 
 $alvos = array_map(
     fn (string $f) => dirname(__DIR__) . '/' . $f,
-    require __DIR__ . '/coverage-targets.php'
+    array_merge(require __DIR__ . '/coverage-targets.php', array_keys(require __DIR__ . '/coverage-fora-do-alvo.php'))
 );
 
 register_shutdown_function(function () use ($saida, $alvos) {

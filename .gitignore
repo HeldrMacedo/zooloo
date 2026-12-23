@@ -9,3 +9,5 @@ download/*.apk
 .claude/.headroom_wrap_owners.json
 .claude/settings.local.json
 .env
+tmp/phpstan/
+tools/phpstan/vendor/

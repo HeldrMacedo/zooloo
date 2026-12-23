@@ -1,0 +1,12 @@
+# Regra de negócio: nível 5 confere tipo de argumento, retorno e propriedade.
+includes:
+    - comum.neon
+parameters:
+    level: 5
+    paths:
+        - ../../app/service/jb
+        - ../../app/service/rest
+        - ../../app/lib/util/Dinheiro.php
+        - ../../app/lib/util/ResultadoLancamento.php
+        - ../../scripts
+    tmpDir: ../../tmp/phpstan/regras

@@ -1,0 +1,15 @@
+# Resto do código próprio: nível 0 pega classe, função e método inexistentes e número errado de argumentos.
+# Telas do template do Adianti ficam fora.
+includes:
+    - comum.neon
+parameters:
+    level: 0
+    paths:
+        - ../../app
+    excludePaths:
+        - ../../app/control/admin
+        - ../../app/control/communication
+        - ../../app/control/log
+        - ../../app/control/public
+        - ../../app/lib/util/TApplicationFileSessionHandler.php
+    tmpDir: ../../tmp/phpstan/app

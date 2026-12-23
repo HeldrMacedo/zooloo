@@ -1,0 +1,41 @@
+<?php
+
+// Os @return do Adianti são texto livre ("The object", "An array") e o PHPStan os lê como nome de classe.
+
+namespace Adianti\Database;
+
+class TCriteria {}
+
+class TRecord
+{
+    /**
+     * @param string $property
+     * @return mixed
+     */
+    public function __get($property) {}
+
+    /**
+     * @param mixed $id
+     * @param bool $withTrashed
+     * @return static|null
+     */
+    public static function find($id, $withTrashed = FALSE) {}
+}
+
+class TRepository
+{
+    /**
+     * @param TCriteria|null $criteria
+     * @param bool $callObjectLoad
+     * @return array<int, TRecord>
+     */
+    public function load(?TCriteria $criteria = NULL, $callObjectLoad = TRUE) {}
+}
+
+class TTransaction
+{
+    /**
+     * @return \PDO|null
+     */
+    public static function get() {}
+}

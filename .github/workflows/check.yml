@@ -1,0 +1,54 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: test
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+
+      # As mesmas extensões do Dockerfile, sem php.ini (o contêiner também não tem).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, gd, intl, pdo_pgsql, pdo_sqlite, pgsql, zip
+          coverage: pcov
+          ini-file: none
+          ini-values: pcov.enabled=1, pcov.directory=${{ github.workspace }}/app
+
+      # app/config/teste.php aponta para o host `postgres`, como no docker compose.
+      - name: Banco teste
+        run: |
+          echo '127.0.0.1 postgres' | sudo tee -a /etc/hosts
+          bash scripts/criar-banco-teste.sh
+
+      - run: composer check

@@ -21,4 +21,16 @@ foreach ($testFiles as $file) {
     require_once $file;
 }
 
-exit(runTests());
+if (!fx_travar_suite(fx_pdo())) {
+    fwrite(STDERR, "Outra suíte de integração já está rodando no banco teste (ou a última consulta de uma interrompida ainda não terminou).\n");
+    exit(1);
+}
+fx_sincronizar_sequencias(fx_pdo());
+fx_apagar_sobras(fx_pdo());
+fx_guardar_originais(fx_pdo());
+
+$codigo = runTests();
+if ($codigo === 0) { // com falha, a cópia fica e a próxima execução restaura
+    fx_pdo()->exec('DROP SCHEMA suite_originais CASCADE');
+}
+exit($codigo);
