@@ -35,9 +35,8 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
 
-Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento e integridade do resultado concluídos em 23/12. Seguir por identidade do vendedor e descarte. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
+Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento, integridade do resultado e identidade do vendedor concluídos em 23/12. P0 encerrados no backend; seguir pelos P1. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
 
-- **P0** [Identidade do vendedor e descarte idempotente](active/2026-12-22-dt-pendencia.md) — B27, B26
 - **P1** [Preservar a intenção da aposta repetida](active/2026-12-22-dt-repeticao.md) — B25
 - **P1** [Cartelas abertas e faixas de prêmio](active/2026-12-22-dt-cartelas.md) — B29, B30, B31, B32, B33
 - **P1** [Cadastros e validações do painel](active/2026-12-22-dt-painel.md) — B06, B07, B17, B60
@@ -58,6 +57,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-pendencia](completed/2026-12-22-dt-pendencia.md) — B27, B26: `vendedor_esperado` opcional em
+  `registrar`, `porChave` e `resolverPendencia` (409 se o usuário mudou de vendedor), descarte sem expurgo; envio pelo
+  app fica no A15
 - [2026-12-22-dt-resultados](completed/2026-12-22-dt-resultados.md) — B57, B59, B28, B58: botões do resultado
   somem no sorteio encerrado, dia de Brasília no combo e nas fixtures, reapuração zera o prêmio do palpite
 - [2026-12-22-dt-concorrencia](completed/2026-12-22-dt-concorrencia.md) — B67, B70, B71: venda trava sorteios e

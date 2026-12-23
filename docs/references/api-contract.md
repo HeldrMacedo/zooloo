@@ -73,7 +73,7 @@ nota na seção do método abaixo. Só a venda nova é afetada; consulta (`porCh
 Erros de regra de negócio (`BusinessException`, `app/lib/util/`) respondem **HTTP 422** com
 `{ status: 'error', data: '<mensagem para o usuário>' }` mesmo com `debug='0'`. Hoje: período
 inválido do caixa, `Dia fechado...`, `O dia mudou...`, as validações de `trocarSenha` e, desde 2026-12-21 (CR-15), todas as
-recusas do `BilheteRestService` (limite de venda e por palpite, sorteio encerrado, terminal, item inválido, cancelamento,
+recusas do `BilheteRestService` (exceto o conflito de `vendedor_esperado`, que é **409**, inclusive depois da venda gravada; limite de venda e por palpite, sorteio encerrado, terminal, item inválido, cancelamento,
 bilhete inexistente ou de outro vendedor, com a mesma mensagem). Erro técnico continua 500 `Erro interno`; também são 500,
 de propósito, `Vendedor não encontrado` e qualquer falha ao montar a resposta depois de a venda gravada, para o app
 não dar como recusada uma venda que pode existir. Em outros serviços ainda há validações com `Exception`
@@ -339,6 +339,26 @@ bilhete criado agora, `true` = bilhete já existia. Duas tentativas simultâneas
 gravam um bilhete só (índice único `uq_mov_jb_chave_idempotencia`; a que perde devolve o da
 outra). Chave fora do formato: 422 `chave_idempotencia inválida`. Sem chave, nada muda.
 
+**Vendedor esperado (B27, 2026-12-23).** `vendedor_esperado` (inteiro, opcional) é o `vendedor_id` que o app
+gravou como dono da venda. Vai em `data` no `registrar` e plano em `porChave` e `resolverPendencia`. Se o
+usuário autenticado estiver ligado a outro vendedor, os três respondem **HTTP 409** `Seu usuário está ligado a
+outro vendedor. Entre de novo e confira a venda com a banca.` sem gravar, mostrar nem descartar nada no outro
+vendedor. A conferência vem antes da consulta. `registrar` e `resolverPendencia` a repetem depois das
+travas, a última vez com o cadastro do vendedor travado até o commit e antes da versão mínima.
+
+- O 409 é só deste conflito nesses métodos: o cliente decide pelo status, nunca pelo texto. A mensagem não
+  identifica nenhum vendedor.
+- **409 não é recusa da venda.** O bilhete pode já existir no vendedor esperado (inclusive gravado nesta mesma
+  chamada, se o vínculo mudou logo depois do commit). O cliente mantém a pendência, também no primeiro envio.
+  De volta ao vendedor original, a mesma chave devolve o bilhete único.
+- Valor malformado (texto não numérico, zero, booleano, fração): 422 `vendedor_esperado inválido`. Texto
+  numérico é aceito.
+- **Sem o campo** (ou `null`) vale o comportamento anterior: a chave é procurada no vendedor autenticado, sem
+  proteção contra a troca de vínculo. É o caso do app atual, que consulta `VendedorRestService::me` só antes de reenviar ou resolver, não no primeiro envio.
+- **Versão mínima:** o primeiro APK que envia o campo é o do plano A15 do app. Ao publicá-lo, subir
+  `cfg_parametros.app_versao_minima` para o `versionCode` dele. Isso bloqueia só a venda nova dos APKs antigos;
+  consulta e descarte não checam versão (B84 no `tech-debt.md`).
+
 **Concorrência (CR-01).** Sem mudança de formato. `mov_jb.jb_id` e `mov_jb_sorteio.jb_sorteio_id` vêm da
 sequência do PostgreSQL (`IDPOLICY = serial`): duas vendas simultâneas não colidem na PK. O
 `bilhete_numero` é por vendedor e dia local; `registrar` serializa as vendas do mesmo vendedor numa trava
@@ -463,15 +483,16 @@ Erros: 422 `bilhete_id é obrigatório`, `Bilhete não pertence a este vendedor`
 
 ### `BilheteRestService::porChave`
 
-Body: `{ chave_idempotencia }`. Devolve o bilhete do vendedor autenticado gravado com a chave (mesmo
+Body: `{ chave_idempotencia, vendedor_esperado? }`. Devolve o bilhete do vendedor autenticado gravado com a chave (mesmo
 formato de `detalhe`, sem `reenvio`) ou `null`. O app consulta antes de descartar uma venda que
-ficou sem resposta. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idempotencia inválida`.
+ficou sem resposta. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idempotencia inválida`,
+`vendedor_esperado inválido`; 409 com outro vendedor autenticado (ver "Vendedor esperado" no `registrar`).
 Somente leitura: `null` **não** prova que a venda não será gravada (a requisição pode estar a
 caminho). Cliente novo só devolve os itens ao carrinho depois de `resolverPendencia`.
 
 ### `BilheteRestService::resolverPendencia`
 
-Body: `{ chave_idempotencia }` (plano, como em `porChave`). Decide o destino da venda sem resposta:
+Body: `{ chave_idempotencia, vendedor_esperado? }` (plano, como em `porChave`). Decide o destino da venda sem resposta:
 
 - `{ "estado": "confirmada", "bilhete": { ...mesmo formato de `detalhe`... } }`: a chave já tem
   bilhete do vendedor. Mostrar o recibo.
@@ -482,7 +503,10 @@ Body: `{ chave_idempotencia }` (plano, como em `porChave`). Decide o destino da 
 Usa a mesma trava por vendedor do `registrar`: só um dos dois vence, em qualquer ordem. Repetir é
 estável. Um 422 do `registrar` no **reenvio** de uma pendência não encerra a chave (a primeira tentativa ainda pode
 chegar): o cliente também chama `resolverPendencia` antes de remover a pendência. A chave vale por vendedor. Não exige versão mínima do app nem terminal. Erro ou timeout:
-manter a pendência. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idempotencia inválida`.
+manter a pendência. Erros: 422 `chave_idempotencia é obrigatória`, `chave_idempotencia inválida`,
+`vendedor_esperado inválido`; 409 com outro vendedor autenticado, sem descartar.
+O descarte **não expira** (B26, 2026-12-23): o app guarda a pendência sem prazo, então a chave mais antiga
+ainda pode ser reenviada e continua recusada.
 Backend sem o método responde 404 `Endpoint not found`: manter a pendência.
 
 ### `BilheteRestService::porAutorizacao`

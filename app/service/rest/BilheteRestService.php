@@ -27,6 +27,7 @@ class BilheteRestService
      *   "data": {
      *     "terminal_id": 1,
      *     "chave_idempotencia": "uuid",  // opcional: gerada pelo app por tentativa de venda
+     *     "vendedor_esperado": 7,        // opcional: dono da venda no app; outro vendedor autenticado = 409
      *     "nome_cliente": "João",       // opcional
      *     "fone_cliente": "11999999999", // opcional
      *     "jogos": [
@@ -50,6 +51,7 @@ class BilheteRestService
     public static function registrar($param)
     {
         $chave = null;
+        $esperado = null;
         try
         {
             $usuario_id  = $param['_auth']['id'] ?? null;
@@ -61,10 +63,11 @@ class BilheteRestService
             if (!$terminal_id)               throw new BusinessException('terminal_id é obrigatório');
             if (!is_array($jogos) || empty($jogos)) throw new BusinessException('Nenhum jogo informado');
             $chave = self::lerChave($data['chave_idempotencia'] ?? null);
+            $esperado = self::lerVendedorEsperado($data['vendedor_esperado'] ?? null);
 
             TTransaction::open('permission');
 
-            $vendedor = self::getVendedor($usuario_id);
+            $vendedor = self::vendedorConferido($usuario_id, $esperado);
 
             // Reenvio de uma venda cuja resposta se perdeu: devolve o bilhete gravado sem revalidar
             // dia fechado, hora limite e limites, que podem ter mudado depois da venda.
@@ -72,7 +75,7 @@ class BilheteRestService
             if ($jb_existente)
             {
                 TTransaction::close();
-                return self::respostaRegistro($param, $jb_existente, true);
+                return self::respostaRegistro($param, $jb_existente, true, $esperado);
             }
 
             // Lock compartilhado com `fechar`: a venda ou entra antes do fechamento (e no retrato
@@ -84,12 +87,13 @@ class BilheteRestService
             // chave (e do fechamento que veio depois), então a chave é relida antes de recusar como
             // venda nova e as regras (sorteio aberto, limites) valem para o estado já confirmado.
             self::travarVendasDoVendedor((int) $vendedor->vendedor_id);
+            self::vendedorConferido($usuario_id, $esperado); // o vínculo pode ter mudado na espera
 
             $jb_existente = $chave !== null ? self::bilhetePorChave((int) $vendedor->vendedor_id, $chave) : null;
             if ($jb_existente)
             {
                 TTransaction::close();
-                return self::respostaRegistro($param, $jb_existente, true);
+                return self::respostaRegistro($param, $jb_existente, true, $esperado);
             }
 
             // Requisição atrasada de uma venda que o vendedor já descartou (`resolverPendencia`).
@@ -108,18 +112,18 @@ class BilheteRestService
             $agora = date('Y-m-d H:i:s');
             $dia   = substr($agora, 0, 10);
 
-            // Só venda nova: o reenvio acima já devolveu o bilhete gravado, mesmo que a versão mínima
-            // tenha subido depois. APK abaixo da mínima do painel não vende (o app só antecipa para a UX).
-            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
-
             // Relê o vendedor depois das esperas: limite de venda ou desativação mudados nesse meio tempo valem.
-            $recarregado = self::getVendedor($usuario_id);
+            $recarregado = self::vendedorConferido($usuario_id, $esperado);
             if ((int) $recarregado->vendedor_id !== (int) $vendedor->vendedor_id)
             {
                 // As travas acima são deste vendedor; outro vendedor do usuário não as tem.
                 throw new BusinessException('Vendedor do usuário mudou durante a venda. Tente de novo.');
             }
             $vendedor = $recarregado;
+
+            // Só venda nova: o reenvio acima já devolveu o bilhete gravado, mesmo que a versão mínima
+            // tenha subido depois. APK abaixo da mínima do painel não vende (o app só antecipa para a UX).
+            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
 
             if (FechamentoDia::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id, $dia))
             {
@@ -241,7 +245,7 @@ class BilheteRestService
 
             TTransaction::close();
 
-            return self::respostaRegistro($param, $jb_id, false);
+            return self::respostaRegistro($param, $jb_id, false, $esperado);
         }
         catch (Exception $e)
         {
@@ -260,13 +264,21 @@ class BilheteRestService
             // devolve o bilhete da que gravou.
             if ($chave !== null && strpos($e->getMessage(), self::INDICE_CHAVE) !== false)
             {
-                TTransaction::open('permission');
-                $vendedor = self::getVendedor($param['_auth']['id']);
-                $jb_existente = self::bilhetePorChave((int) $vendedor->vendedor_id, $chave);
-                TTransaction::close();
+                try
+                {
+                    TTransaction::open('permission');
+                    $vendedor = self::vendedorConferido($param['_auth']['id'], $esperado);
+                    $jb_existente = self::bilhetePorChave((int) $vendedor->vendedor_id, $chave);
+                    TTransaction::close();
+                }
+                catch (Exception $falha)
+                {
+                    TTransaction::rollback();
+                    throw $falha;
+                }
                 if ($jb_existente)
                 {
-                    return self::respostaRegistro($param, $jb_existente, true);
+                    return self::respostaRegistro($param, $jb_existente, true, $esperado);
                 }
             }
             throw $e;
@@ -384,7 +396,7 @@ class BilheteRestService
      * Bilhete do vendedor autenticado gravado com a chave de idempotência, ou `null`.
      * O app consulta antes de descartar uma venda que ficou sem resposta.
      *
-     * Body: `{ chave_idempotencia }`. Resposta: o mesmo formato de `detalhe`, ou `null`.
+     * Body: `{ chave_idempotencia, vendedor_esperado? }`. Resposta: o mesmo formato de `detalhe`, ou `null`.
      */
     public static function porChave($param)
     {
@@ -395,9 +407,10 @@ class BilheteRestService
 
             $chave = self::lerChave($param['chave_idempotencia'] ?? null);
             if ($chave === null) throw new BusinessException('chave_idempotencia é obrigatória');
+            $esperado = self::lerVendedorEsperado($param['vendedor_esperado'] ?? null);
 
             TTransaction::open('permission');
-            $vendedor = self::getVendedor($usuario_id);
+            $vendedor = self::vendedorConferido($usuario_id, $esperado);
             $jb_id    = self::bilhetePorChave((int) $vendedor->vendedor_id, $chave);
             TTransaction::close();
         }
@@ -407,7 +420,7 @@ class BilheteRestService
             throw $e;
         }
 
-        return $jb_id ? self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => $jb_id]) : null;
+        return $jb_id ? self::detalheDaVenda($param['_auth'], $jb_id, $esperado) : null;
     }
 
     /**
@@ -415,7 +428,7 @@ class BilheteRestService
      * `confirmada` (com o bilhete) se a chave foi gravada; senão marca a chave como `descartada` e
      * o `registrar` passa a recusá-la. Usa a mesma trava da venda: só um dos dois vence.
      *
-     * Body: `{ chave_idempotencia }`. Resposta: `{ estado: "confirmada", bilhete }` (formato de
+     * Body: `{ chave_idempotencia, vendedor_esperado? }`. Resposta: `{ estado: "confirmada", bilhete }` (formato de
      * `detalhe`) ou `{ estado: "descartada" }`.
      */
     public static function resolverPendencia($param)
@@ -427,11 +440,13 @@ class BilheteRestService
 
             $chave = self::lerChave($param['chave_idempotencia'] ?? null);
             if ($chave === null) throw new BusinessException('chave_idempotencia é obrigatória');
+            $esperado = self::lerVendedorEsperado($param['vendedor_esperado'] ?? null);
 
             TTransaction::open('permission');
-            $vendedor_id = (int) self::getVendedor($usuario_id)->vendedor_id;
+            $vendedor_id = (int) self::vendedorConferido($usuario_id, $esperado)->vendedor_id;
             self::travarVendasDoVendedor($vendedor_id);
-            if ((int) self::getVendedor($usuario_id)->vendedor_id !== $vendedor_id)
+            self::travarCadastroDoVendedor($vendedor_id); // o vínculo não muda entre a conferência e o descarte
+            if ((int) self::vendedorConferido($usuario_id, $esperado)->vendedor_id !== $vendedor_id)
             {
                 throw new BusinessException('Vendedor do usuário mudou durante a consulta. Tente de novo.');
             }
@@ -452,7 +467,7 @@ class BilheteRestService
         }
 
         return $jb_id
-            ? ['estado' => 'confirmada', 'bilhete' => self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => $jb_id])]
+            ? ['estado' => 'confirmada', 'bilhete' => self::detalheDaVenda($param['_auth'], $jb_id, $esperado)]
             : ['estado' => 'descartada'];
     }
 
@@ -936,6 +951,32 @@ class BilheteRestService
         return $chave;
     }
 
+    /** Vendedor que o app gravou como dono da venda. Ausente = app antigo, sem conferência. */
+    private static function lerVendedorEsperado($valor): ?int
+    {
+        if ($valor === null) return null;
+        $id = is_int($valor) || is_string($valor)
+            ? filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
+        if ($id === false) throw new BusinessException('vendedor_esperado inválido');
+        return $id;
+    }
+
+    /**
+     * Vendedor autenticado, conferido com o dono da venda. O 409 é só deste conflito e não diz nada
+     * sobre a venda (o app mantém a pendência); a mensagem não identifica nenhum dos dois.
+     */
+    private static function vendedorConferido($usuario_id, ?int $esperado)
+    {
+        $vendedor = self::getVendedor($usuario_id);
+        if ($esperado !== null && (int) $vendedor->vendedor_id !== $esperado)
+        {
+            http_response_code(409);
+            throw new BusinessException('Seu usuário está ligado a outro vendedor. Entre de novo e confira a venda com a banca.', 409);
+        }
+        return $vendedor;
+    }
+
     /**
      * Valida um jogo do `registrar` e calcula os valores do item. Lança a exceção da primeira
      * regra violada. Devolve o item de mov_jb_sorteio (com `sorteio_id` e `total_jogo`).
@@ -1156,14 +1197,39 @@ class BilheteRestService
         return $stmt->fetchColumn() !== false;
     }
 
-    private static function respostaRegistro(array $param, int $jb_id, bool $reenvio): array
+    /** `detalhe` depois do commit: se o vínculo mudou nesse intervalo, responde o conflito, não "não pertence". */
+    private static function detalheDaVenda(array $auth, int $jb_id, ?int $esperado): array
     {
         try
         {
-            $detalhe = self::detalhe(['_auth' => $param['_auth'], 'bilhete_id' => $jb_id]);
+            return self::detalhe(['_auth' => $auth, 'bilhete_id' => $jb_id]);
         }
         catch (BusinessException $e)
         {
+            try
+            {
+                TTransaction::open('permission');
+                self::vendedorConferido($auth['id'], $esperado);
+                TTransaction::close();
+            }
+            catch (Exception $conflito)
+            {
+                TTransaction::rollback();
+                throw $conflito;
+            }
+            throw $e;
+        }
+    }
+
+    private static function respostaRegistro(array $param, int $jb_id, bool $reenvio, ?int $esperado): array
+    {
+        try
+        {
+            $detalhe = self::detalheDaVenda($param['_auth'], $jb_id, $esperado);
+        }
+        catch (BusinessException $e)
+        {
+            if ($e->getCode() === 409) throw $e; // conflito de vendedor: já mantém a pendência
             // A venda já está gravada: erro técnico, para o app manter a pendência.
             throw new RuntimeException($e->getMessage(), 0, $e);
         }

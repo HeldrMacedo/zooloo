@@ -812,3 +812,220 @@ test('descarte: reenvio recusado não encerra a chave; só o descarte barra a re
         }
     });
 });
+
+// ─── B27: vendedor esperado (vínculo do usuário trocado de A para B) ─────────────────────────────
+
+const VE_CONFLITO = 'ligado a outro vendedor';
+
+/** Parâmetros das três chamadas da pendência, com o vendedor que o app gravou como dono. */
+function ve_params(array $v, int $sorteioId, int $modalidadeId, string $chave, $esperado): array
+{
+    $venda = cc_param_venda($v, $sorteioId, $modalidadeId, $chave);
+    $venda['data']['vendedor_esperado'] = $esperado;
+    $plano = ['_auth' => ['id' => $v['usuario_id']], 'chave_idempotencia' => $chave, 'vendedor_esperado' => $esperado];
+    return ['registrar' => $venda, 'porChave' => $plano, 'resolverPendencia' => $plano];
+}
+
+/** Exige o conflito: 409, mensagem sem identificar nenhum dos vendedores. */
+function ve_exigir_conflito(string $metodo, array $param, array $vendedores): void
+{
+    http_response_code(200);
+    try {
+        BilheteRestService::$metodo($param);
+    } catch (BusinessException $e) {
+        assertContainsText(VE_CONFLITO, $e->getMessage(), $metodo);
+        assertSameValue(409, http_response_code(), $metodo);
+        foreach ($vendedores as $v) {
+            assertTrue(strpos($e->getMessage(), (string) $v['vendedor_id']) === false, "{$metodo}: a mensagem não cita vendedor");
+        }
+        return;
+    } finally {
+        http_response_code(200);
+    }
+    throw new RuntimeException("{$metodo}: esperava conflito de vendedor");
+}
+
+function ve_descartes(PDO $pdo, string $chave): int
+{
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM mov_jb_descarte WHERE chave_idempotencia = ?');
+    $stmt->execute([$chave]);
+    return (int) $stmt->fetchColumn();
+}
+
+/** Devolve o usuário ao vendedor A, como o cadastro faria. */
+function ve_voltar(PDO $pdo, array $a, array $b): void
+{
+    $pdo->exec("UPDATE cad_vendedor SET usuario_id = {$b['usuario_id']} WHERE vendedor_id = {$b['vendedor_id']};
+                UPDATE cad_vendedor SET ativo = 'S' WHERE vendedor_id = {$a['vendedor_id']};");
+}
+
+test('vendedor esperado: transferido de A para B, nada é vendido, mostrado nem descartado; de volta a A acha o bilhete único', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $a, array $b) {
+        $mod = fd_modalidade_mb($pdo);
+        $gravada = bi_chave();
+        $perdida = bi_chave();
+        $pGravada = ve_params($a, $sorteioId, $mod, $gravada, $a['vendedor_id']);
+        $pPerdida = ve_params($a, $sorteioId, $mod, $perdida, $a['vendedor_id']);
+        try {
+            $venda = BilheteRestService::registrar($pGravada['registrar']);
+            assertSameValue(false, $venda['reenvio']);
+
+            $pdo->exec(cd_trocar_vinculo_sql($a, $b));
+            foreach ([$pGravada, $pPerdida] as $params) {
+                foreach ($params as $metodo => $param) {
+                    ve_exigir_conflito($metodo, $param, [$a, $b]);
+                }
+            }
+            assertSameValue([1, 0], [bi_qtde_com_chave($pdo, $gravada), bi_qtde_com_chave($pdo, $perdida)]);
+            assertSameValue([0, 0], [ve_descartes($pdo, $gravada), ve_descartes($pdo, $perdida)]);
+
+            ve_voltar($pdo, $a, $b);
+            $reenvio = BilheteRestService::registrar($pGravada['registrar']);
+            assertSameValue([true, $venda['jb_id']], [$reenvio['reenvio'], $reenvio['jb_id']]);
+            assertSameValue($venda['jb_id'], BilheteRestService::porChave($pGravada['porChave'])['jb_id']);
+            assertSameValue('confirmada', BilheteRestService::resolverPendencia($pGravada['resolverPendencia'])['estado']);
+            assertSameValue(1, bi_qtde_com_chave($pdo, $gravada));
+            assertSameValue(['estado' => 'descartada'], BilheteRestService::resolverPendencia($pPerdida['resolverPendencia']));
+        } finally {
+            ve_voltar($pdo, $a, $b);
+        }
+    });
+});
+
+test('vendedor esperado: vínculo que muda durante a espera da trava responde conflito, com e sem bilhete gravado', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $a, array $b) {
+        $mod = fd_modalidade_mb($pdo);
+        foreach (['registrar', 'resolverPendencia'] as $metodo) {
+            foreach ([false, true] as $gravaNaEspera) {
+                $caso = $metodo . ($gravaNaEspera ? ' com bilhete' : ' sem bilhete');
+                $chave = bi_chave();
+                $param = ve_params($a, $sorteioId, $mod, $chave, $a['vendedor_id'])[$metodo] + ['__metodo' => $metodo];
+                $trava = fd_outra_conexao();
+                $trava->exec("SELECT pg_advisory_lock(70003, {$a['vendedor_id']})");
+                $filho = cc_iniciar($param);
+                try {
+                    cc_esperar($pdo, [$filho], 70003, $a['vendedor_id'], 2, 1);
+                    if ($gravaNaEspera) {
+                        $pdo->prepare(
+                            "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, sorteios_quantidade, vendedor_id,
+                                                 bilhete_numero, data_hora, total_bilhete, comissao_valor, chave_idempotencia)
+                             VALUES (?, ?, ?, '0', 1, ?, 999994, now() AT TIME ZONE 'America/Sao_Paulo', 1, 0, ?)"
+                        )->execute([$a['area_id'], $a['coletor_id'], $a['terminal_id'], $a['vendedor_id'], $chave]);
+                    }
+                    $pdo->exec(cd_trocar_vinculo_sql($a, $b));
+                    $trava->exec('SELECT pg_advisory_unlock_all()');
+                    $r = cc_colher($filho);
+                } finally {
+                    cc_encerrar($filho);
+                    $trava->exec('SELECT pg_advisory_unlock_all()');
+                    ve_voltar($pdo, $a, $b);
+                }
+                $gravados = bi_qtde_com_chave($pdo, $chave);
+                $pdo->prepare('DELETE FROM mov_jb WHERE chave_idempotencia = ?')->execute([$chave]); // sem item: a limpeza da extração não o acha
+                assertSameValue([false, 409], [$r['ok'], $r['http'] ?? null], $caso . ' ' . json_encode($r));
+                assertContainsText(VE_CONFLITO, $r['erro'], $caso);
+                assertSameValue($gravaNaEspera ? 1 : 0, $gravados, $caso);
+                assertSameValue(0, ve_descartes($pdo, $chave), $caso);
+            }
+        }
+    });
+});
+
+test('vendedor esperado: vínculo que muda na espera do cadastro (última trava) não vende nem descarta, e o conflito vem antes da versão do app', function () {
+    // Mínima 999 e filho sem versão: sem a ordem certa, a venda responderia "desatualizada" (422).
+    av_com_config(999, null, null, fn () => cc_cenario(function (PDO $pdo, int $sorteioId, array $a, array $b) {
+        foreach (['registrar', 'resolverPendencia'] as $metodo) {
+            $chave = bi_chave();
+            $param = ve_params($a, $sorteioId, fd_modalidade_mb($pdo), $chave, $a['vendedor_id'])[$metodo] + ['__metodo' => $metodo];
+            $outra = fd_outra_conexao();
+            $pid = (int) $outra->query('SELECT pg_backend_pid()')->fetchColumn();
+            $outra->beginTransaction();
+            $outra->exec(cd_trocar_vinculo_sql($a, $b)); // sem commit: o filho para no FOR SHARE do vendedor
+            $filho = cc_iniciar($param);
+            try {
+                $limite = microtime(true) + 30;
+                while (!$pdo->query("SELECT 1 FROM pg_stat_activity WHERE {$pid} = ANY(pg_blocking_pids(pid))")->fetchColumn()) {
+                    assertTrue(proc_get_status($filho['proc'])['running'], "{$metodo}: terminou sem esperar o cadastro");
+                    assertTrue(microtime(true) < $limite, "{$metodo}: não chegou à trava do cadastro");
+                    usleep(50_000);
+                }
+                $outra->commit();
+                $r = cc_colher($filho);
+            } finally {
+                cc_encerrar($filho);
+                if ($outra->inTransaction()) {
+                    $outra->rollBack();
+                }
+                ve_voltar($pdo, $a, $b);
+            }
+            assertSameValue([false, 409], [$r['ok'], $r['http'] ?? null], $metodo . ' ' . json_encode($r));
+            assertSameValue([0, 0], [bi_qtde_com_chave($pdo, $chave), ve_descartes($pdo, $chave)], $metodo);
+        }
+    }));
+});
+
+test('vendedor esperado: vínculo que muda depois do commit responde conflito e o bilhete fica em A', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $a, array $b) {
+        $chave = 'troca-' . bin2hex(random_bytes(8));
+        $param = ve_params($a, $sorteioId, fd_modalidade_mb($pdo), $chave, $a['vendedor_id'])['registrar'];
+        $pdo->exec(
+            "CREATE OR REPLACE FUNCTION tst_troca_vinculo() RETURNS trigger LANGUAGE plpgsql AS \$\$
+             BEGIN " . cd_trocar_vinculo_sql($a, $b) . " RETURN NEW; END \$\$;
+             CREATE TRIGGER tst_troca AFTER INSERT ON mov_jb FOR EACH ROW
+             WHEN (NEW.chave_idempotencia LIKE 'troca-%') EXECUTE FUNCTION tst_troca_vinculo()"
+        );
+        try {
+            ve_exigir_conflito('registrar', $param, [$a, $b]);
+        } finally {
+            $pdo->exec('DROP TRIGGER IF EXISTS tst_troca ON mov_jb; DROP FUNCTION IF EXISTS tst_troca_vinculo()');
+            ve_voltar($pdo, $a, $b);
+        }
+        $reenvio = BilheteRestService::registrar($param);
+        assertSameValue(true, $reenvio['reenvio']);
+        assertSameValue(1, bi_qtde_com_chave($pdo, $chave));
+    });
+});
+
+test('vendedor esperado: pedido antigo, sem o campo, continua valendo pelo vendedor autenticado', function () {
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $a, array $b) {
+        $chave = bi_chave();
+        $venda = BilheteRestService::registrar(cc_param_venda($a, $sorteioId, fd_modalidade_mb($pdo), $chave));
+        try {
+            $pdo->exec(cd_trocar_vinculo_sql($a, $b));
+            assertSameValue(null, BilheteRestService::porChave(['_auth' => ['id' => $a['usuario_id']], 'chave_idempotencia' => $chave]));
+            assertSameValue(['estado' => 'descartada'], cd_resolver($a, $chave)); // limite conhecido do app antigo
+        } finally {
+            ve_voltar($pdo, $a, $b);
+        }
+        assertSameValue($venda['jb_id'], cd_resolver($a, $chave)['bilhete']['jb_id']);
+    });
+});
+
+test('vendedor esperado: valor malformado é recusado, nunca tratado como ausente', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $v = fx_vendedor($pdo);
+        $v += ['terminal_id' => bm_terminal($pdo, $v)];
+        $chave = bi_chave();
+        foreach (['', 'abc', 0, -1, 1.5, false, true, [1], '99999999999999999999'] as $valor) {
+            foreach (ve_params($v, $sorteioId, fd_modalidade_mb($pdo), $chave, $valor) as $metodo => $param) {
+                assertThrows(fn () => BilheteRestService::$metodo($param), 'vendedor_esperado inválido');
+            }
+        }
+        assertSameValue([0, 0], [bi_qtde_com_chave($pdo, $chave), ve_descartes($pdo, $chave)]);
+        // Texto numérico é aceito como o inteiro.
+        $ok = ve_params($v, $sorteioId, fd_modalidade_mb($pdo), $chave, (string) $v['vendedor_id']);
+        assertSameValue(false, BilheteRestService::registrar($ok['registrar'])['reenvio']);
+    });
+});
+
+// ─── B26: descarte sem prazo ─────────────────────────────────────────────────────────────────────
+
+test('descarte: chave descartada há anos continua recusada (sem expurgo)', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $chave = bi_chave();
+        cd_resolver(fx_vendedor($pdo), $chave);
+        $pdo->prepare("UPDATE mov_jb_descarte SET descartado_em = '2000-01-01' WHERE chave_idempotencia = ?")->execute([$chave]);
+        assertThrows(fn () => bi_vender($pdo, $sorteioId, $chave), 'Esta venda foi descartada');
+        assertSameValue(0, bi_qtde_com_chave($pdo, $chave));
+    });
+});

@@ -318,6 +318,10 @@ Conferido em 2026-12-23: seed `applications.sql` + todas as migrations nessa ord
   descartada e `registrar` a recusa. **Aplicar antes de publicar o código**: sem a tabela, todo
   `registrar` com chave falha. Idempotente; aplicada em `applications` e `teste` em 2026-12-21.
   Já incluída em `applications.sql`.
+  **Sem expurgo** (B26, decisão de 2026-12-23): apagar uma linha permitiria que a chave descartada voltasse a
+  vender, e o app guarda a pendência sem prazo. Custo medido: cerca de 170 bytes por descarte com o índice
+  (100 mil linhas, 17 MB); a consulta usa a PK. Reavaliar só se passar de 10 milhões de linhas (1,7 GB), e
+  antes disso app e servidor precisam recusar chave mais velha que um prazo acordado.
 
 - `app/migrations/2026-12-23_zera_ganhou_premio_total.sql` — B58, reapuração: `func_trg_mv_sorteio_regular`,
   `func_trg_mv_sorteio_qui_sen` e `func_trg_mv_sorteio_lotinha` passam a zerar

@@ -60,7 +60,7 @@ try {
     $r = BilheteRestService::registrar($param);
     $saida = ['ok' => true, 'jb_id' => $r['jb_id'], 'bilhete_numero' => $r['bilhete_numero'], 'reenvio' => $r['reenvio'], 'resposta' => $r];
 } catch (Throwable $e) {
-    $saida = ['ok' => false, 'erro' => $e->getMessage()];
+    $saida = ['ok' => false, 'erro' => $e->getMessage(), 'http' => http_response_code()];
 }
 
 echo json_encode($saida) . PHP_EOL;

@@ -59,11 +59,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] [B25](active/2026-12-22-dt-repeticao.md) **Repetir não recupera "por cada" nem o valor digitado (CR-09/10).** `mov_jb_sorteio` não guarda
       a opção; o item volta rateado com o total das colocações (avisa só se passar do limite por palpite).
       Guardar `rateado` exige o app estimar "por cada" no carrinho (`utils/repeticao.ts`) antes.
-- [ ] [B26](active/2026-12-22-dt-pendencia.md) **`mov_jb_descarte` cresce sem expurgo (CR-07).** Uma linha por venda descartada.
-- [ ] [B27](active/2026-12-22-dt-pendencia.md) **Pendência não sabe de qual vendedor é (CR-07).** A chave vale por vendedor. Se o usuário for
-      transferido para outro vendedor entre a venda sem resposta e o `resolverPendencia`, a resposta é
-      `descartada` mesmo com o bilhete gravado no vendedor anterior (o mesmo já vale para `porChave` e
-      o reenvio). O app já guarda o vendedor. Falta enviá-lo e validá-lo no servidor.
+- [ ] B84 **`vendedor_esperado` ainda é opcional (B27, 2026-12-23).** O servidor confere o campo, mas o app atual
+      não o envia: sem ele, usuário transferido ainda pode descartar em outro vendedor uma chave já vendida.
+      Quando o APK do A15 (`../app-zooloo`) for publicado, subir `cfg_parametros.app_versao_minima` para ele. Isso
+      cobre a venda nova; `porChave` e `resolverPendencia` não checam versão. Depois que não houver APK antigo
+      com pendência, tornar o campo obrigatório nos três métodos.
 
 - [ ] [B29](active/2026-12-22-dt-cartelas.md) **Apuração da cartela lê os multiplicadores vigentes (CR-05, 2026-12-21).** A trigger
   `func_trg_mv_sorteio_qui_sen` decide a 2ª e a 3ª faixa por `cad_modalidade.multiplicador_colocacao_0N > 0`
