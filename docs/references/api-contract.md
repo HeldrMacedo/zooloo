@@ -354,8 +354,8 @@ travas, a última vez com o cadastro do vendedor travado até o commit e antes d
 - Valor malformado (texto não numérico, zero, booleano, fração): 422 `vendedor_esperado inválido`. Texto
   numérico é aceito.
 - **Sem o campo** (ou `null`) vale o comportamento anterior: a chave é procurada no vendedor autenticado, sem
-  proteção contra a troca de vínculo. É o caso do app atual, que consulta `VendedorRestService::me` só antes de reenviar ou resolver, não no primeiro envio.
-- **Versão mínima:** o primeiro APK que envia o campo é o do plano A15 do app. Ao publicá-lo, subir
+  proteção contra a troca de vínculo. É o caso dos APKs anteriores ao A15 do app, que consultam `VendedorRestService::me` só antes de reenviar ou resolver, não no primeiro envio.
+- **Versão mínima:** o app envia o campo desde 2026-12-23 (plano A15), ainda sem APK publicado. Ao publicá-lo, subir
   `cfg_parametros.app_versao_minima` para o `versionCode` dele. Isso bloqueia só a venda nova dos APKs antigos;
   consulta e descarte não checam versão (B84 no `tech-debt.md`).
 
