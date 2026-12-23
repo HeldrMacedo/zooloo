@@ -56,7 +56,7 @@ class PremioRestService
             $vendedor = self::getVendedor($usuario_id);
             $comprovante = PagamentoPremio::pagar(
                 TTransaction::get(), $jb_id, (int) $vendedor->vendedor_id, (int) $usuario_id, $chave,
-                self::agora()->format('Y-m-d H:i:s'), self::podePagar($vendedor),
+                self::agora()->format('Y-m-d H:i:s'), true,
                 $param['versao_pagamento'] ?? null
             );
             TTransaction::close();

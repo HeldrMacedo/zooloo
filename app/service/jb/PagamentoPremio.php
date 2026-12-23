@@ -124,15 +124,16 @@ class PagamentoPremio
      * Paga os itens premiados, não pagos e no prazo. Reenvio com a mesma chave devolve o
      * comprovante gravado (`reenvio: true`) sem revalidar. `$agora` = `Y-m-d H:i:s` em São Paulo.
      * Chamar dentro de transação: o `FOR UPDATE` no mov_jb serializa pagamentos do mesmo bilhete.
-     * `$pode_pagar = false` (vendedor do app sem a permissão) recusa pagamento novo; o reenvio de
-     * um pagamento já feito continua devolvendo o comprovante.
+     * `$exigir_permissao` (app) recusa pagamento novo de quem não tem `cad_vendedor.pode_pagar`, lido
+     * sob a trava do bilhete; o reenvio de um pagamento já feito continua devolvendo o comprovante. O
+     * painel paga por qualquer vendedor.
      * `$versao` = `versao_pagamento` da consulta que o operador confirmou: sob as travas, se o
      * que seria pago agora já não é o que ele viu, recusa antes do UPDATE. Ausente é aceito só no
      * modo compatível (`PAGAMENTO_EXIGE_VERSAO=0`) (`$exigir` null = `exigeVersao()`).
      */
     public static function pagar(
         PDO $conn, int $jb_id, int $vendedor_id, int $usuario_id, $chave, string $agora,
-        bool $pode_pagar = true, $versao = null, ?bool $exigir = null
+        bool $exigir_permissao = false, $versao = null, ?bool $exigir = null
     ): array
     {
         if (!$conn->inTransaction())
@@ -151,7 +152,7 @@ class PagamentoPremio
         }
         // Só pagamento novo olha a versão: o reenvio de chave já paga devolve o comprovante acima.
         $versao = self::validarVersao($versao);
-        if (!$pode_pagar) throw new BusinessException(self::SEM_PERMISSAO);
+        if ($exigir_permissao) self::exigirPermissao($conn, $vendedor_id, $usuario_id);
 
         // O pagamento entra no caixa do dia (`pago_em`): mesmo lock e mesma trava da venda, para não
         // mudar um dia já fechado. Ver FechamentoDia.
@@ -162,7 +163,7 @@ class PagamentoPremio
         }
 
         // Espera uma correção de resultado em andamento antes de ler os ganhadores. Mesma ordem de
-        // travas do ResultadoGravacao::exigirSemPremioPago, para não haver deadlock.
+        // travas do ResultadoGravacao::travarItens, para não haver deadlock.
         $conn->prepare('SELECT 1 FROM mov_jb_sorteio WHERE jb_id = :jb ORDER BY jb_sorteio_id FOR UPDATE')
              ->execute([':jb' => $jb_id]);
 
@@ -202,6 +203,17 @@ class PagamentoPremio
         }
 
         return self::comprovante($conn, $jb, $chave, false);
+    }
+
+    /** `FOR SHARE`: uma revogação ou vale para este pagamento ou espera o commit dele. */
+    private static function exigirPermissao(PDO $conn, int $vendedor_id, int $usuario_id): void
+    {
+        $stmt = $conn->prepare(
+            "SELECT 1 FROM cad_vendedor
+              WHERE vendedor_id = :vid AND usuario_id = :usuario AND ativo = 'S' AND pode_pagar = 'S' FOR SHARE"
+        );
+        $stmt->execute([':vid' => $vendedor_id, ':usuario' => $usuario_id]);
+        if (!$stmt->fetchColumn()) throw new BusinessException(self::SEM_PERMISSAO);
     }
 
     private static function bilhete(PDO $conn, int $jb_id, int $vendedor_id, bool $travar): array

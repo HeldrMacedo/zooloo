@@ -135,6 +135,9 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] B81 **Apuração instantânea em banco recém-criado leva minutos** (B38, 2026-12-23): sem linhas em
       `mov_jb_sort_palpite` o planejador estima 1 linha e escolhe nested loop. O seed contorna com 8 bilhetes
       e `ANALYZE`. Uma banca nova pode sentir o mesmo até o primeiro `ANALYZE`; medir antes de publicar.
+- [ ] B83 **Recusas de corrida não conferidas no aparelho** (B70/B67/B71, 2026-12-23): o backend foi testado por
+      REST e pelo painel. Falta conferir no app, com um vendedor do próprio terminal, que o sorteio com
+      resultado lançado some da lista e que as recusas de venda e de pagamento aparecem legíveis.
 - [ ] [B41](active/2026-12-22-dt-financeiro.md) **Pagamento sem `pago_em` (histórico) conta no dia da venda (CR-12, 2026-12-21).** Vale para
       `CaixaResumo`, `Coleta` e `GeralFinanceiroList` (que antes o omitia, como o legado). O legado
       Java não conta esses pagamentos; sem pagador conhecido, o painel os mostra na linha `BANCA`.
@@ -235,11 +238,6 @@ Não mudam sem resposta do negócio.
       original, mas nome do vendedor e descrição da extração vêm do cadastro atual (mudam se
       editados). Se o negócio exigir comprovante imutável, gravar os dados do comprovante no
       pagamento.
-- [ ] [B67](active/2026-12-22-dt-concorrencia.md) **`pode_pagar` do vendedor é lido antes das travas de `PagamentoPremio::pagar`:** o REST carrega a
-      permissão fora da transação e repassa o booleano. Se um administrador a revoga enquanto o
-      pagamento espera a trava do bilhete, ele ainda paga. Reler `cad_vendedor.pode_pagar` dentro da
-      transação (depois do reconhecimento do reenvio), preservando o painel (que ignora a flag), com
-      teste de duas conexões. Anterior ao CR-04; achado da revisão Codex de 2026-12-21.
 - [ ] [B68](active/2026-12-22-dt-desempenho.md) **Vendas do mesmo vendedor entram em fila até o commit (B1/CR-01).** A trava
       `pg_advisory_xact_lock(70003, vendedor_id)` é pega depois do lock do fechamento e antes das
       validações (a releitura da chave e as regras valem para o estado já confirmado) e segurada até o
@@ -250,15 +248,3 @@ Não mudam sem resposta do negócio.
 - [ ] [B69](active/2026-12-22-dt-desempenho.md) **`MovJbSortPalpite` ainda usa `IDPOLICY = max` (B1/CR-01).** A trigger grava
       `mov_jb_sort_palpite` pela sequência; o model só é usado em leitura/testes. Trocar para `serial`
       se algum código passar a gravar por ele.
-- [ ] [B70](active/2026-12-22-dt-concorrencia.md) **Venda × lançamento de resultado no mesmo sorteio (achado da revisão Codex de B1, anterior ao CR-01).**
-      `registrar` valida o sorteio aberto e grava os itens sem travar a linha de `mov_sorteio`;
-      `ResultadoGravacao` usa `FOR NO KEY UPDATE`, que não conflita com o `FOR KEY SHARE` da FK dos itens.
-      Um resultado lançado e apurado entre a validação e o commit da venda deixa item novo num sorteio já
-      encerrado e fora da apuração. Travar o sorteio com `FOR SHARE` (ordem de `sorteio_id`) na venda, ou
-      reapurar no commit, com teste de duas conexões. Acompanhar em dt-concorrencia.
-- [ ] [B71](active/2026-12-22-dt-concorrencia.md) **Cadastro do vendedor lido antes de esperas dentro da venda (achado da revisão Codex de B1).**
-      `registrar` relê o vendedor depois das travas de fechamento e de venda, mas a edição de cartela
-      (`TRAVA_BANCA`) ainda é esperada depois; desativar o vendedor ou reduzir `limite_venda` nesse
-      intervalo não vale para a venda em curso (vale para a seguinte). Mesmo comportamento de qualquer
-      leitura em READ COMMITTED; se o negócio exigir, `SELECT ... FOR SHARE` do vendedor depois de todas as
-      travas, com teste de duas conexões.

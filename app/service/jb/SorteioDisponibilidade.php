@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Regra única de "sorteio vendável": aberto, extração ativa e ligada (ativa) à área, e
+ * Regra única de "sorteio vendável": aberto, sem resultado lançado, extração ativa e ligada (ativa) à área, e
  * data_sorteio + hora_limite ainda no futuro em America/Sao_Paulo.
  * Usada pela listagem (SorteioRestService::abertos/datas) e pela venda
  * (BilheteRestService::validarSorteioAberto) para as três nunca divergirem.
@@ -10,7 +10,8 @@
  */
 final class SorteioDisponibilidade
 {
-    private const AGORA_SP = "(NOW() AT TIME ZONE 'America/Sao_Paulo')";
+    /** Instante da consulta, não o início da transação (`NOW()`): a venda pode ter esperado uma trava. */
+    private const AGORA_SP = "(statement_timestamp() AT TIME ZONE 'America/Sao_Paulo')";
 
     private static function fromVendavel(): string
     {
@@ -21,6 +22,7 @@ final class SorteioDisponibilidade
              AND ae.area_id = :area_id
              AND ae.ativo = true
            WHERE ms.situacao = 'A'
+             AND trim(COALESCE(ms.numeros_sorteados, '')) = ''
              AND e.ativo = 'S'
              AND (ms.data_sorteio + e.hora_limite) > " . self::AGORA_SP;
     }

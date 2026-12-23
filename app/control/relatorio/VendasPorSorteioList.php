@@ -247,8 +247,8 @@ class VendasPorSorteioList extends TPage
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
-            // Relê e trava o sorteio (mesma trava e ordem do ResultadoGravacao::travar, sem segurar a
-            // venda): quem encerrou em outra conexão já foi confirmado. Duplicidade em paralelo cai no
+            // Relê e trava o sorteio (mesma trava e ordem do ResultadoGravacao::travar; espera as vendas
+            // em gravação): quem encerrou em outra conexão já foi confirmado. Duplicidade em paralelo cai no
             // índice único uq_mov_sorteio_aberto_extracao_data (23505 abaixo).
             $conn->prepare("SELECT 1 FROM mov_sorteio WHERE sorteio_id = :id FOR NO KEY UPDATE")->execute([':id' => $sorteio_id]);
 

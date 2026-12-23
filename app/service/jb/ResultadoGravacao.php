@@ -15,7 +15,8 @@ final class ResultadoGravacao
     /**
      * Carrega o sorteio já travado até o fim da transação. Sem a trava, o store() de quem leu antes
      * devolveria um sorteio encerrado por outro usuário para aberto (o TRecord grava todos os campos).
-     * NO KEY: não segura a venda, que só referencia o sorteio pela chave.
+     * Conflita com o `FOR SHARE` da venda (BilheteRestService::travarSorteios): espera as vendas em
+     * gravação, para apurar os itens delas, e segura as novas até o commit.
      */
     public static function travar($sorteio_id): MovSorteio
     {
@@ -31,8 +32,11 @@ final class ResultadoGravacao
     public static function numeros(string $acao, MovSorteio $sorteio, string $numeros, string $classe, string $motivo = ''): void
     {
         $antes = (string) $sorteio->numeros_sorteados;
-        if ($antes !== '' && $numeros !== $antes) {
-            self::exigirSemPremioPago((int) $sorteio->sorteio_id);
+        if ($numeros !== $antes) {
+            $pago = self::travarItens((int) $sorteio->sorteio_id);
+            if ($antes !== '' && $pago) {
+                throw new BusinessException(self::PREMIO_PAGO);
+            }
         }
         $sorteio->numeros_sorteados = $numeros;
         $sorteio->store();
@@ -47,19 +51,18 @@ final class ResultadoGravacao
     }
 
     /**
-     * O FOR UPDATE espera um pagamento em andamento. PagamentoPremio::pagar trava as mesmas linhas na
-     * mesma ordem (jb_sorteio_id), para não haver deadlock. Olha `sorteado_pago`, não `pago_em`:
-     * pagamentos antigos ficaram sem data.
+     * Trava os itens do sorteio e diz se algum já foi pago. O FOR UPDATE espera um pagamento em
+     * andamento. PagamentoPremio::pagar trava as mesmas linhas na mesma ordem (jb_sorteio_id), e a trigger
+     * de apuração as muda sem ordem: travar antes evita o deadlock também no primeiro lançamento. Olha
+     * `sorteado_pago`, não `pago_em`: pagamentos antigos ficaram sem data.
      */
-    private static function exigirSemPremioPago(int $sorteio_id): void
+    private static function travarItens(int $sorteio_id): bool
     {
         $stmt = TTransaction::get()->prepare(
             'SELECT sorteado_pago FROM mov_jb_sorteio WHERE sorteio_id = :id ORDER BY jb_sorteio_id FOR UPDATE'
         );
         $stmt->execute([':id' => $sorteio_id]);
-        if (in_array('S', $stmt->fetchAll(PDO::FETCH_COLUMN), true)) {
-            throw new BusinessException(self::PREMIO_PAGO);
-        }
+        return in_array('S', $stmt->fetchAll(PDO::FETCH_COLUMN), true);
     }
 
     /** system_change_log (conexão `log`), no formato do DescarregoList::registrarLog. */

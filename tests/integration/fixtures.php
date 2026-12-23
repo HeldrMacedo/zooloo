@@ -246,17 +246,22 @@ function fx_apagar_sobras(PDO $pdo): void
 }
 
 /**
- * Roda $fn($acertar) com o now() do banco parado; $acertar('2030-01-10 14:00:00') muda o instante
- * (horário de São Paulo). Vale para o SQL e as triggers das conexões abertas dentro de $fn: um now()
- * em outro schema passa na frente do pg_catalog pelo search_path. O date() do PHP não muda.
+ * Roda $fn($acertar) com o now() e o statement_timestamp() do banco parados;
+ * $acertar('2030-01-10 14:00:00') muda o instante (horário de São Paulo). Vale para o SQL e as triggers
+ * das conexões abertas dentro de $fn: funções em outro schema passam na frente do pg_catalog pelo
+ * search_path. O date() do PHP não muda.
  */
 function fx_com_relogio(PDO $pdo, callable $fn): void
 {
     $antes = getenv('PGOPTIONS');
-    $acertar = fn (string $instante) => $pdo->exec(
-        "CREATE OR REPLACE FUNCTION relogio_teste.now() RETURNS timestamptz LANGUAGE sql STABLE
-         AS \$f\$ SELECT timestamp " . $pdo->quote($instante) . " AT TIME ZONE 'America/Sao_Paulo' \$f\$"
-    );
+    $acertar = function (string $instante) use ($pdo): void {
+        foreach (['now', 'statement_timestamp'] as $funcao) {
+            $pdo->exec(
+                "CREATE OR REPLACE FUNCTION relogio_teste.{$funcao}() RETURNS timestamptz LANGUAGE sql STABLE
+                 AS \$f\$ SELECT timestamp " . $pdo->quote($instante) . " AT TIME ZONE 'America/Sao_Paulo' \$f\$"
+            );
+        }
+    };
     $pdo->exec('CREATE SCHEMA relogio_teste');
     try {
         putenv('PGOPTIONS=-c search_path=relogio_teste,pg_catalog,public');

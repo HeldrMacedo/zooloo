@@ -321,7 +321,7 @@ class PremiacaoList extends TPage
                 (int) TSession::getValue('userid'),
                 'web-' . bin2hex(random_bytes(12)),
                 (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d H:i:s'),
-                true,
+                false,
                 (string) ($param['versao_pagamento'] ?? ''),
                 true
             );

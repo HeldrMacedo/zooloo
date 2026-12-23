@@ -130,6 +130,9 @@ Vale para o JB (`ResultadoForm`) e para Quininha, Seninha e Lotinha (`*Resultado
 prêmio pago e log). Quem apura os ganhadores são as triggers de `mov_sorteio`.
 
 - **Quando:** só a partir de `data_sorteio + hora_sorteio`, no horário de America/Sao_Paulo.
+- **Venda:** sorteio com números lançados não vende nem aparece no app, mesmo ainda aberto; limpar o
+  resultado libera de novo, se a hora limite não passou. O lançamento espera as vendas em gravação e as
+  apura (decisão da banca, 2026-12-23).
 - **JB:** exatamente `cad_extracao.premiacao_maxima` milhares de 4 dígitos, como no legado.
 - **Loterias:** 5, 6 ou 15 dezenas distintas de 2 dígitos, de 01 até a maior `qtd_dezenas_grade` das
   modalidades da banca (`Modalidade::gradeDaBanca`). Repetida daria prêmio errado: a trigger compara
@@ -225,6 +228,10 @@ aplicam ao app. Regra em `app/service/jb/PosVenda.php` e `PagamentoPremio.php`.
   `pode_reimprimir_sort_pago`, premiado ainda não pago só com `pode_reimprimir_sort_naopg`. Bilhete
   sem prêmio só depende de `pode_reimprimir`.
 - **Pagar** pelo app só com `pode_pagar = 'S'` (NULL = não). O painel paga por qualquer vendedor.
+- **Mudança de cadastro vale na hora** (decisão da banca, 2026-12-23): desativar o vendedor, reduzir o
+  `limite_venda` ou tirar `pode_pagar` atinge também a venda que ainda espera sua vez e o pagamento que
+  ainda espera o bilhete. Passada essa espera, o cadastro fica travado e quem o salva aguarda a venda ou o
+  pagamento terminar.
 
 ## Venda antecipada
 
@@ -232,10 +239,10 @@ O vendedor pode apostar em sorteios de hoje ou de datas futuras (escolhe a data 
 no app). Um bilhete pode ter sorteios de várias datas: cada sorteio é validado e gravado com a
 própria data. Cada extração ativa e não instantânea mantém **7 sorteios
 abertos**, só nos dias da semana configurados (ex.: só sábado → 7 sábados seguidos), todos com a
-hora limite cadastrada na extração. Ao lançar o resultado de um, nasce outro no próximo dia válido.
+hora limite cadastrada na extração. Ao encerrar um, nasce outro no próximo dia válido.
 
-Um sorteio é **vendável** enquanto `data_sorteio + hora_limite` estiver no futuro (horário de
-Brasília) e a extração estiver ativa e ligada à área do vendedor. A mesma regra vale para listar
+Um sorteio é **vendável** enquanto estiver aberto e sem resultado lançado, `data_sorteio +
+hora_limite` estiver no futuro (horário de Brasília) e a extração estiver ativa e ligada à área do vendedor. A mesma regra vale para listar
 e para registrar a venda (`SorteioDisponibilidade`). No painel, mover um sorteio para uma data em
 que a extração já tem outro aberto é bloqueado. Detalhes técnicos:
 [schema-banco.md](../references/schema-banco.md),

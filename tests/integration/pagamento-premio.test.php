@@ -61,7 +61,7 @@ function pp_pagar(PDO $pdo, array $bilhete, string $chave, ?string $agora = null
     $v = fx_vendedor($pdo);
     // Como o app e o painel: confirma a versão da consulta feita agora (null se nada a pagar).
     $versao = PagamentoPremio::situacao($pdo, $bilhete['jb_id'], $v['vendedor_id'], fx_hoje())['versao_pagamento'];
-    return pp_tx($pdo, fn () => PagamentoPremio::pagar($pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora(), true, $versao));
+    return pp_tx($pdo, fn () => PagamentoPremio::pagar($pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora(), false, $versao));
 }
 
 test('pagamento de prêmio: situacao lista os premiados e o total a pagar', function () {
@@ -377,7 +377,7 @@ function pp_pagar_versao(PDO $pdo, array $bilhete, string $chave, ?string $versa
 {
     $v = fx_vendedor($pdo);
     return pp_tx($pdo, fn () => PagamentoPremio::pagar(
-        $pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora(), true, $versao, $exigir
+        $pdo, $bilhete['jb_id'], $v['vendedor_id'], $v['usuario_id'], $chave, $agora ?? pp_agora(), false, $versao, $exigir
     ));
 }
 

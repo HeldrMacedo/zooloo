@@ -35,9 +35,8 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
 
-Segurança, reprodução do schema e testes com CI concluídos em 23/12. Seguir por corridas de venda e pagamento. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
+Segurança, reprodução do schema, testes com CI e corridas de venda e pagamento concluídos em 23/12. Seguir por identidade do vendedor e descarte. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
 
-- **P0** [Venda, resultado e autorização de pagamento](active/2026-12-22-dt-concorrencia.md) — B70, B67, B71
 - **P0** [Identidade do vendedor e descarte idempotente](active/2026-12-22-dt-pendencia.md) — B27, B26
 - **P0** [Integridade do sorteio e data operacional](active/2026-12-22-dt-resultados.md) — B57, B59, B28, B58
 - **P1** [Preservar a intenção da aposta repetida](active/2026-12-22-dt-repeticao.md) — B25
@@ -60,6 +59,8 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-concorrencia](completed/2026-12-22-dt-concorrencia.md) — B67, B70, B71: venda trava sorteios e
+  cadastro antes de validar, `pode_pagar` relido na transação, sorteio com resultado lançado não vende
 - [2026-12-22-dt-testes](completed/2026-12-22-dt-testes.md) — B36–B40, B43: CI de PR com banco do zero
   (`seed.sql`), PHPStan no `composer check`, suíte que se recupera de interrupção, gate de 90% em 61 arquivos
 - [2026-12-22-dt-schema](completed/2026-12-22-dt-schema.md) — B01: `scripts/exportar-schema.sh`,

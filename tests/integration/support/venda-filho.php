@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use Adianti\Database\TTransaction;
+
 /**
  * Processo filho dos testes de corrida de venda: roda `BilheteRestService::registrar` com o Adianti
  * real no banco `teste`, numa conexão própria, e imprime uma linha JSON com a resposta ou o erro.
  * `__metodo` (opcional) escolhe a operação: `registrar` (padrão), `cancelar`, `resolverPendencia` (resposta: `{ok, resposta}`) ou
- * `remarcar` (`VendasPorSorteioList::onSalvarData`; resposta: `{ok, saida}` com o JS emitido).
+ * `remarcar` (`VendasPorSorteioList::onSalvarData`; resposta: `{ok, saida}` com o JS emitido),
+ * `pagar` (`PremioRestService`), `encerrar` (`ResultadoGravacao`: `numeros` e encerramento) ou `extracao` (muda `hora_limite`).
  * Uso: php venda-filho.php <base64(json do $param)>
  */
 
@@ -33,6 +36,25 @@ try {
     }
     if ($metodo === 'resolverPendencia') {
         echo json_encode(['ok' => true, 'resposta' => BilheteRestService::resolverPendencia($param)]) . PHP_EOL;
+        exit(0);
+    }
+    if ($metodo === 'pagar') {
+        echo json_encode(['ok' => true, 'resposta' => PremioRestService::pagar($param)]) . PHP_EOL;
+        exit(0);
+    }
+    if ($metodo === 'encerrar' || $metodo === 'extracao') {
+        TTransaction::open('permission');
+        if ($metodo === 'encerrar') {
+            $sorteio = ResultadoGravacao::travar($param['sorteio_id']);
+            ResultadoGravacao::numeros('Lançar', $sorteio, $param['numeros'], 'teste');
+            ResultadoGravacao::encerrar($sorteio, 'teste');
+        } else {
+            $extracao = new Extracao($param['extracao_id']);
+            $extracao->hora_limite = $param['hora_limite'];
+            $extracao->store();
+        }
+        TTransaction::close();
+        echo json_encode(['ok' => true]) . PHP_EOL;
         exit(0);
     }
     $r = BilheteRestService::registrar($param);

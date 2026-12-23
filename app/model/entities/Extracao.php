@@ -1,6 +1,7 @@
 <?php
 
 use Adianti\Database\TRecord;
+use Adianti\Database\TTransaction;
 
 class Extracao extends TRecord
 {
@@ -32,5 +33,18 @@ class Extracao extends TRecord
         parent::addAttribute('limite_palpite');
 
 
+    }
+
+    /**
+     * A trigger de cad_extracao muda ou apaga vários sorteios abertos de uma vez. Travados aqui em ordem
+     * de id, como na venda (BilheteRestService::travarSorteios), as duas não entram em deadlock.
+     */
+    public function onBeforeStore($object)
+    {
+        if (!empty($object->extracao_id)) {
+            TTransaction::get()->prepare(
+                "SELECT 1 FROM mov_sorteio WHERE extracao_id = :id AND situacao = 'A' ORDER BY sorteio_id FOR NO KEY UPDATE"
+            )->execute([':id' => $object->extracao_id]);
+        }
     }
 }

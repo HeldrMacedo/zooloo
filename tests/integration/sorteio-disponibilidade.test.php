@@ -121,6 +121,18 @@ test('disponibilidade: estaVendavel falso para sorteio encerrado', function () {
     });
 });
 
+test('disponibilidade: sorteio aberto com resultado lançado não vende nem é listado; limpar libera', function () {
+    sd_com_extracao([], function (PDO $pdo, int $id, int $areaId) {
+        $sid = sd_sorteio_na_data($pdo, $id, fx_hoje(1));
+        $listado = fn () => in_array($sid, sd_ids_da_extracao(SorteioDisponibilidade::listarAbertos($pdo, $areaId, fx_hoje(1)), $id), true);
+        foreach (['1111,2222,3333,4444,5555' => false, '' => true] as $numeros => $vendavel) {
+            $pdo->prepare('UPDATE mov_sorteio SET numeros_sorteados = ? WHERE sorteio_id = ?')->execute([$numeros, $sid]);
+            assertSameValue($vendavel, SorteioDisponibilidade::estaVendavel($pdo, $sid, $areaId));
+            assertSameValue($vendavel, $listado());
+        }
+    });
+});
+
 test('disponibilidade: estaVendavel falso para data passada com situacao A', function () {
     sd_com_extracao([], function (PDO $pdo, int $id, int $areaId) {
         $sid = sd_inserir_sorteio($pdo, $id, fx_hoje(-1), 9001);

@@ -6,7 +6,7 @@ A (sólido, testado, documentado) a D (frágil, sem teste ou sem versionamento).
 | Área | Nota | Por quê | Próximo passo |
 |---|---|---|---|
 | Auth REST / JWT | A- | Rotação, replay detection, rate limit, terminal conferido na renovação, segredos por ambiente, testes | Rotacionar segredos no ambiente publicado |
-| REST de aposta (Bilhete/Sorteio/Modalidade) | B+ | Contrato e validação; `SorteioRestService` e `SorteioDisponibilidade` com integração no banco `teste` e gate de 90% | Concorrência do `registrar` em processos separados (CR-01, 2026-12-21: IDs entre vendedores, número diário, chave igual, fechamento, migration das sequências); descarte × venda nas duas ordens e repetição fiel (CR-07/09/10, 2026-12-21); faltam venda × resultado e venda × edição de cartela (tech-debt) |
+| REST de aposta (Bilhete/Sorteio/Modalidade) | B+ | Contrato e validação; `SorteioRestService` e `SorteioDisponibilidade` com integração no banco `teste` e gate de 90% | Concorrência do `registrar` em processos separados (CR-01, 2026-12-21: IDs entre vendedores, número diário, chave igual, fechamento, migration das sequências); descarte × venda nas duas ordens e repetição fiel (CR-07/09/10, 2026-12-21); venda × resultado, × cadastro do vendedor e × edição da extração (B70/B71, 2026-12-23); falta venda × edição de cartela (dt-cartelas) |
 | Cadastros | B- | Esqueleto completo; vários "parcial" na paridade | Fechar gaps do comparativo §1 |
 | Resultado / premiação | C+ | Geração de sorteios testada; schema e triggers versionados em `docs/generated/schema.sql` e conferidos por teste (B01, 2026-12-23) | Integração da apuração |
 | Descarrego | B | Paridade com o legado (2026-12-05); 36 testes de integração no banco `teste` | Validar contagem/PDF no navegador |

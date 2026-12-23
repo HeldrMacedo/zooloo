@@ -85,10 +85,6 @@ class BilheteRestService
             // venda nova e as regras (sorteio aberto, limites) valem para o estado já confirmado.
             self::travarVendasDoVendedor((int) $vendedor->vendedor_id);
 
-            // Um único instante local (depois das esperas) para o dia fechado, o número e a gravação.
-            $agora = date('Y-m-d H:i:s');
-            $dia   = substr($agora, 0, 10);
-
             $jb_existente = $chave !== null ? self::bilhetePorChave((int) $vendedor->vendedor_id, $chave) : null;
             if ($jb_existente)
             {
@@ -101,6 +97,16 @@ class BilheteRestService
             {
                 throw new BusinessException('Esta venda foi descartada e não pode mais ser gravada. Monte a aposta de novo.');
             }
+
+            // Últimas esperas da venda nova, antes de qualquer validação e até o commit. Ordem única das
+            // travas: fechamento, vendas do vendedor, cartelas, sorteios, vendedor.
+            self::travarCartelas($jogos);
+            self::travarSorteios($jogos);
+            self::travarCadastroDoVendedor((int) $vendedor->vendedor_id);
+
+            // Um único instante local (depois das esperas) para o dia fechado, o número e a gravação.
+            $agora = date('Y-m-d H:i:s');
+            $dia   = substr($agora, 0, 10);
 
             // Só venda nova: o reenvio acima já devolveu o bilhete gravado, mesmo que a versão mínima
             // tenha subido depois. APK abaixo da mínima do painel não vende (o app só antecipa para a UX).
@@ -982,14 +988,6 @@ class BilheteRestService
         }
 
         $cartela   = CartelaDezenas::eh($jogo_info['abreviacao']);
-        if ($cartela)
-        {
-            // Compartilhada entre vendas e exclusiva na edição de cartela (Modalidade::validarFaixasDaBanca):
-            // a edição espera as vendas em curso e a venda relê a configuração já com a edição aplicada.
-            TTransaction::get()->prepare('SELECT pg_advisory_xact_lock_shared(:chave)')
-                ->execute([':chave' => Modalidade::TRAVA_BANCA + (int) $jogo_info['filtro_banca']]);
-            $jogo_info = self::getJogoDaModalidade($modalidade_id);
-        }
         $qtd_max   = $jogo_info['qtd_max_palpites'] !== null ? (int) $jogo_info['qtd_max_palpites'] : null;
         if ($instantaneo)
         {
@@ -1077,6 +1075,7 @@ class BilheteRestService
                JOIN mov_sorteio ms ON ms.sorteio_id = js.sorteio_id
                JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
               WHERE js.jb_id = :jb
+              ORDER BY ms.sorteio_id
                 FOR SHARE OF ms"
         );
         $stmt->execute([':jb' => $jb_id]);
@@ -1098,6 +1097,54 @@ class BilheteRestService
     {
         TTransaction::get()->prepare('SELECT pg_advisory_xact_lock(:ns, :vid)')
             ->execute([':ns' => self::LOCK_NUMERACAO, ':vid' => $vendedor_id]);
+    }
+
+    /**
+     * Compartilhada entre vendas e exclusiva na edição de cartela (Modalidade::validarFaixasDaBanca):
+     * a edição espera as vendas em curso e a venda lê a configuração já com a edição aplicada.
+     */
+    private static function travarCartelas(array $jogos): void
+    {
+        $conn = TTransaction::get();
+        $stmt = $conn->prepare(
+            "SELECT DISTINCT j.filtro_banca FROM cad_modalidade m JOIN int_jogo j ON j.jogo_id = m.jogo_id
+              WHERE m.modalidade_id = ANY(CAST(:ids AS bigint[]))
+                AND upper(trim(j.abreviacao)) IN ('" . implode("', '", CartelaDezenas::SIGLAS) . "')
+              ORDER BY j.filtro_banca"
+        );
+        $stmt->execute([':ids' => self::idsDosJogos($jogos, 'modalidade_id')]);
+        $trava = $conn->prepare('SELECT pg_advisory_xact_lock_shared(:chave)');
+        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $filtro_banca)
+        {
+            $trava->execute([':chave' => Modalidade::TRAVA_BANCA + (int) $filtro_banca]);
+        }
+    }
+
+    /**
+     * `FOR SHARE` conflita com o `FOR NO KEY UPDATE` de ResultadoGravacao::travar: ou o resultado espera
+     * esta venda e apura os itens dela, ou a venda espera o resultado e a validação já vê o sorteio
+     * lançado ou encerrado. Em ordem de id, para duas travas de vários sorteios não se cruzarem.
+     */
+    private static function travarSorteios(array $jogos): void
+    {
+        TTransaction::get()->prepare(
+            'SELECT 1 FROM mov_sorteio WHERE sorteio_id = ANY(CAST(:ids AS bigint[])) ORDER BY sorteio_id FOR SHARE'
+        )->execute([':ids' => self::idsDosJogos($jogos, 'sorteio_id')]);
+    }
+
+    /** Desativação, limite de venda e vínculo mudam antes desta venda (e valem para ela) ou só depois do commit. */
+    private static function travarCadastroDoVendedor(int $vendedor_id): void
+    {
+        TTransaction::get()->prepare('SELECT 1 FROM cad_vendedor WHERE vendedor_id = :vid FOR SHARE')
+            ->execute([':vid' => $vendedor_id]);
+    }
+
+    /** IDs do campo nos jogos, no formato de array do PostgreSQL. Jogo malformado é recusado depois, em `prepararJogo`. */
+    private static function idsDosJogos(array $jogos, string $campo): string
+    {
+        return '{' . implode(',', array_unique(array_map(
+            fn ($jogo) => (int) (is_array($jogo) ? ($jogo[$campo] ?? 0) : 0), $jogos
+        ))) . '}';
     }
 
     private static function chaveDescartada(int $vendedor_id, string $chave): bool

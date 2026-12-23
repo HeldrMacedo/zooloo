@@ -347,6 +347,14 @@ e antes das validações; liberada no commit) e usa o mesmo instante para dia fe
 vendedor se serializam), a chave é relida **antes** de recusar por dia fechado: o retry de uma venda que
 gravou durante a espera devolve o bilhete (`reenvio: true`), também com o dia já fechado. A venda que
 perde a corrida para o fechamento recebe 422 `Dia fechado...` sem nenhuma gravação.
+
+**Resultado e cadastro durante a venda (B70/B71).** Sem mudança de formato. A venda nova pega todas as
+travas antes de validar e as segura até o commit, nesta ordem: fechamento (70001, compartilhado), vendas
+do vendedor (70003), cartelas (`Modalidade::TRAVA_BANCA + filtro_banca`, compartilhado), sorteios
+(`mov_sorteio FOR SHARE`, em ordem de `sorteio_id`) e vendedor (`cad_vendedor FOR SHARE`). Quem grava
+sorteio usa `FOR NO KEY UPDATE`: ou espera a venda e a apura, ou a venda o espera e recebe 422
+`Sorteio N não disponível...`. Desativação, limite de venda menor e hora limite que vence durante a
+espera valem para a venda em curso. O reenvio por chave volta antes dessas travas.
 Política do app (não vende offline, reenvio após timeout):
 `../app-zooloo/docs/design-docs/adr/ADR-001-venda-sem-offline.md`.
 
@@ -528,7 +536,8 @@ linha em `cfg_parametros` = ligado). Vale para a banca toda, não por vendedor.
 
 ### `SorteioRestService::abertos` e `::datas`
 
-Sorteio **vendável** = `situacao = 'A'`, extração ativa e ligada (ativa) à área do vendedor, e
+Sorteio **vendável** = `situacao = 'A'`, sem resultado lançado (`numeros_sorteados` vazio, desde
+2026-12-23: limpar o resultado libera de novo), extração ativa e ligada (ativa) à área do vendedor, e
 `data_sorteio + hora_limite` ainda no futuro em America/Sao_Paulo. Regra única em
 `app/service/jb/SorteioDisponibilidade.php`, também usada por `BilheteRestService::registrar`
 (`validarSorteioAberto`), que recusa com `Sorteio N não disponível para esta área ou já encerrado`.
@@ -597,7 +606,9 @@ Reversão: `PAGAMENTO_EXIGE_VERSAO=0` no ambiente do PHP volta ao modo compatív
 paga, sem conferência), sem deploy de código. Se um dia houver app antigo em campo, usar isso na
 janela de atualização e voltar a exigir depois.
 
-`pode_pagar` vale só para o app: o painel (`PremiacaoList`) paga por qualquer vendedor.
+`pode_pagar` vale só para o app: o painel (`PremiacaoList`) paga por qualquer vendedor. No `pagar` ele é
+lido (`FOR SHARE`, com `ativo` e o vínculo do usuário) depois da espera pelo bilhete: permissão revogada
+nesse meio-tempo recusa o pagamento novo; o reenvio de um pagamento já feito devolve o comprovante.
 `pode_pagar_outro` não se aplica: o vendedor só vê e paga os próprios bilhetes.
 
 Erros 422: `bilhete_id é obrigatório`, `chave_idempotencia é obrigatória`,
