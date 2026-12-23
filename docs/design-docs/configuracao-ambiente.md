@@ -1,0 +1,68 @@
+# Configuração por ambiente e rotação de segredos
+
+`app/config/application.php` lê o ambiente do processo. No Docker local ele vem de `.env`
+(fora do git; modelo em `.env.example`), pelo `env_file` do `docker-compose.yml`.
+
+| Variável | Obrigatória | Efeito |
+|---|---|---|
+| `APP_ENV` | não | `development` ou `test`. Qualquer outro valor, ou ausência, vale **produção** |
+| `APP_SEED` | sim | Chave HMAC (`general.seed`). Sem ela o sistema não inicia |
+| `REST_KEY` | sim | Basic auth legado do `rest.php` (`general.rest_key`). Sem ela o sistema não inicia |
+| `CORS_ALLOWED_ORIGINS` | não | Origens web separadas por vírgula. Em produção, vazio = nenhuma e `*` é ignorado |
+
+| | Produção | `development` / `test` |
+|---|---|---|
+| `debug` | `0` (REST responde `Erro interno`; `display_errors` desligado) | `1` |
+| CORS sem lista | nenhuma origem | todas |
+| Segredo ausente | 500 sem corpo; o motivo vai para o log | idem |
+
+O app nativo não usa CORS. O painel é da mesma origem e também não precisa entrar na lista.
+
+## Primeira subida
+
+1. `cp .env.example .env`, com `APP_ENV=development` na máquina local.
+2. Gerar cada segredo com `openssl rand -hex 32`. Um valor diferente por ambiente.
+3. `docker compose up -d`. Mudou o `.env` depois: `docker compose up -d --force-recreate --no-deps www php`
+   (os dois leem o arquivo; `restart` não o relê).
+
+A raiz do projeto é a raiz web. O `.htaccess` da raiz responde 404 para `.env`, `.git` e outros
+arquivos ocultos. **Só vale no Apache com `AllowOverride All`.** Em nginx, repetir a regra ou deixar o
+arquivo de ambiente fora da raiz web. Conferir depois de publicar: `curl -i https://<host>/.env` e
+`/.git/HEAD` devem dar 404.
+
+## Quem lê o seed
+
+| Leitor | Efeito de trocar |
+|---|---|
+| `ApplicationAuthenticationRestService` (JWT do app) | Todos os access e refresh caem; cada operador entra de novo |
+| `SystemRequestPasswordResetForm` / `SystemPasswordResetForm` | Links de redefinição já enviados deixam de valer |
+| `ApplicationAuthenticationService` | Tokens internos do painel deixam de valer |
+| `SystemDriveList`, `SystemMessageFormView`, upload, busca e seek do Adianti | Links e telas já abertos falham até recarregar |
+
+Senhas não dependem do seed. `rest_key` só é lida em `rest.php` e não tem consumidor conhecido.
+
+## Rotação
+
+Os valores antigos (`seed` e `rest_key` versionados até 2026-12-22) estão no histórico do git e
+devem ser tratados como públicos: **nunca reutilizar**. Responsável: quem administra o ambiente.
+
+1. Escolher horário sem venda e avisar os vendedores: todos vão precisar entrar de novo, **com rede**.
+   Aparelho sem rede continua abrindo com o token antigo e só descobre ao reconectar.
+2. Guardar o valor atual no cofre de senhas, gerar os novos e gravá-los no ambiente.
+3. Recriar todos os processos que leem os segredos (no compose, `www` e `php`).
+4. Conferir: login novo funciona; token emitido antes recebe 401 `Token inválido`; Basic com a chave
+   antiga recebe 401 `Authorization error`. Não copiar token nem chave para chamado ou log.
+5. **Recuperação:** se o sistema não subir (variável ausente ou truncada), corrigir o ambiente e
+   recriar. Voltar ao segredo anterior só se ele não tiver vazado; os tokens novos caem de novo.
+   Venda pendente fica no aparelho e sobrevive ao novo login.
+
+As telas de diagnóstico do painel (`phpinfo`) não mostram variáveis de ambiente.
+
+Não há aceite simultâneo de duas chaves: a troca derruba todas as sessões de uma vez, de propósito.
+
+## Auditoria de sessão
+
+`refresh`, `refresh_reuso`, `refresh_recusado_terminal` e `logout_all` geram uma linha `[auth] {json}` no
+log de erros do PHP, com `user_id`, `terminal_id`, `ip` (da conexão) e `encaminhado_por` (`X-Forwarded-For`, que o cliente
+pode forjar), sem token nem `jti`. Quando e por que cada token
+foi revogado está em `mob_auth_token` (`revoked_at`, `revoked_reason`).

@@ -241,7 +241,7 @@ class SystemModulesCheckView extends TPage
             $include_path = get_include_path();
             
             ob_start();
-            phpinfo();
+            phpinfo(INFO_GENERAL | INFO_CONFIGURATION | INFO_MODULES); // sem o ambiente: tem segredos
             $content = ob_get_contents();
             $content = str_replace($include_path, str_replace([':', '/'], [': ', '/ '], $include_path), $content);
             $content = str_replace(',', ', ', $content);

@@ -77,7 +77,7 @@ UX" e "valor oficial" no app.
 | Pasta, camada, fluxo de dados | `ARCHITECTURE.md` |
 | Regra de jogo, modalidade, formato de `palpites` | `docs/product-specs/` |
 | Classe/método REST, payload, resposta | `docs/references/api-contract.md` (zooloo) **e** `docs/references/backend-zooloo.md` (app) |
-| Tabela ou trigger | migration em `app/migrations/` + `docs/references/schema-banco.md` |
+| Tabela ou trigger | migration em `app/migrations/` + `docs/references/schema-banco.md` + `bash scripts/exportar-schema.sh` |
 | Nova invariante ("nunca faça X") | `docs/design-docs/golden-principles.md`, dizendo como é verificada |
 | Algo ficou para depois | `docs/exec-plans/tech-debt.md` |
 | Fechou um plano ou uma área | nota em `docs/QUALITY_SCORE.md` |
@@ -115,6 +115,4 @@ cd ../app-zooloo && npm run check
 
 ## Próximo item crítico
 
-Versionar o schema e as triggers do zooloo (`pg_dump --schema-only` em
-`docs/generated/schema.sql` + migrations). Hoje a regra de negócio só existe no banco vivo —
-é o maior ponto cego para a IA.
+O primeiro plano P0 da lista de ativos em [exec-plans/README.md](exec-plans/README.md).

@@ -8,8 +8,8 @@
  * com o token de um vendedor). Endpoint novo só funciona depois de entrar aqui e em
  * `docs/references/api-contract.md`.
  *
- * Ficam de fora de propósito: `SystemUserRestService`/`SystemUserGroupRestService` (CRUD do
- * template), `VendasJbRestService` (não escopa pelo vendedor autenticado; ver tech-debt),
+ * Ficam de fora de propósito: `VendasJbRestService` (não escopa pelo vendedor autenticado; antes de
+ * liberar, derivar o escopo de `_auth` em todos os métodos),
  * `ApplicationAuthenticationRestService::getToken` (legado do template, sem rate limit) e
  * helpers públicos como `ModalidadeRestService::jogoDesligado`.
  */

@@ -1,0 +1,2 @@
+# A raiz do projeto é a raiz web: .env, .git e afins nunca são servidos.
+RedirectMatch 404 "/\.(?!well-known/)"

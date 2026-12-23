@@ -80,8 +80,10 @@ namespace {
     class MockRepository
     {
         public static array $data = []; // class => [records]
-        public static function reset(): void { self::$data = []; }
+        public static ?string $falhaEm = null; // classe cuja consulta lança erro de banco
+        public static function reset(): void { self::$data = []; self::$falhaEm = null; }
         public static function load($class, $criteria) {
+            if ($class === self::$falhaEm) throw new PDOException('SQLSTATE detalhe-interno');
             $rows = self::$data[$class] ?? [];
             if (!$criteria || empty($criteria->filters)) return $rows;
             return array_values(array_filter($rows, function ($row) use ($criteria) {
@@ -539,6 +541,130 @@ namespace {
             if ($t->revoked !== 't') $active++;
         }
         assertSameValue(0, $active);
+    });
+
+    /** Executa $fn e devolve as linhas de auditoria gravadas no error_log. */
+    function capturarAuditoria(callable $fn): string {
+        $arquivo = tempnam(sys_get_temp_dir(), 'aud');
+        $antes = ini_set('error_log', $arquivo);
+        try {
+            $fn();
+            return (string) file_get_contents($arquivo);
+        } finally {
+            ini_set('error_log', (string) $antes);
+            unlink($arquivo);
+        }
+    }
+
+    test('refreshToken: mantém terminal e TTL (exp - iat) do login', function () {
+        resetAuthState();
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        SystemUser::$fakeUser = makeUser();
+        MockRepository::$data['Vendedor'] = [makeVendedor()];
+        seedTerminal(['multi_usuario' => 'N']);
+        $login = ApplicationAuthenticationRestService::login(loginPayload());
+        $r = ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $login['refresh_token']]);
+        assertSameValue(true, $r['success']);
+        $key = new \Firebase\JWT\Key(APPLICATION_NAME . 'seed-teste', 'HS256');
+        foreach ([$login, $r] as $par) {
+            $access = \Firebase\JWT\JWT::decode($par['token'], $key);
+            $refresh = \Firebase\JWT\JWT::decode($par['refresh_token'], $key);
+            assertSameValue(86400, $access->exp - $access->iat);
+            assertSameValue(2592000, $refresh->exp - $refresh->iat);
+            assertSameValue(1, $access->terminal_id);
+            assertSameValue(defaultSerial(), $refresh->serial);
+        }
+    });
+
+    test('refreshToken: terminal bloqueado, excluído, trocado ou de outro vendedor recusa sem derrubar a sessão', function () {
+        $casos = [
+            'bloqueado'      => fn ($t) => $t->ativo = 'N',
+            'outro vendedor' => fn ($t) => $t->vendedor_id = 99,
+            'serial trocado' => fn ($t) => $t->serial = 'OUTRO',
+            'excluído'       => fn ($t) => MockRepository::$data['Terminal'] = [],
+        ];
+        foreach ($casos as $nome => $mudar) {
+            resetAuthState();
+            ApplicationAuthenticationService::$fakeUser = makeUser();
+            SystemUser::$fakeUser = makeUser();
+            MockRepository::$data['Vendedor'] = [makeVendedor()];
+            $t = seedTerminal(['multi_usuario' => 'N']);
+            $login = ApplicationAuthenticationRestService::login(loginPayload());
+            $mudar($t);
+            // Duas vezes: repetir a recusa não pode virar "replay" e revogar os outros aparelhos.
+            for ($i = 0; $i < 2; $i++) {
+                $r = ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $login['refresh_token']]);
+                assertSameValue(false, $r['success'], $nome);
+                assertTrue(empty($r['token']), $nome);
+            }
+            assertSameValue(2, count(MockRepository::$data['MobAuthToken']), $nome);
+            foreach (MockRepository::$data['MobAuthToken'] as $tk) assertSameValue('f', $tk->revoked, $nome);
+        }
+    });
+
+    test('login e refreshToken: erro de banco ao ler o terminal não vaza detalhe nem vira recusa de terminal', function () {
+        resetAuthState();
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        SystemUser::$fakeUser = makeUser();
+        seedTerminal();
+        $login = ApplicationAuthenticationRestService::login(loginPayload());
+        MockRepository::$falhaEm = 'Terminal';
+        $log = capturarAuditoria(function () use ($login) {
+            $r = ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $login['refresh_token']]);
+            assertSameValue('Erro ao renovar token', $r['message']);
+            $l = ApplicationAuthenticationRestService::login(loginPayload());
+            assertSameValue('Falha interna na autenticação.', $l['message']);
+        });
+        assertTrue(strpos($log, 'refresh_recusado_terminal') === false);
+    });
+
+    test('access e refresh: aceitos antes do exp e recusados depois', function () {
+        resetAuthState();
+        SystemUser::$fakeUser = makeUser();
+        seedTerminal();
+        foreach ([60 => true, -1 => false] as $delta => $valido) {
+            foreach (['access', 'refresh'] as $tipo) {
+                $t = new MobAuthToken;
+                $t->jti = "j{$tipo}{$delta}"; $t->user_id = 10; $t->token_type = $tipo;
+                $t->expires_at = date('Y-m-d H:i:s', time() + $delta);
+                $t->store();
+                $jwt = \Firebase\JWT\JWT::encode([
+                    'jti' => $t->jti, 'type' => $tipo, 'exp' => time() + $delta, 'userid' => 10,
+                    'terminal_id' => 1, 'serial' => defaultSerial(),
+                ], APPLICATION_NAME . 'seed-teste', 'HS256');
+                $r = $tipo === 'access'
+                    ? ApplicationAuthenticationRestService::validateToken(['token' => $jwt])
+                    : ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $jwt]);
+                assertSameValue($valido, $r['success'], "{$tipo} {$delta}");
+            }
+        }
+    });
+
+    test('auditoria: refresh, reuso, recusa e logoutAll registram evento sem tokens', function () {
+        resetAuthState();
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        SystemUser::$fakeUser = makeUser();
+        $t = seedTerminal();
+        $login = ApplicationAuthenticationRestService::login(loginPayload());
+        $novo = null;
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.9';
+        $log = capturarAuditoria(function () use ($login, $t, &$novo) {
+            $novo = ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $login['refresh_token']]);
+            $t->ativo = 'N';
+            ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $novo['refresh_token']]);
+            ApplicationAuthenticationRestService::refreshToken(['refresh_token' => $login['refresh_token']]);
+            ApplicationAuthenticationRestService::logoutAll(['_auth' => ['id' => 10, 'terminal_id' => 1]]);
+        });
+        foreach (['refresh', 'refresh_recusado_terminal', 'refresh_reuso', 'logout_all'] as $evento) {
+            assertContainsText('"evento":"' . $evento . '"', $log);
+        }
+        unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+        assertContainsText('"ip":"127.0.0.1","encaminhado_por":"203.0.113.9"', $log, 'IP da conexão separado do cabeçalho do cliente');
+        assertContainsText('"user_id":10', $log);
+        assertContainsText('"terminal_id":1', $log);
+        foreach ([$login['token'], $login['refresh_token'], $novo['token'], $novo['refresh_token']] as $token) {
+            assertTrue(strpos($log, $token) === false, 'log não pode conter token');
+        }
     });
 
     test('refreshToken: access-token (não-refresh) é rejeitado', function () {

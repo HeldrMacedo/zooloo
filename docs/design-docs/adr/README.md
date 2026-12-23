@@ -6,3 +6,4 @@ ADR aceita não é editada — se a decisão mudar, crie outra e marque a antiga
 
 - [ADR-001](ADR-001-dinheiro-numeric-no-banco-dinheiro-no-php.md) — dinheiro fica `numeric` no
   banco e passa pela classe `Dinheiro` no PHP.
+- [ADR-002](ADR-002-ttl-access-token-24h.md) — access token do app vale 24 horas.

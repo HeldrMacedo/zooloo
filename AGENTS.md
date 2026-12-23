@@ -24,10 +24,11 @@ Detalhes: [docs/design-docs/golden-principles.md](docs/design-docs/golden-princi
 | Glossário do negócio, tipos de jogo | [docs/product-specs/dominio.md](docs/product-specs/dominio.md) |
 | Paridade com o allsystem (backlog de telas) | [docs/references/comparativo-allsystem-zooloo.md](docs/references/comparativo-allsystem-zooloo.md) |
 | Contrato REST (classes, métodos, auth, envelope) | [docs/references/api-contract.md](docs/references/api-contract.md) |
-| Tabelas, prefixos, triggers | [docs/references/schema-banco.md](docs/references/schema-banco.md) |
+| Tabelas, prefixos, triggers | [docs/references/schema-banco.md](docs/references/schema-banco.md); SQL completo em [docs/generated/schema.sql](docs/generated/schema.sql) |
 | Onde achar cada coisa no legado Java | [docs/references/legacy-allsystem.md](docs/references/legacy-allsystem.md) |
 | Binding de terminal/serial no login mobile | [docs/design-docs/terminal-binding.md](docs/design-docs/terminal-binding.md) |
 | Perfis do painel (Master, Administrador, Gerente), escopo por área, perfil novo | [docs/design-docs/permissoes.md](docs/design-docs/permissoes.md) |
+| Variáveis de ambiente, segredos e rotação | [docs/design-docs/configuracao-ambiente.md](docs/design-docs/configuracao-ambiente.md) |
 | Decisões de arquitetura (ADRs) | [docs/design-docs/adr/](docs/design-docs/adr/) |
 | Fluxo de trabalho com IA nos dois repos (planos, contrato, docs) | [docs/guia-trabalho-com-ia.md](docs/guia-trabalho-com-ia.md) |
 | O que está em andamento / feito | [docs/exec-plans/README.md](docs/exec-plans/README.md) |
@@ -61,7 +62,8 @@ Painel web: `http://localhost`. REST: `http://localhost/rest.php`.
    quando uma skill sugerir `docs/superpowers/...`.
 3. **Mudou contrato REST** (classe, método, payload, resposta)? Atualize
    `docs/references/api-contract.md` e avise o app: `../app-zooloo/docs/references/backend-zooloo.md`.
-4. **Mudou schema/trigger?** Crie migration em `app/migrations/` e registre em `schema-banco.md`.
+4. **Mudou schema/trigger?** Crie migration em `app/migrations/`, registre em `schema-banco.md` e rode
+   `bash scripts/exportar-schema.sh` no host (atualiza `docs/generated/schema.sql`).
 5. **Ao terminar:** `composer check` verde, plano movido para `completed/`, `tech-debt.md`
    atualizado. Doc que contradiz o código é bug — corrija no mesmo PR.
 
@@ -74,7 +76,7 @@ Painel web: `http://localhost`. REST: `http://localhost/rest.php`.
   Adianti **sempre** com guarda `if (!class_exists(__NAMESPACE__ . '\\X', false))`.
 - Testes automatizados usam o banco `teste` (`APP_ENV=test`), nunca `applications`.
 - Datas de `system_*` voltam como string.
-- Não confundir `app/service/rest/` (serviços de negócio) com `rest/` na raiz (roteador baixo nível).
+- Não confundir `app/service/rest/` (serviços de negócio) com `rest/` na raiz (cliente cURL de scripts manuais).
 
 ## Repositórios relacionados
 

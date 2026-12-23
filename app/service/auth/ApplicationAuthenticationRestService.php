@@ -13,7 +13,7 @@ use \Firebase\JWT\Key;
  * Serviço REST de autenticação móvel (Etapa 2).
  *
  * Modelo de tokens:
- *   - access  : JWT curto (15 min). Usado em Authorization: Bearer. Contém `jti`.
+ *   - access  : JWT de 24 h (ADR-002). Usado em Authorization: Bearer. Contém `jti`.
  *   - refresh : JWT longo (30 dias). Persistido em `mob_auth_token` (revogável).
  *               Usado apenas no método `refreshToken` para emitir novo par.
  *
@@ -25,7 +25,7 @@ use \Firebase\JWT\Key;
  */
 class ApplicationAuthenticationRestService implements AdiantiRestService
 {
-    const ACCESS_TTL_SECONDS  = 86400;      // 24 horas
+    const ACCESS_TTL_SECONDS  = 86400;      // 24 horas (ADR-002)
     const REFRESH_TTL_SECONDS = 2592000;    // 30 dias
     const GENERIC_INVALID_MSG = 'Não foi possível autenticar. Verifique suas credenciais.';
 
@@ -48,6 +48,18 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
     private static function clientUserAgent()
     {
         return substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
+    }
+
+    /** Auditoria de sessão no error_log. Nunca recebe token nem jti. */
+    private static function auditar(string $evento, $user_id, $terminal_id = null): void
+    {
+        error_log('[auth] ' . json_encode([
+            'evento'      => $evento,
+            'user_id'     => (int) $user_id,
+            'terminal_id' => $terminal_id === null ? null : (int) $terminal_id,
+            'ip'          => $_SERVER['REMOTE_ADDR'] ?? null,
+            'encaminhado_por' => $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null, // informado pelo cliente ou proxy
+        ], JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     private static function newJti()
@@ -257,6 +269,8 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
 
             try {
                 $terminal = TerminalAuthHelper::validateForLogin($serial, $vendedor_id);
+            } catch (PDOException $e) {
+                throw $e; // erro de banco: mensagem genérica no catch externo
             } catch (Exception $termEx) {
                 TTransaction::close();
                 // Falha de terminal não conta como rate-limit de credenciais (operacional).
@@ -403,6 +417,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
                 // possível replay: revoga toda a árvore desse usuário
                 MobAuthToken::revokeAllForUser($userid, 'reuse_detected');
                 TTransaction::close();
+                self::auditar('refresh_reuso', $userid, $decoded['terminal_id'] ?? null);
                 return ['success' => false, 'message' => 'Refresh token revogado. Faça login novamente.'];
             }
 
@@ -412,13 +427,24 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
                 return ['success' => false, 'message' => 'Usuário inativo'];
             }
 
-            // preserva binding de terminal do refresh anterior (quando existir)
-            $terminal = null;
-            if (!empty($decoded['terminal_id'])) {
-                $terminal = [
-                    'terminal_id' => (int) $decoded['terminal_id'],
-                    'serial'      => (string) ($decoded['serial'] ?? ''),
-                ];
+            // Mesma regra do login, para o mesmo terminal do refresh anterior. A recusa não revoga o
+            // refresh: repetir a chamada cairia em "reuso" e derrubaria os outros aparelhos.
+            $vendedor_id = self::resolveVendedor($userid)['vendedor']['vendedor_id'] ?? null;
+            try {
+                $reg = TerminalAuthHelper::assertUsable(
+                    TerminalAuthHelper::findById((int) ($decoded['terminal_id'] ?? 0)),
+                    $vendedor_id
+                );
+                if ((string) $reg->serial !== (string) ($decoded['serial'] ?? '')) {
+                    throw new Exception('Terminal alterado. Faça login novamente.');
+                }
+                $terminal = ['terminal_id' => (int) $reg->terminal_id, 'serial' => (string) $reg->serial];
+            } catch (PDOException $e) {
+                throw $e; // erro de banco: mensagem genérica no catch externo
+            } catch (Exception $termEx) {
+                TTransaction::close();
+                self::auditar('refresh_recusado_terminal', $userid, $decoded['terminal_id'] ?? null);
+                return ['success' => false, 'message' => $termEx->getMessage()];
             }
 
             // rotação: revoga refresh antigo, emite novo par
@@ -435,6 +461,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
             self::persistToken($new_refresh_jti, $user->id, 'refresh', $now + self::REFRESH_TTL_SECONDS, $jti, false);
 
             TTransaction::close();
+            self::auditar('refresh', $userid, $terminal['terminal_id']);
 
             return [
                 'success'            => true,
@@ -507,6 +534,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
             TTransaction::open('permission');
             MobAuthToken::revokeAllForUser($userid, 'logout_all');
             TTransaction::close();
+            self::auditar('logout_all', $userid, $param['_auth']['terminal_id'] ?? null);
             return ['success' => true, 'message' => 'Sessões revogadas'];
         } catch (Exception $e) {
             if (TTransaction::get()) TTransaction::rollback();

@@ -1,4 +1,22 @@
 <?php
+// Ambiente e segredos: docs/design-docs/configuracao-ambiente.md. Sem APP_ENV vale produção.
+$dev = in_array(getenv('APP_ENV'), ['development', 'test'], true);
+
+if (!$dev)
+{
+    ini_set('display_errors', '0'); // o padrão do PHP sem php.ini é exibir
+}
+
+foreach (['APP_SEED', 'REST_KEY'] as $variavel)
+{
+    if (trim((string) getenv($variavel)) === '')
+    {
+        throw new RuntimeException("Variável de ambiente obrigatória ausente: {$variavel}");
+    }
+}
+
+$cors = array_values(array_filter(array_map('trim', explode(',', (string) getenv('CORS_ALLOWED_ORIGINS')))));
+
 return [
     'general' =>  [
         'timezone' => 'America/Sao_Paulo',
@@ -6,12 +24,12 @@ return [
         'application' => 'template',
         'title' => 'Adianti Template 8.1',
         'theme' => 'zoo',
-        'seed' => 'odfu6asnodf8as',
-        'rest_key' => 'zooloo_api_key_2025',
+        'seed' => getenv('APP_SEED'),
+        'rest_key' => getenv('REST_KEY'),
         'multiunit' => '0',
         'public_view' => '0',
         'public_entry' => '',
-        'debug' => '1',
+        'debug' => $dev ? '1' : '0',
         'strict_request' => '0',
         'multi_lang' => '1',
         'require_terms' => '0',
@@ -39,11 +57,10 @@ return [
         'public_classes' => [
           'SystemRequestPasswordResetForm',
           'SystemPasswordResetForm',
-          'SystemRegistrationForm',
           'SystemPasswordRenewalForm',
           'SystemConcurrentAccessView'
         ],
-        'user_register' => '1',
+        'user_register' => '0',
         'reset_password' => '1',
         'default_groups' => '2',
         'default_screen' => '30',
@@ -62,8 +79,8 @@ return [
     ],
     'security' => [
         // Origens autorizadas para CORS (apps nativos ignoram CORS).
-        // Use ['*'] apenas em desenvolvimento. Em produção, liste hosts explícitos.
-        'cors_allowed_origins' => ['*'],
+        // Fora de desenvolvimento só vale a lista de CORS_ALLOWED_ORIGINS; '*' é ignorado.
+        'cors_allowed_origins' => $dev ? ($cors ?: ['*']) : array_values(array_diff($cors, ['*'])),
     ],
     'rate_limit' => [
         'login_max'     => 5,    // tentativas

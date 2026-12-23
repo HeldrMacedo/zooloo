@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 putenv('APP_ENV=test');
 putenv('DATABASE_NAME=teste');
+putenv('APP_SEED=seed-de-teste');
+putenv('REST_KEY=rest-key-de-teste');
 $_ENV['APP_ENV'] = 'test';
 $_ENV['DATABASE_NAME'] = 'teste';
 

@@ -4,25 +4,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 ## Crítico
 
-- [ ] [B01](active/2026-12-22-dt-schema.md) **Versionar schema e triggers.** A regra de negócio (`trg_mv_*`) vive só no banco.
-      Gerar `docs/generated/schema.sql` com `pg_dump --schema-only` e criar migrations
-      para mudanças futuras. Sem isso o agente não enxerga a lógica principal.
-- [ ] [B02](active/2026-12-22-dt-seguranca.md) **Segredos no código:** `rest_key => 'zooloo_api_key_2025'` e `seed` em
-      `app/config/application.php`; `REST_KEY = '123'` em `SystemUserRestService`. Mover para
-      env e rotacionar (já estão no histórico do git).
-- [ ] [B03](active/2026-12-22-dt-seguranca.md) CORS `['*']` e `debug` — garantir valores de produção por env.
-- [ ] [B04](active/2026-12-22-dt-seguranca.md) **Cadastro público aberto:** `permission.user_register = '1'` em `app/config/application.php`
-      deixa qualquer pessoa criar usuário pela tela de login (`SystemRegistrationForm`, grupo
-      `default_groups = 2`). Hoje o grupo 2 só dá tela inicial e perfil, mas um painel de banca não
-      deveria aceitar cadastro anônimo. Decidir com o dono do produto e desligar.
-
-- [ ] [B05](active/2026-12-22-dt-seguranca.md) **`VendasJbRestService::relVendasJb`/`getNsu`/`pegarDetalhesVendas` não escopam pelo vendedor
-  autenticado:** aceitam `vendedor`, `area`, `combo` do cliente e leem `vw_vendajb` da banca inteira.
-  Qualquer token válido (inclusive de vendedor) vê vendas de outros. O app **não** usa esses
-  endpoints; relatórios do vendedor usam `CaixaRestService::resumo`. Escopar por `_auth` ou
-  restringir a perfil administrativo antes de qualquer uso pelo app. Hoje fora da allowlist do
-  `rest.php` (`RestEndpoints`): responde 404 até ser escopado.
-
 - [ ] [B06](active/2026-12-22-dt-painel.md) **`VendedorList::onAdvanced` abre `VendedorAdvancedForm`, que não existe.** O botão dá erro. Criar a tela ou remover a ação.
 - [ ] [B07](active/2026-12-22-dt-painel.md) **Filtro "Área" do `GerenteList`** compara com `cad_coletor.area_id` (área principal), não
       com todas as áreas de `cfg_coletor_area`. A coluna da lista já mostra todas.
@@ -38,8 +19,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   em 2026-12-11; nenhuma trigger lê). Vazia em `jb`, `applications` e `teste`: apagar a tabela
   depois de conferir que também está vazia em produção. O seed `applications.sql` ainda traz os
   `system_program` 80 e 81 (`AreaComissaoModalidade*`); tirar no próximo dump.
-- [ ] [B12](active/2026-12-22-dt-seguranca.md) **`SystemUserRestService`/`SystemUserGroupRestService`** e os scripts `rest/*.php` do
-  template: fora da allowlist do REST, sem uso. Apagar.
 
 - [ ] [B13](active/2026-12-22-dt-financeiro.md) **Fechamento do dia (`mov_fechamento_dia`):** bloqueia venda e cancelamento de bilhete do dia
       fechado (`PosVenda::motivoNaoCancela`), mas não há como reabrir o dia sem SQL. Decidir com o
@@ -118,6 +97,24 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   `GeralCaixaJbList` filtra pela venda. Com prazo de 6 dias a diferença é
   pequena; alinhar quando esses relatórios forem revistos. Origem: plano 2026-12-04-pagamento-premio.
 
+- [ ] B72 **Rotacionar `APP_SEED` e `REST_KEY` no ambiente publicado** (B02, 2026-12-23). O código já exige
+      as variáveis, mas os valores antigos estão no histórico do git. Seguir
+      [configuracao-ambiente.md](../design-docs/configuracao-ambiente.md) e conferir em homologação:
+      credencial nova aceita, anterior recusada, `/.env` e `/.git/HEAD` em 404.
+- [ ] B73 **Senha do banco com valor padrão no código:** `permission.php`, `communication.php` e `log.php` usam
+      `getenv('DATABASE_PASS') ?: "postgres"`. Exigir a variável fora de desenvolvimento.
+- [ ] B74 **Rate limit confia no `X-Forwarded-For`** (`ApplicationAuthenticationRestService::clientIp`): trocar o
+      cabeçalho a cada tentativa contorna o limite por IP (o limite por login continua). Aceitar o
+      cabeçalho só de proxy conhecido.
+- [ ] B75 **Refresh simultâneo pode emitir dois pares** e **`validateToken` aceita token revogado se a consulta a
+      `mob_auth_token` falhar.** O primeiro pede trava na linha do refresh, com teste de duas conexões; o
+      segundo, recusar quando o banco não responde. Achados da revisão Codex de 2026-12-23, anteriores a B61.
+- [ ] B76 **Renovação e login com terminal real no aparelho não testados depois de B61:** o serial do aparelho
+      de teste é do terminal de um vendedor existente. O fluxo foi exercitado por HTTP.
+- [ ] B77 **`docs/`, `scripts/`, `tests/` e `app/migrations/` são servidos pelo Apache** (B01, 2026-12-23): a
+      raiz do projeto é a raiz web, e os `.md` e as migrations abrem sem login (200), com a regra de premiação.
+      `docs/generated/` já responde 403. Bloquear as outras pastas no `.htaccess` da raiz ou no Dockerfile.
+
 ## Verificação mecânica
 
 - [ ] [B35](active/2026-12-22-dt-rest.md) **Dinheiro ainda em float fora dos serviços migrados (ADR-001).** Só ecoam valor, sem conta,
@@ -158,8 +155,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 ## Docs e código divergentes
 
-- [ ] [B44](active/2026-12-22-dt-seguranca.md) **TTL do access token:** código usa 24 h (`ACCESS_TTL_SECONDS = 86400`); docblock da
-      classe e docs antigas dizem 15 min. Decidir e alinhar código + docs dos dois repos.
 - [ ] [B45](active/2026-12-22-dt-repositorio.md) `.claude/skills/` duplica as skills `reversa-*` de `.agents/skills/` e não tem a
       `adianti-expert`. Escolher uma fonte só.
 
@@ -222,8 +217,6 @@ Não mudam sem resposta do negócio.
       string de dígitos acima do `int32` passa a validação e quebra no `INSERT` com erro bruto do
       Postgres (overflow). Corrigir: `trim` antes do `ctype_digit` e exigir a faixa
       `1..2147483647`.
-- [ ] [B61](active/2026-12-22-dt-seguranca.md) Auth pré-produção: `debug='0'`, `cors_allowed_origins` explícito, binding
-      `terminal_id`/serial no JWT, auditoria de refresh/logoutAll.
 - [ ] [B62](active/2026-12-22-dt-historico.md) Bilhetes gravados antes de 2026-10-24 têm `mov_jb_sorteio.valor_palpites` = valor digitado
       (sem dividir por colocações/apostas), logo `previsao_premio` e os prêmios em
       `mov_jb_sort_palpite` estão inflados quando há mais de uma colocação ou jogo expandido

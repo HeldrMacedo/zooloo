@@ -1,8 +1,7 @@
 # Schema do banco (tabelas de negócio)
 
-> O schema completo e as triggers **ainda não estão versionados** neste repo. Até lá, a fonte
-> é o banco vivo: `docker exec applications_db psql -U postgres -d applications`.
-> Alvo: `docs/generated/schema.sql` gerado com `pg_dump --schema-only` (ver tech-debt).
+> Schema completo e triggers: [`docs/generated/schema.sql`](../generated/schema.sql) (ver
+> [Schema versionado](#schema-versionado)). Este documento explica o que não se lê no SQL.
 > Visão mais detalhada (do lado do app): `../app-zooloo/docs/references/arquitetura-dados.md`.
 
 ## Prefixos
@@ -104,6 +103,33 @@
   `limite_min_sorteio_colocacao_diario` (limite nulo = 0 = nunca paga). Desvios: lock
   `pg_advisory_xact_lock` entre vendas simultâneas e teto de 100 tentativas (erro, a venda não
   grava). Sem extração instantânea cadastrada, a venda falha.
+
+## Schema versionado
+
+`docs/generated/schema.sql` é o retrato do banco `applications`, gerado por
+`scripts/exportar-schema.sh` com `pg_dump --schema-only --no-owner --no-privileges` (PostgreSQL e
+`pg_dump` 15.20 em 2026-12-23). Serve para ler a regra de negócio e para criar um banco vazio; quem
+muda o schema continua sendo a migration.
+
+**Depois de cada migration:** aplicar em `applications` e `teste`, rodar no host
+`bash scripts/exportar-schema.sh` e versionar o `schema.sql` junto. O teste
+`tests/integration/schema-versionado.test.php` restaura o arquivo num banco descartável e falha,
+listando os objetos, se funções, triggers, colunas (e a ordem delas), constraints, índices, views ou
+sequências diferirem do banco `teste`. Não compara permissões, RLS nem collation.
+
+**Restaurar em banco vazio** (só estrutura; para banco com dados mínimos, ver "Banco novo"):
+`psql -U postgres -d BANCO -v ON_ERROR_STOP=1 -f schema.sql`.
+
+**Ordem das migrations:** a do nome do arquivo (`ls app/migrations`). `etapa2_auth.sql` não tem data
+e fica por último na lista, mas é a mais antiga (2026-05-23); é idempotente e não depende da posição.
+Conferido em 2026-12-23: seed `applications.sql` + todas as migrations nessa ordem = `schema.sql`.
+
+**Diferenças esperadas:**
+- Exportar de novo um banco restaurado perde só o comentário de seis linhas sobre o schema `public`
+  (o `pg_dump` o escreve quando o dono do schema não é o padrão). Nenhum objeto muda.
+- O banco guarda o corpo de algumas funções com CRLF (migration aplicada de um checkout Windows). O
+  script grava tudo em LF, e o teste compara CRLF e LF como iguais.
+- A chave de `\restrict` é fixa (`zooloo`); a padrão é aleatória e mudaria o arquivo a cada exportação.
 
 ## Migrations versionadas
 
@@ -299,9 +325,11 @@ falha (`relation "mov_fechamento_dia" does not exist`).
 
 DDL parcial antigo (só `system_users`, `cad_vendedor`): `docs/references/ddl-parcial.md`.
 
-**Banco novo:** `app/database/applications.sql` (pg_dump de 2026-12-07, migrations acima já
-aplicadas) cria o schema completo com dados mínimos: programas, grupos e permissões do Adianti,
+**Banco novo:** `app/database/applications.sql` (pg_dump de 2026-12-07) e, em seguida, todas as
+migrations na ordem do nome. O seed cria o schema completo com dados mínimos: programas, grupos e permissões do Adianti,
 usuário `admin` (Master), `int_jogo`, `int_grupo`, `int_calculo_sorteio`, `mov_caixa_operacao`,
 `cfg_parametros` e as extrações/modalidades da Quininha, Seninha e Lotinha; no fim gera os 7
 sorteios abertos dessas extrações. Áreas, gerentes, vendedores, terminais e o resto dos cadastros
-vêm vazios. É retrato: migration nova não entra nele sozinha.
+vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no schema, as de
+`area_limite_unico`, `system_users_login_unico`, `vendedor_mod_comissao`,
+`cfg_parametros_modo_resultado_instantaneo` e `mov_sorteio_numeros_sem_nulo` (conferido em 2026-12-23).

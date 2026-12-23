@@ -1,8 +1,8 @@
 -- =============================================================================
 -- Zooloo: banco "applications" (schema completo + dados mínimos)
 --
--- Gerado com pg_dump do banco de desenvolvimento em 2026-12-07 (todas as
--- migrations de app/migrations/ já aplicadas).
+-- Gerado com pg_dump do banco de desenvolvimento em 2026-12-07. Depois dele,
+-- aplicar as migrations de app/migrations/ (idempotentes) na ordem do nome.
 --
 -- Dados incluídos:
 --   * framework Adianti: system_program, system_group, system_group_program,
@@ -16,6 +16,8 @@
 -- Uso (banco vazio):
 --   createdb -U postgres applications
 --   psql -U postgres -d applications -v ON_ERROR_STOP=1 -f applications.sql
+--   for f in app/migrations/*.sql; do
+--     psql -U postgres -d applications -v ON_ERROR_STOP=1 -f "$f" || break; done
 -- =============================================================================
 
 --

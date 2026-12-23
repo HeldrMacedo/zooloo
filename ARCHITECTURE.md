@@ -35,7 +35,7 @@ Toda transação de negócio usa `TTransaction::open('permission')`.
 
 ```
 app/
-  config/            conexões e application.php (tema, JWT seed, CORS, rate limit)
+  config/            conexões e application.php (tema, CORS, rate limit; segredos e ambiente por variável)
   control/           telas (TPage) por assunto: area/, extracao/, modalidade/, vendedor/,
                      terminal/, resultado/, premiacao/, descarrego/, relatorio/, lotinha/,
                      quininha/, seninha/, grade-comissao/, ... (admin/, communication/, log/ = Adianti)
@@ -47,7 +47,7 @@ app/
   migrations/        SQL versionado; lista e onde já foi aplicada em docs/references/schema-banco.md
   view/
 rest.php             roteador REST (Classe::metodo)
-rest/                scripts de baixo nível do roteador (jwt.php, get-token.php...)
+rest/                request.php (cliente cURL dos scripts manuais test-*-api.php)
 menu.xml             menu do painel — fonte da verdade da navegação (não copie para docs)
 tests/               harness próprio; *.test.php rodam no composer test
 tests/integration/   testes com Adianti real + banco `teste` (composer test:integration)
@@ -119,5 +119,4 @@ o resto é 404. Resposta:
 ## Onde mora a regra de negócio
 
 A maior parte do cálculo (criação de sorteios, ganhadores, prêmios) está em **triggers
-PostgreSQL** — ver `docs/references/schema-banco.md`. Elas ainda **não estão versionadas** neste
-repo (dívida técnica nº 1).
+PostgreSQL** — explicação em `docs/references/schema-banco.md`, código em `docs/generated/schema.sql`.

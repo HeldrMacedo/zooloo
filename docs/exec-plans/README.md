@@ -33,12 +33,10 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ### Planos de dívida técnica de 22/12/2026
 
-Os 71 itens da [fila](tech-debt.md) têm identificadores estáveis B01–B71. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
+Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
 
-Começar por segurança, reprodução do schema e corridas de venda e pagamento. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
+Segurança e reprodução do schema concluídas em 23/12. Seguir por corridas de venda e pagamento. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
 
-- **P0** [Configuração de produção e acesso ao REST](active/2026-12-22-dt-seguranca.md) — B02, B03, B61, B04, B05, B12, B44
-- **P0** [Reprodução de schema e triggers](active/2026-12-22-dt-schema.md) — B01
 - **P0** [Venda, resultado e autorização de pagamento](active/2026-12-22-dt-concorrencia.md) — B70, B67, B71
 - **P0** [Identidade do vendedor e descarte idempotente](active/2026-12-22-dt-pendencia.md) — B27, B26
 - **P0** [Integridade do sorteio e data operacional](active/2026-12-22-dt-resultados.md) — B57, B59, B28, B58
@@ -63,6 +61,10 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-schema](completed/2026-12-22-dt-schema.md) — B01: `scripts/exportar-schema.sh`,
+  `docs/generated/schema.sql` com as triggers e teste que o compara com o banco `teste`
+- [2026-12-22-dt-seguranca](completed/2026-12-22-dt-seguranca.md) — segredos, debug e CORS por ambiente,
+  cadastro anônimo desligado, terminal conferido na renovação, auditoria de sessão e TTL de 24 h (ADR-002)
 - [2026-12-15-p2-venda-reenvio-repeticao](completed/2026-12-15-p2-venda-reenvio-repeticao.md) — CR-07/09/10/15:
   `resolverPendencia` (descarte conclusivo, migration `mov_jb_descarte`), `repetir` fiel com `avisos`,
   recusas de venda legíveis (422); CR-13 sem novos limites

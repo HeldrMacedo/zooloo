@@ -65,6 +65,8 @@ test('REST allowlist: classes de tela, do template e helpers são recusados', fu
         ['SystemUserRestService', 'loadAll'],
         ['SystemUserGroupRestService', 'store'],
         ['VendasJbRestService', 'relVendasJb'],
+        ['VendasJbRestService', 'getNsu'],
+        ['VendasJbRestService', 'pegarDetalhesVendas'],
         ['ApplicationAuthenticationRestService', 'getToken'],
         ['ModalidadeRestService', 'jogoDesligado'],
         ['BilheteRestService', 'naoExiste'],

@@ -57,6 +57,12 @@ Fluxo:
 5. Emite access + refresh JWT com `terminal_id` e `serial`
 6. Resposta inclui objeto `terminal`
 
+### Renovação (`refreshToken`)
+
+Aplica a regra do login ao terminal do token (`terminal_id`), e o `serial` do cadastro precisa ser o
+mesmo. Terminal bloqueado, excluído, com outro serial ou de outro vendedor: `success: false` com a
+mensagem do terminal. A recusa não revoga tokens: reativado o terminal, o mesmo refresh volta a valer.
+
 ### Terminal REST (`TerminalRestService::registrar`)
 
 Confirma serial **já cadastrado** para o vendedor autenticado. **Não cria** registro

@@ -24,7 +24,7 @@ class SystemPHPInfoView extends TPage
         parent::setTargetContainer('adianti_right_panel');;
         
         ob_start();
-        phpinfo();
+        phpinfo(INFO_GENERAL | INFO_CONFIGURATION | INFO_MODULES); // sem o ambiente: tem segredos
         $content = ob_get_contents();
         $content = str_replace(',', ', ', $content);
         $content = str_replace(':/', ': /', $content);

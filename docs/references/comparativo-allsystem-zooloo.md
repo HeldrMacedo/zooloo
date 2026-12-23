@@ -362,7 +362,6 @@ Local: `app/service/rest/`
 | `VendedorRestService` | vendedor |
 | `ModalidadeRestService` | modalidade |
 | `CaixaRestService` | caixa |
-| `SystemUserRestService` / `SystemUserGroupRestService` | usuários |
 
 ---
 

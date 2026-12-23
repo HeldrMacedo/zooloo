@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+/** Sobe o app em produção (servidor embutido, banco `teste`) com o ambiente dado e chama $fn($pedir). */
+function seg_com_servidor(array $env, callable $fn): void
+{
+    $porta = random_int(20000, 40000);
+    $raiz = dirname(__DIR__, 2);
+    $proc = proc_open(
+        [PHP_BINARY, '-S', "127.0.0.1:{$porta}", '-t', $raiz],
+        [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+        $pipes,
+        $raiz,
+        $env + ['APP_ENV' => 'production', 'DATABASE_NAME' => 'teste'] + getenv()
+    );
+    $pedir = function (string $caminho, array $corpo = [], array $headers = []) use ($porta): array {
+        $ch = curl_init("http://127.0.0.1:{$porta}/{$caminho}");
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_TIMEOUT => 15,
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($corpo), CURLOPT_HTTPHEADER => $headers,
+        ]);
+        $r = (string) curl_exec($ch);
+        $tam = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        return ['http' => curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'headers' => substr($r, 0, $tam), 'corpo' => substr($r, $tam)];
+    };
+    try {
+        for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $porta); $i++) usleep(100000);
+        $fn($pedir);
+    } finally {
+        proc_terminate($proc);
+        proc_close($proc);
+    }
+}
+
+const SEG_INFO = ['class' => 'AppVersaoRestService', 'method' => 'info'];
+
+function seg_access(string $seed): string
+{
+    return \Firebase\JWT\JWT::encode([
+        'exp' => time() + 60, 'type' => 'access', 'userid' => 1, 'user' => 'teste',
+    ], APPLICATION_NAME . $seed, 'HS256');
+}
+
+test('REST produção: CORS só responde à origem listada', function () {
+    seg_com_servidor(['CORS_ALLOWED_ORIGINS' => 'https://painel.example'], function ($pedir) {
+        $ok = $pedir('rest.php', SEG_INFO, ['Origin: https://painel.example']);
+        assertSameValue(200, $ok['http'], $ok['corpo']);
+        assertContainsText('Access-Control-Allow-Origin: https://painel.example', $ok['headers']);
+        $fora = $pedir('rest.php', SEG_INFO, ['Origin: https://outro.example']);
+        assertTrue(stripos($fora['headers'], 'Access-Control-Allow-Origin') === false, 'origem desconhecida não recebe CORS');
+    });
+});
+
+test('REST produção: exceção técnica não vaza detalhe', function () {
+    seg_com_servidor(['DATABASE_HOST' => 'host-que-nao-existe.invalid'], function ($pedir) {
+        $r = $pedir('rest.php', SEG_INFO);
+        assertSameValue(500, $r['http']);
+        assertSameValue(['status' => 'error', 'data' => 'Erro interno'], json_decode($r['corpo'], true));
+    });
+});
+
+test('produção sem segredo responde 500 sem detalhe no REST e no painel', function () {
+    seg_com_servidor(['APP_SEED' => ''], function ($pedir) {
+        foreach (['rest.php', 'index.php', 'engine.php'] as $entrada) {
+            $r = $pedir($entrada, SEG_INFO);
+            assertSameValue(500, $r['http'], $entrada);
+            assertSameValue('', trim($r['corpo']), $entrada);
+        }
+    });
+});
+
+test('REST: rotação do seed rejeita token anterior; VendasJb e CRUD do template seguem 404', function () {
+    seg_com_servidor(['APP_SEED' => 'seed-novo'], function ($pedir) {
+        $velho = $pedir('rest.php', ['class' => 'X', 'method' => 'y'], ['Authorization: Bearer ' . seg_access('seed-velho')]);
+        assertSameValue(401, $velho['http'], $velho['corpo']);
+        $novo = ['Authorization: Bearer ' . seg_access('seed-novo')];
+        foreach (['relVendasJb', 'getNsu', 'pegarDetalhesVendas'] as $metodo) {
+            $r = $pedir('rest.php', ['class' => 'VendasJbRestService', 'method' => $metodo], $novo);
+            assertSameValue(404, $r['http'], $metodo);
+        }
+        assertSameValue(404, $pedir('rest.php', ['class' => 'SystemUserRestService', 'method' => 'loadAll'], $novo)['http']);
+    });
+});
+
+test('REST: rotação da REST_KEY aceita a nova e rejeita a anterior', function () {
+    seg_com_servidor(['REST_KEY' => 'chave-nova'], function ($pedir) {
+        $corpo = ['class' => 'X', 'method' => 'y'];
+        // 404 = passou pela autorização e parou na allowlist.
+        assertSameValue(404, $pedir('rest.php', $corpo, ['Authorization: Basic chave-nova'])['http']);
+        assertSameValue(401, $pedir('rest.php', $corpo, ['Authorization: Basic chave-velha'])['http']);
+    });
+});
+
+test('painel: visitante não abre nem executa SystemRegistrationForm', function () {
+    $pdo = fx_pdo();
+    $login = 'teste_anonimo_' . bin2hex(random_bytes(4));
+    seg_com_servidor([], function ($pedir) use ($login) {
+        $tela = $pedir('index.php?class=SystemRegistrationForm&method=onLoad');
+        assertTrue(strpos($tela['corpo'], 'form_registration') === false, 'tela de cadastro não abre');
+        $acao = $pedir('engine.php?' . http_build_query([
+            'class' => 'SystemRegistrationForm', 'method' => 'onSave', 'static' => '1', 'login' => $login, 'name' => 'Teste',
+            'email' => $login . '@example.com', 'password' => 'Teste@12345', 'repassword' => 'Teste@12345',
+        ]));
+        assertTrue(preg_match('/Permiss|Permission/', $acao['corpo']) === 1, 'ação direta recusada: ' . substr($acao['corpo'], 0, 200));
+    });
+    $st = $pdo->prepare('SELECT count(*) FROM system_users WHERE login = ?');
+    $st->execute([$login]);
+    assertSameValue(0, (int) $st->fetchColumn());
+});

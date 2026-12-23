@@ -28,7 +28,10 @@ com teste em `tests/rest-endpoints-contract.test.php`.
 
 Alteração de tabela ou trigger vira arquivo em `app/migrations/`. Nada de mudar só no banco vivo.
 
-- **Verificação:** manual. **Hoje violado**: triggers de negócio não estão versionadas.
+O retrato completo, com as triggers, fica em `docs/generated/schema.sql` (`scripts/exportar-schema.sh`).
+
+- **Verificação:** `tests/integration/schema-versionado.test.php` compara o retrato com o banco `teste`.
+  Que a mudança veio de uma migration é conferido na revisão.
 
 ## 5. Transações sempre fechadas
 
@@ -47,8 +50,8 @@ Não usar API que só existe na 8.4. Confirmar em `lib/adianti/`.
 
 Chaves, senhas e seeds vêm de variáveis de ambiente.
 
-- **Verificação:** manual. **Hoje violado** (`rest_key`, `seed` em `application.php`;
-  `REST_KEY` em `SystemUserRestService`).
+- **Verificação:** `tests/config-ambiente.test.php` (sem `APP_SEED`/`REST_KEY` o sistema não inicia).
+  Variáveis e rotação: [configuracao-ambiente.md](configuracao-ambiente.md).
 
 ## 8. Documentação é código
 

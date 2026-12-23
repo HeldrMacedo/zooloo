@@ -1,0 +1,2 @@
+# O schema expõe a regra de premiação; docs/ é servida pelo Apache.
+Require all denied

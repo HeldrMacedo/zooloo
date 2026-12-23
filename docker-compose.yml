@@ -17,6 +17,7 @@ services:
       - '8080:80'
       - "8443:443"
       - "8090:8000"
+    env_file: .env
     volumes:
       - .:/var/www/html
     links:
@@ -45,6 +46,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    env_file: .env
     volumes:
       - .:/var/www/html
     links:

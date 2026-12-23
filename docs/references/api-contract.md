@@ -11,7 +11,7 @@ Envelope: `{ "status": "success"|"error", "data": ... }`.
 | Método | Bearer? | Descrição |
 |---|---|---|
 | `login` | Não | Devolve `token` (access), `refresh_token`, `user`, `vendedor` + `permissoes` |
-| `refreshToken` | Não | Rotaciona o par a partir de `refresh_token` (revoga o antigo) |
+| `refreshToken` | Não | Rotaciona o par a partir de `refresh_token` (revoga o antigo); confere o terminal |
 | `validateToken` | — | Valida access token (checa `jti` não revogado) |
 | `logout` | Sim | Revoga access + refresh persistidos |
 | `logoutAll` | Sim | Revoga todos os tokens ativos do usuário |
@@ -19,12 +19,17 @@ Envelope: `{ "status": "success"|"error", "data": ... }`.
 | `getToken` | — | Legado do template |
 
 Tokens:
-- **access:** JWT com `jti`, TTL `ACCESS_TTL_SECONDS` (**hoje 86400 s = 24 h** no código;
-  docs antigas diziam 15 min — ver tech-debt).
+- **access:** JWT com `jti`, TTL `ACCESS_TTL_SECONDS` = 86400 s (24 h;
+  [ADR-002](../design-docs/adr/ADR-002-ttl-access-token-24h.md)).
 - **refresh:** JWT com `jti`, TTL `REFRESH_TTL_SECONDS` (30 dias), persistido em
   `mob_auth_token` e revogável. Rotação obrigatória; reuso de refresh já rotacionado revoga a
   árvore inteira (replay detection).
-- HS256, chave `APPLICATION_NAME + seed` (`app/config/application.php`).
+- `refreshToken` valida o terminal do token como no login (desde 2026-12-23): bloqueado, excluído, com
+  serial trocado ou de outro vendedor responde HTTP 200 com `{ success: false, message }` (`Terminal
+  bloqueado.`, `Terminal não cadastrado...`, `Terminal vinculado a outro vendedor.`, `Terminal
+  alterado. Faça login novamente.`). Nenhum token é revogado; os campos da resposta não mudaram.
+- HS256, chave `APPLICATION_NAME + APP_SEED` (variável de ambiente; trocar derruba todas as sessões,
+  ver [configuracao-ambiente.md](../design-docs/configuracao-ambiente.md)).
 - Login resolve `system_users.id -> cad_vendedor.usuario_id` e devolve as flags do vendedor.
 - Login também devolve `coletor` (`{ coletor_id, nome, area_id, outras_areas }`, de `cad_coletor.usuario_id` com `ativo = 'S'`) ou `null`. É o perfil que habilita a Coleta. Coletor sem `cad_vendedor` loga em terminal `multi_usuario = 'S'` e não recebe `warning`.
 - Erro de login é genérico (evita enumeração de usuário).
@@ -53,7 +58,7 @@ caracteres.`, `... no máximo 72 caracteres.`, `A nova senha deve ser diferente 
 bucket próprio (`trocar_senha:<id>`, não trava o login; o bucket de IP é comum); bloqueado
 responde **429** `Muitas tentativas. Tente novamente em N minuto(s).`.
 
-Segurança em `rest.php`: `_auth` do corpo da requisição é descartado (só o token Bearer validado o define); CORS por `security.cors_allowed_origins` (`['*']` só em dev); sem
+Segurança em `rest.php`: `_auth` do corpo da requisição é descartado (só o token Bearer validado o define); CORS por `CORS_ALLOWED_ORIGINS` (`*` só em dev); sem
 `Authorization` -> 401 JSON; erro interno não vaza mensagem com `debug='0'`.
 
 O header `X-App-Version` (versionCode do Android) é lido por `AppVersao::lerHeader` e vira
@@ -98,7 +103,6 @@ e nesta tabela.
 | `VendedorRestService` | `me` | sim (menu → Conta → Meu perfil); sem vendedor ativo = 422; `comissao` é `null` quando `exibe_comissao <> 'S'` (mesmo campo no `vendedor` do login) |
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não; **fora da allowlist** (404) |
-| `SystemUserRestService`, `SystemUserGroupRestService` | CRUD do template Adianti | não; **fora da allowlist** (404) |
 | `AppVersaoRestService` | `info` | sim (público, sem Bearer) |
 
 ### `CaixaRestService::resumo`
