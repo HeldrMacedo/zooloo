@@ -10,11 +10,11 @@ use Adianti\Registry\TSession;
  * na edição ele precisa trazer o jogo atual, senão fica vazio e o "obrigatório" impede salvar.
  */
 
-/** Uma modalidade existente do banco `teste` e um jogo diferente do dela. */
+/** Uma modalidade de JB (a tela recusa as outras) do banco `teste` e um jogo diferente do dela. */
 function mf_modalidade(PDO $pdo): array
 {
-    $mod = $pdo->query('SELECT modalidade_id, jogo_id, apresentacao, multiplicador, ativo, multiplicador_colocacao_01
-                          FROM cad_modalidade ORDER BY modalidade_id LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+    $mod = $pdo->query('SELECT * FROM cad_modalidade WHERE jogo_id IN (SELECT jogo_id FROM int_jogo WHERE filtro_banca = 1)
+                         ORDER BY modalidade_id LIMIT 1')->fetch(PDO::FETCH_ASSOC);
     if (!$mod) {
         throw new RuntimeException('banco teste sem cad_modalidade');
     }
@@ -53,6 +53,14 @@ function mf_salvar(array $post): string
     return $saida;
 }
 
+/** Devolve a linha inteira: a tela grava também as colunas que o teste não enviou. */
+function mf_restaurar(PDO $pdo, array $mod): void
+{
+    $colunas = array_keys($mod);
+    $pdo->prepare('UPDATE cad_modalidade SET ' . implode(' = ?, ', $colunas) . ' = ? WHERE modalidade_id = ?')
+        ->execute([...array_values($mod), $mod['modalidade_id']]);
+}
+
 /** Roda $fn e devolve a modalidade ao estado original, mesmo se falhar. */
 function mf_com_modalidade(callable $fn): void
 {
@@ -61,11 +69,7 @@ function mf_com_modalidade(callable $fn): void
     try {
         $fn($pdo, $mod, $outroJogo);
     } finally {
-        $st = $pdo->prepare('UPDATE cad_modalidade SET jogo_id = :j, apresentacao = :a, multiplicador = :m, ativo = :at,
-                                     multiplicador_colocacao_01 = :mc1
-                              WHERE modalidade_id = :id');
-        $st->execute([':j' => $mod['jogo_id'], ':a' => $mod['apresentacao'], ':m' => $mod['multiplicador'],
-                      ':at' => $mod['ativo'], ':mc1' => $mod['multiplicador_colocacao_01'], ':id' => $mod['modalidade_id']]);
+        mf_restaurar($pdo, $mod);
     }
 }
 
@@ -154,13 +158,7 @@ function mf_com_quininha(callable $fn): void
     try {
         $fn($pdo, $mod);
     } finally {
-        $st = $pdo->prepare('UPDATE cad_modalidade SET apresentacao = :a, multiplicador = :m, qtd_dezenas_grade = :g,
-                                    limite_palpite = :l, multiplicador_colocacao_01 = :c1, multiplicador_colocacao_02 = :c2,
-                                    multiplicador_colocacao_03 = :c3, ativo = :at WHERE modalidade_id = :id');
-        $st->execute([':a' => $mod['apresentacao'], ':m' => $mod['multiplicador'], ':g' => $mod['qtd_dezenas_grade'],
-                      ':l' => $mod['limite_palpite'], ':c1' => $mod['multiplicador_colocacao_01'],
-                      ':c2' => $mod['multiplicador_colocacao_02'], ':c3' => $mod['multiplicador_colocacao_03'],
-                      ':at' => $mod['ativo'], ':id' => $mod['modalidade_id']]);
+        mf_restaurar($pdo, $mod);
     }
 }
 

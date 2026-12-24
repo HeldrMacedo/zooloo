@@ -1189,11 +1189,12 @@ class BilheteRestService
             $palpites = CartelaDezenas::validar(
                 $palpites, (int) $jogo_info['qtd_dezenas'], (int) $jogo_info['qtd_dezenas_grade']
             );
+            $faixas = [$jogo_info['multiplicador_colocacao_01'], $jogo_info['multiplicador_colocacao_02'], $jogo_info['multiplicador_colocacao_03']];
             // CR-05: a configuração precisa ter chance de prêmio e de não ganhar. Modalidade histórica
             // incompatível não vende; bilhete já vendido não muda.
             CartelaDezenas::validarFaixas(
                 $jogo_info['abreviacao'], (int) $jogo_info['qtd_dezenas'], Modalidade::gradeDaBanca((int) $jogo_info['filtro_banca']),
-                [$jogo_info['multiplicador_colocacao_01'], $jogo_info['multiplicador_colocacao_02'], $jogo_info['multiplicador_colocacao_03']]
+                $faixas
             );
             // Colocações que a trigger apura para o jogo; o app não escolhe.
             $col_ini = 1;
@@ -1216,6 +1217,14 @@ class BilheteRestService
             throw new BusinessException('Valor da aposta abaixo de R$ 0,01.');
         }
         self::validarValorMinimo($jogo_info, Dinheiro::de($total_jogo), $valores['colocacoes'] * ($cartela ? 1 : count($palpites)));
+        if ($cartela)
+        {
+            $minimo = CartelaDezenas::valorMinimo($jogo_info['abreviacao'], $faixas);
+            if ($minimo->maiorQue(Dinheiro::de($total_jogo)))
+            {
+                throw new BusinessException("Valor mínimo desta cartela: {$minimo->formatar()}. Abaixo disso, uma faixa de prêmio pagaria R$ 0,00.");
+            }
+        }
 
         return [
             'sorteio_id'       => $sorteio_id,

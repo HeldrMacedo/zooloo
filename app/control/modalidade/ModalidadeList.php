@@ -271,6 +271,33 @@ class ModalidadeList extends TStandardList
         }
     }
 
+    /**
+     * A lista só mostra JB, mas a URL aceita qualquer id. Excluir ou regravar uma cartela fora da trava da
+     * banca mudaria o universo com aposta em aberto (B30).
+     */
+    private static function exigirJb(Modalidade $modalidade): void
+    {
+        if ((int) $modalidade->jogo->filtro_banca !== IntJogo::FILTRO_BANCA_JB) {
+            throw new BusinessException('Esta modalidade não é do Jogo do Bicho. Use o cadastro do próprio jogo.');
+        }
+    }
+
+    /** Herdados de TStandardList, alcançáveis só pela URL: gravam ou excluem qualquer registro sem conferir o jogo. */
+    public function Delete($param)
+    {
+        $this->onDelete(['modalidade_id' => $param['key'] ?? null]);
+    }
+
+    public function deleteCollection($param)
+    {
+        new TMessage('error', 'Ação não disponível nesta tela.');
+    }
+
+    public function onInlineEdit($param)
+    {
+        new TMessage('error', 'Ação não disponível nesta tela.');
+    }
+
     public function onTurnOnOff($param = null)
     {
         try
@@ -278,6 +305,7 @@ class ModalidadeList extends TStandardList
             TTransaction::open('permission');
             $modalidade = Modalidade::find($param['modalidade_id']);
             if ($modalidade instanceof Modalidade) {
+                self::exigirJb($modalidade);
                 $modalidade->ativo = $modalidade->ativo == 'S' ? 'N' : 'S';
                 $modalidade->store();
             }
@@ -300,6 +328,7 @@ class ModalidadeList extends TStandardList
             TTransaction::open('permission');
             $modalidade = Modalidade::find($param['modalidade_id']);
             if ($modalidade instanceof Modalidade) {
+                self::exigirJb($modalidade);
                 $modalidade->delete();
             }
 
@@ -323,6 +352,7 @@ class ModalidadeList extends TStandardList
             $modalidade = Modalidade::find($param['modalidade_id']);
             
             if ($modalidade instanceof Modalidade) {
+                self::exigirJb($modalidade);
                 // Busca a modalidade de JB anterior (Qui/Sen/Lot têm ordem própria)
                 $modalidade_anterior = $modalidade->vizinhaJb('<');
                 
@@ -355,6 +385,7 @@ class ModalidadeList extends TStandardList
             $modalidade = Modalidade::find($param['modalidade_id']);
             
             if ($modalidade instanceof Modalidade) {
+                self::exigirJb($modalidade);
                 // Busca a modalidade de JB posterior (Qui/Sen/Lot têm ordem própria)
                 $modalidade_posterior = $modalidade->vizinhaJb('>');
                 

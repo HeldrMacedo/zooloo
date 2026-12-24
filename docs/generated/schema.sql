@@ -1980,7 +1980,7 @@ CREATE FUNCTION public.func_trg_mv_sorteio_qui_sen() RETURNS trigger
             WHERE cmod.jogo_id = ijog.jogo_id  AND mov_jb_sort_palpite.sorteio_id = new.sorteio_id and 
                   cmod.modalidade_id = mov_jb_sort_palpite.modalidade_id and mov_jb.jb_id = mov_jb_sort_palpite.jb_id and
                   mov_jb.cancelado = 'N' and mov_jb_sort_palpite.JOGOU_COLOCACAO_02 = 'S' and GANHOU_COLOCACAO_01 = 'N' and
-                  cmod.multiplicador_colocacao_02 > 0 and
+                  mov_jb_sort_palpite.premio_colocacao_02 > 0 and
                   ( trim(ijog.abreviacao) = 'SEN' or (trim(ijog.abreviacao) = 'QUI' and a <= 5)) and
                   string_to_array(replace(palpite, ' ', ''), ',') @> array_remove(arrsort, arrsort[a]) ;
 
@@ -1995,7 +1995,7 @@ CREATE FUNCTION public.func_trg_mv_sorteio_qui_sen() RETURNS trigger
             WHERE cmod.jogo_id = ijog.jogo_id  AND mov_jb_sort_palpite.sorteio_id = new.sorteio_id and 
                   cmod.modalidade_id = mov_jb_sort_palpite.modalidade_id and mov_jb.jb_id = mov_jb_sort_palpite.jb_id and
                   mov_jb.cancelado = 'N' and mov_jb_sort_palpite.JOGOU_COLOCACAO_03 = 'S' and  
-                  GANHOU_COLOCACAO_02 = 'N' and GANHOU_COLOCACAO_01 = 'N' and b > a and cmod.multiplicador_colocacao_03 > 0 and
+                  GANHOU_COLOCACAO_02 = 'N' and GANHOU_COLOCACAO_01 = 'N' and b > a and mov_jb_sort_palpite.premio_colocacao_03 > 0 and
                   ( trim(ijog.abreviacao) = 'SEN' or (trim(ijog.abreviacao) = 'QUI' and a <= 5 and b <= 5)) and
                   string_to_array(replace(palpite, ' ', ''), ',') @> array_remove(array_remove(arrsort, arrsort[a]), arrsort[b]) ; 
                   

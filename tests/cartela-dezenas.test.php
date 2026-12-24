@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/../app/lib/util/BusinessException.php';
+require_once __DIR__ . '/../app/lib/util/Dinheiro.php';
 require_once __DIR__ . '/../app/service/jb/CartelaDezenas.php';
 
 test('CartelaDezenas: aceita a quantidade exata e devolve em ordem', function () {
@@ -151,4 +152,24 @@ test('CartelaDezenas: multiplicador que arredonda para 0,00 não paga', function
     assertTrue(!CartelaDezenas::pagaComAcertos('QUI', 3, [4000, 120, 0.004]));
     assertTrue(CartelaDezenas::pagaComAcertos('QUI', 3, [4000, 120, 0.01]));
     assertThrows(fn () => CartelaDezenas::validarFaixas('QUI', 3, 80, [4000, 120, '0.001']), 'nunca ganha');
+});
+
+test('CartelaDezenas: valorMinimo é o menor valor em que toda faixa ativa paga ao menos um centavo', function () {
+    foreach ([
+        ['QUI', ['4000.00', '120.00', '15.00'], '0.01'],
+        ['QUI', ['12.00', '0.36', '0.00'], '0.02'],
+        ['SEN', ['8.00', '0.25', null], '0.02'],
+        ['SEN', ['8.00', '0.50', '0.10'], '0.05'],
+        ['QUI', ['8.00', '0.01', '0.00'], '0.50'],
+        ['LOT', ['2.00', '0.10', '0.10'], '0.01'], // a Lotinha só apura a 1ª
+        ['QUI', ['0.00', '0.00', '0.00'], '0.00'],
+    ] as [$sigla, $premios, $minimo]) {
+        $calculado = CartelaDezenas::valorMinimo($sigla, $premios);
+        assertSameValue($minimo, $calculado->paraBanco(), $sigla . json_encode($premios));
+        foreach (array_slice($premios, 0, CartelaDezenas::colocacaoFinal($sigla)) as $m) {
+            if ((float) $m > 0) {
+                assertTrue(Dinheiro::produto($calculado->paraBanco(), $m)->ehPositivo());
+            }
+        }
+    }
 });

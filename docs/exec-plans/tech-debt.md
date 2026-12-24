@@ -42,26 +42,14 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       cobre a venda nova; `porChave` e `resolverPendencia` não checam versão. Depois que não houver APK antigo
       com pendência, tornar o campo obrigatório nos três métodos.
 
-- [ ] [B29](active/2026-12-22-dt-cartelas.md) **Apuração da cartela lê os multiplicadores vigentes (CR-05, 2026-12-21).** A trigger
-  `func_trg_mv_sorteio_qui_sen` decide a 2ª e a 3ª faixa por `cad_modalidade.multiplicador_colocacao_0N > 0`
-  no momento da apuração, não pelo `premio_colocacao_0N` gravado na venda. Zerar uma faixa depois da
-  venda faz bilhete em aberto perder aquele prêmio (valor gravado intacto, acerto não reconhecido).
-  Hoje só o painel edita; decidir com o negócio entre travar a edição de faixa com apostas abertas ou
-  apurar pelo valor congelado (mudaria a trigger e exigiria migration).
-- [ ] [B30](active/2026-12-22-dt-cartelas.md) **Editar "Qtd Números" ou a cartela com apostas em aberto (CR-05).** A validação olha a
-  configuração nova, não as cartelas já vendidas: reduzir o universo ou trocar a Qtd Números pode
-  tornar o prêmio garantido (ou impossível) para um bilhete aberto sem tocar nos multiplicadores. Só
-  dezena acima do novo universo é bloqueada hoje. Decidir com o negócio travar a edição com apostas
-  abertas daquela modalidade. Sem teste com duas conexões para a trava venda × edição (o harness de
-  corrida de B1/CR-01 existe: `cc_vender_em_paralelo` em `bilhete-idempotencia.test.php`; falta o caso da edição).
-- [ ] [B31](active/2026-12-22-dt-cartelas.md) **Faixa positiva que arredonda para R$ 0,00 (CR-05).** `validarFaixas` trata qualquer
-  multiplicador > 0 como faixa paga; prêmio = multiplicador × valor em `numeric(15,2)`, então Terno
-  0,10 com aposta de R$ 0,01 paga R$ 0,00. Só aparece com multiplicador menor que 1 e aposta mínima.
-- [ ] [B32](active/2026-12-22-dt-cartelas.md) **Cartela de dezenas sem amostra real.** O `jb` não tem nenhuma venda de Quininha, Seninha ou
-  Lotinha: `palpites_quantidade = 1`, dezenas em ordem e colocações 1–3/1 saíram das triggers, não de
-  vendas do legado. Conferir com a primeira venda real e com o relatório de vendas do painel.
-- [ ] [B33](active/2026-12-22-dt-cartelas.md) **`cfg_parametros.sena_inc_quina`/`quina_inc_quadra`/`quina_inc_terno`** existem no admin mas
-  nenhuma trigger lê. Descobrir no legado se mudavam a apuração.
+- [ ] B32 **Cartela de dezenas sem amostra real.** Nem o `jb` nem o banco de dev têm venda real de Quininha,
+  Seninha ou Lotinha: `palpites_quantidade = 1`, dezenas em ordem, colocações 1–3/1 e pagamento só da maior
+  faixa saíram das triggers, não de vendas do legado. As vendas sintéticas batem com as triggers e com a
+  Consulta de Vendas (`tests/integration/dt-cartelas.test.php`, 2026-12-24). Conferir com a primeira venda
+  real de cada jogo, anonimizada. Origem: [dt-cartelas](completed/2026-12-22-dt-cartelas.md).
+- [ ] B91 **Lista de modalidades de JB quebra com limite vazio** (visto em teste, 2026-12-24): `ModalidadeList` chama
+  `number_format` sem tratar vazio em Limite Palpite e Limite Descarga, e o `ModalidadeForm` grava os dois como nulos
+  se não forem preenchidos. Nenhuma linha assim no banco de dev. Mostrar `N/A`, como nas outras colunas.
 - [ ] [B34](active/2026-12-22-dt-financeiro.md) **`GeralCaixaJbList` ainda conta prêmio pago pela data da venda.** `CaixaResumo`,
   `Coleta` (app) e `GeralFinanceiroList` já contam pela data do pagamento, mas
   `GeralCaixaJbList` filtra pela venda. Com prazo de 6 dias a diferença é

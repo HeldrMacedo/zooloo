@@ -93,9 +93,9 @@ class Modalidade extends TRecord
      * (CartelaDezenas::validarFaixas), sobre o universo real do sorteio: a maior cartela da banca,
      * com a grade nova desta modalidade no lugar da antiga. Mudar esse universo também muda os
      * acertos possíveis das demais modalidades ativas; se alguma que valia deixaria de valer, recusa
-     * (nunca corrige a outra em silêncio). Reduzir o universo também é recusado se uma aposta em
-     * aberto usa dezena acima dele: o resultado não poderia mais sorteá-la. Com `$ativa = false` só
-     * essa checagem de impacto roda (a modalidade desligada não vende, mas conta no universo).
+     * (nunca corrige a outra em silêncio). O universo não muda com aposta em aberto na banca: a
+     * chance de quem já apostou é a da venda (B30). Com `$ativa = false` só essas checagens de
+     * impacto rodam (a modalidade desligada não vende, mas conta no universo).
      * Edições da mesma banca se serializam por trava de transação. Usa a transação aberta.
      */
     public static function validarFaixasDaBanca(string $sigla, int $filtro_banca, int $modalidade_id, $qtdNumeros, $qtdDezenasGrade, array $premios, bool $ativa = true): void
@@ -130,9 +130,7 @@ class Modalidade extends TRecord
         if ($depois === $antes) {
             return;
         }
-        if ($depois < $antes) {
-            self::exigirSemApostaForaDoUniverso($filtro_banca, $depois);
-        }
+        self::exigirSemApostaAberta($filtro_banca, $antes);
 
         foreach ($outras as $o) {
             if (trim((string) $o['ativo']) !== 'S' || (int) $o['qtd'] < 1) {
@@ -155,22 +153,21 @@ class Modalidade extends TRecord
         }
     }
 
-    /** Dezena acima do novo universo numa aposta em aberto (sorteio aberto, bilhete não cancelado) impediria o prêmio. */
-    private static function exigirSemApostaForaDoUniverso(int $filtro_banca, int $universo): void
+    /** Aposta em aberto = sorteio aberto e bilhete não cancelado. */
+    private static function exigirSemApostaAberta(int $filtro_banca, int $universo): void
     {
         $stmt = TTransaction::get()->prepare(
-            "SELECT 1 FROM mov_jb_sort_palpite p
-               JOIN mov_jb b ON b.jb_id = p.jb_id AND b.cancelado = 'N'
-               JOIN mov_sorteio s ON s.sorteio_id = p.sorteio_id AND s.situacao = 'A'
+            "SELECT 1 FROM mov_jb_sorteio i
+               JOIN mov_jb b ON b.jb_id = i.jb_id AND b.cancelado = 'N'
+               JOIN mov_sorteio s ON s.sorteio_id = i.sorteio_id AND s.situacao = 'A'
                JOIN cad_extracao e ON e.extracao_id = s.extracao_id AND e.filtro_banca = :filtro
-              WHERE EXISTS (SELECT 1 FROM unnest(string_to_array(replace(p.palpite, ' ', ''), ',')) d WHERE d::int > :universo)
               LIMIT 1"
         );
-        $stmt->execute([':filtro' => $filtro_banca, ':universo' => $universo]);
+        $stmt->execute([':filtro' => $filtro_banca]);
         if ($stmt->fetchColumn()) {
             throw new BusinessException(
-                "Há apostas em aberto com dezenas acima de {$universo}: reduzir a maior cartela da banca para esse "
-                . 'número impediria o resultado de sortear essas dezenas. Aguarde o encerramento desses sorteios.'
+                "Há apostas em aberto neste jogo: a maior cartela ({$universo} números) não pode mudar, porque "
+                . 'mudaria a chance de quem já apostou. Aguarde o encerramento desses sorteios.'
             );
         }
     }

@@ -210,7 +210,7 @@ Conferido em 2026-12-23: seed `applications.sql` + todas as migrations nessa ord
   é validada no PHP (`CartelaDezenas::validarFaixas`) sobre `cad_modalidade.multiplicador`,
   `qtd_dezenas_grade` (maior da banca = universo do sorteio) e `multiplicador_colocacao_01..03`,
   espelhando as condições de `func_trg_mv_sorteio_qui_sen` / `_lotinha`: a 2ª faixa exige
-  `multiplicador_colocacao_02 > 0`, a 3ª `> 0` e só pega quem ainda não ganhou (com a 2ª zerada,
+  `multiplicador_colocacao_02 > 0` (desde 2026-12-24 a trigger lê `premio_colocacao_02/03` da venda), a 3ª `> 0` e só pega quem ainda não ganhou (com a 2ª zerada,
   "todas menos 1" cai na 3ª); a 1ª não tem condição de multiplicador. Nada muda no schema nem nas
   triggers. Dados antigos: `php scripts/diagnostico-cartelas.php` (somente leitura) lista as
   modalidades incompatíveis; não há correção retroativa de `mov_jb_sort_palpite`.
@@ -364,3 +364,7 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
 - `app/migrations/2026-12-24_apuracao_sem_nested_loop.sql` — `enable_nestloop = off` e `jit = off` em
   `func_trg_mv_sorteio_regular` (B81). Idempotente; não muda prêmio. Com estatística boa e 20 mil palpites
   a apuração medida foi de 1,4 s para 2,6 s.
+- `app/migrations/2026-12-24_apuracao_faixa_pelo_premio_gravado.sql` — B29: `func_trg_mv_sorteio_qui_sen`
+  decide a 2ª e a 3ª faixa por `mov_jb_sort_palpite.premio_colocacao_02/03 > 0` (gravado na venda), não por
+  `cad_modalidade.multiplicador_colocacao_02/03`. Sem conversão de dados. Idempotente; aplicada em
+  `applications` e `teste` em 2026-12-24.

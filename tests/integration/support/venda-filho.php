@@ -9,7 +9,8 @@ use Adianti\Database\TTransaction;
  * real no banco `teste`, numa conexão própria, e imprime uma linha JSON com a resposta ou o erro.
  * `__metodo` (opcional) escolhe a operação: `registrar` (padrão), `cancelar`, `resolverPendencia` (resposta: `{ok, resposta}`) ou
  * `remarcar` (`VendasPorSorteioList::onSalvarData`; resposta: `{ok, saida}` com o JS emitido),
- * `pagar` (`PremioRestService`), `encerrar` (`ResultadoGravacao`: `numeros` e encerramento) ou `extracao` (muda `hora_limite`).
+ * `pagar` (`PremioRestService`), `encerrar` (`ResultadoGravacao`: `numeros` e encerramento), `extracao` (muda `hora_limite`)
+ * ou `editarQuininha` (`QuininhaModalidadeForm::onSave` com `post`; resposta: `{ok, saida}`).
  * Uso: php venda-filho.php <base64(json do $param)>
  */
 
@@ -27,6 +28,13 @@ try {
     if ($metodo === 'remarcar') {
         ob_start();
         (new VendasPorSorteioList())->onSalvarData($param);
+        echo json_encode(['ok' => true, 'saida' => (string) ob_get_clean()]) . PHP_EOL;
+        exit(0);
+    }
+    if ($metodo === 'editarQuininha') {
+        $_POST = $param['post'];
+        ob_start();
+        (new QuininhaModalidadeForm())->onSave($param['post']);
         echo json_encode(['ok' => true, 'saida' => (string) ob_get_clean()]) . PHP_EOL;
         exit(0);
     }

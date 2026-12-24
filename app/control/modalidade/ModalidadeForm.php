@@ -170,8 +170,13 @@ class ModalidadeForm extends TPage
                 throw new BusinessException('Modalidade instantânea é cadastrada em JB > Instantânea.');
             }
 
-            // Jogos 'N' (MI, MC, CI...) não têm valores próprios: o legado grava os campos vazios.
+            // A cartela tem formulário próprio: só ele confere o universo e as apostas em aberto (B30).
             $jogo = IntJogo::find($jogo_conferido);
+            if (!$jogo || (int) $jogo->filtro_banca !== IntJogo::FILTRO_BANCA_JB) {
+                throw new BusinessException('Esta modalidade não é do Jogo do Bicho. Use o cadastro do próprio jogo.');
+            }
+
+            // Jogos 'N' (MI, MC, CI...) não têm valores próprios: o legado grava os campos vazios.
             if ($jogo->informar_valores_modalidade === 'N') {
                 $data->multiplicador = null;
                 $data->limite_descarga = null;

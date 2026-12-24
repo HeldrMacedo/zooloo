@@ -112,16 +112,31 @@ aceita só 13 dezenas. Lotinha tem modalidades de 17 a 23 dezenas.
 - Onde vale: forms de modalidade (só com `ativo = S`; modalidade inativa salva para poder
   desligar uma histórica), `BilheteRestService::prepararJogo` (`validar` e `registrar`) e a edição
   da grade, que recusa se o novo universo deixar **outra** modalidade ativa, hoje válida, inválida
-  (`Modalidade::validarFaixasDaBanca`, também ao desativar a modalidade: inativa conta no universo)
-  ou se uma aposta em aberto usa dezena acima do novo universo. As edições da mesma banca se
-  serializam por `pg_advisory_xact_lock`. Nada corrige bilhete já vendido: o prêmio fica congelado.
+  (`Modalidade::validarFaixasDaBanca`, também ao desativar a modalidade: inativa conta no universo).
+  As edições da mesma banca se serializam por `pg_advisory_xact_lock`. Nada corrige bilhete já
+  vendido: o prêmio fica congelado.
+- **Edição com aposta em aberto** (B29 e B30, decisão de 2026-12-24). Aposta em aberto = sorteio
+  aberto e bilhete não cancelado.
+  - Multiplicador das faixas: edição livre, vale só para venda nova. A apuração paga e escolhe a
+    faixa pelo prêmio gravado na venda, também na correção de resultado. Faixa religada depois não
+    premia quem comprou sem ela.
+  - Universo (a maior cartela da banca): não muda, para menos nem para mais, enquanto houver aposta em
+    aberto no jogo, porque mudaria a chance de quem já apostou. Mudar uma cartela menor, sem alterar a
+    maior, continua livre. A correção de um resultado já encerrado usa o universo do dia da correção.
+  - Qtd Números: edição livre. A apuração usa as dezenas gravadas no bilhete.
+- **Valor mínimo da cartela** (B31, decisão de 2026-12-24): a venda recusa o valor em que alguma faixa
+  ativa pagaria R$ 0,00 depois do arredondamento (`CartelaDezenas::valorMinimo`). Com a menor faixa em
+  0,25 ou 0,36 o mínimo é R$ 0,02; em 0,10, R$ 0,05; de 0,50 para cima, R$ 0,01. Faixa zerada não conta.
+- `cfg_parametros.sena_inc_quina|sena_inc_quadra|quina_inc_quadra|quina_inc_terno` **não têm efeito**
+  (B33). No legado só existem no cadastro de parâmetros; nenhuma trigger, função ou view os lê. Quem liga e
+  desliga a faixa é o multiplicador. Os campos ficam na tela por decisão de 2026-12-24.
 - Diagnóstico antes de publicar o bloqueio (somente leitura):
   `php scripts/diagnostico-cartelas.php` lista as modalidades que passam a ser recusadas
   (`Modalidade::diagnosticarCartelas`). Modalidade incompatível já cadastrada deixa de vender até
   ser corrigida ou desativada; apostas em aberto seguem apuradas normalmente.
 - Sorteadas por concurso: Quininha 5, Seninha 6, Lotinha 15 (`*ResultadoForm::DEZENAS`).
 - Prêmios (`func_trg_mv_sorteio_qui_sen`): 1º = todas as sorteadas na cartela, 2º = todas menos 1,
-  3º = todas menos 2 (só com `multiplicador_colocacao_0N > 0`). Lotinha
+  3º = todas menos 2 (só com `premio_colocacao_0N > 0` gravado na venda); só a maior faixa, sem acumular. Lotinha
   (`func_trg_mv_sorteio_lotinha`): só o 1º. O `registrar` grava `colocao_inicial..final` = 1..3
   (QUI/SEN) ou 1..1 (LOT), senão a trigger não marca `jogou_colocacao_02/03`.
 - Prêmio = `multiplicador_colocacao_0N × valor` (ignora `cfg_area_cotacao`). O "possível retorno"

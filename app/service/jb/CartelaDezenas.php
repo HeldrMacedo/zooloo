@@ -45,8 +45,8 @@ final class CartelaDezenas
 
     /**
      * Um sorteio com $acertos dezenas da cartela paga prêmio? $premios = multiplicadores das faixas
-     * 1..3 (nulo = 0). Espelha func_trg_mv_sorteio_qui_sen: todas as sorteadas pagam a 1ª faixa;
-     * "todas menos 1" paga a 2ª e, se ela está zerada, cai na 3ª (que aceita quem tem ao menos
+     * 1..3 (nulo = 0). Espelha func_trg_mv_sorteio_qui_sen, que decide pelo prêmio gravado na venda:
+     * todas as sorteadas pagam a 1ª faixa; "todas menos 1" paga a 2ª e, se ela está zerada, cai na 3ª (que aceita quem tem ao menos
      * "todas menos 2" e ainda não ganhou); "todas menos 2" paga a 3ª. Lotinha só tem a 1ª.
      */
     public static function pagaComAcertos(string $sigla, int $acertos, array $premios): bool
@@ -100,6 +100,22 @@ final class CartelaDezenas
                 . 'acertos pagam prêmio. Reduza a Qtd Números, desative uma faixa ou aumente a cartela.'
             );
         }
+    }
+
+    /**
+     * Menor aposta em que toda faixa ativa paga ao menos R$ 0,01 (B31): prêmio = multiplicador × valor
+     * arredondado ao centavo, então a faixa de 0,10 só paga a partir de R$ 0,05. Sem faixa ativa, zero.
+     */
+    public static function valorMinimo(string $sigla, array $premios): Dinheiro
+    {
+        $minimo = 0;
+        foreach (array_slice(array_values($premios), 0, self::colocacaoFinal($sigla)) as $multiplicador) {
+            $centesimos = Dinheiro::de($multiplicador)->centavos();
+            if ($centesimos > 0) {
+                $minimo = max($minimo, (int) ceil(50 / $centesimos));
+            }
+        }
+        return Dinheiro::deCentavos($minimo);
     }
 
     /** Devolve as dezenas em ordem crescente; lança BusinessException se a cartela não vale. */

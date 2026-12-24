@@ -294,7 +294,9 @@ senão 422 `Modalidade não disponível nesta extração.`
   (`validar` e `registrar` iguais, desde 2026-12-21): "Qtd Números (N) nunca ganha: ..." ou
   "Qtd Números (N) sempre ganha: ..." ou "Cartela de N números não sorteia S dezenas distintas.".
   Configuração histórica incompatível deixa de vender até o painel corrigi-la; o app só exibe a
-  mensagem (nenhum cálculo novo no app).
+  mensagem (nenhum cálculo novo no app);
+- valor em que toda faixa ativa paga ao menos R$ 0,01 (`validar` e `registrar`, desde 2026-12-24):
+  "Valor mínimo desta cartela: R$ X,XX. Abaixo disso, uma faixa de prêmio pagaria R$ 0,00.".
 
 O backend grava as dezenas em ordem crescente, num único palpite (`palpites_quantidade = 1`),
 ignora `colocacao_*` e `rateado` e fixa as colocações que a trigger apura (Quininha/Seninha 1º ao
