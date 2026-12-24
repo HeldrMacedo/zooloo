@@ -205,7 +205,7 @@ O dia é sempre hoje em America/Sao_Paulo (data do servidor).
 
 Efeito: com o dia fechado, `BilheteRestService::registrar` responde 422 `Dia fechado. Novas vendas
 só a partir do próximo dia.` A trava é por vendedor e por data: o dia seguinte abre sozinho e não há
-"reabrir" pela API. Cancelamento **não** é bloqueado (ver `tech-debt.md`).
+"reabrir" pela API. O cancelamento de bilhete do dia fechado também é recusado (ver `BilheteRestService::cancelar`).
 
 Concorrência (`app/service/jb/FechamentoDia.php`): venda e fechamento do mesmo vendedor são
 serializados por advisory lock de transação (venda compartilhado, fechamento exclusivo). Uma venda

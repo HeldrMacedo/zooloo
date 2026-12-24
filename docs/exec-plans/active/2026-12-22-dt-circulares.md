@@ -10,7 +10,7 @@ tags: [divida-tecnica, decisao]
 
 ## Objetivo
 
-Confirmar uso com a banca antes de criar tabela ou rota. Combinar leitura pós-login com app dt-produto-operacao.
+Confirmar uso com a banca antes de criar tabela ou rota. O plano `dt-produto-operacao` do app foi encerrado em 2026-12-24 sem aprovar circulares: se aprovadas, a exibição pós-login no app é escopo deste plano.
 
 **Arquivos e pontos de intervenção** — app/migrations/, app/control/, app/service/rest/RestEndpoints.php, docs/references/api-contract.md.
 
