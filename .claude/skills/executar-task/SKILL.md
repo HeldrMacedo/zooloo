@@ -26,7 +26,7 @@ Se nenhum caminho foi informado, liste os planos em docs/exec-plans/active/ e pe
 
 3. Testes reais
 
-- Painel: <http://localhost:8080> via MCP hero. App: aparelho via USB, se a task afetar o app.
+- Painel: <http://localhost:8080> ou <http://localhost> via MCP hero ou Playwright. App: aparelho via USB, se a task afetar o app.
 - Cubra critérios de aceite, fluxo principal, erros e regressões. Havendo integração, confira se os dados batem entre app e painel.
 - Testes automatizados só no banco teste. No painel e no app, use registros de teste no banco de dev, sem alterar os existentes.
 - Se algo estiver indisponível, tente resolver. Se não der, marque NÃO TESTADO com o motivo.
