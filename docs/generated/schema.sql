@@ -2042,6 +2042,8 @@ CREATE FUNCTION public.func_trg_mv_sorteio_qui_sen() RETURNS trigger
 
 CREATE FUNCTION public.func_trg_mv_sorteio_regular() RETURNS trigger
     LANGUAGE plpgsql
+    SET enable_nestloop TO 'off'
+    SET jit TO 'off'
     AS $$ 
     DECLARE  
        varfiltro     integer;

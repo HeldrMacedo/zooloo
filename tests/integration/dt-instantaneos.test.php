@@ -272,3 +272,53 @@ test('apuração B81: terno e duque de dezena seguem premiando com a guarda', fu
         }
     }
 });
+
+test('apuração B81: com aposta de terno e estatística vazia o resultado não demora minutos', function () {
+    $pdo = fx_pdo();
+    $vendedor = fx_vendedor($pdo);
+    $mods = ['mapa' => [], 'criadas' => []];
+    $extracaoId = 0;
+    try {
+        $mods = bm_garantir_modalidades($pdo, ['TD3L']);
+        [$extracaoId, $sorteioId] = bm_abrir_sorteio($pdo, $vendedor);
+        $pdo->exec("UPDATE cad_extracao SET premiacao_maxima = 10 WHERE extracao_id = {$extracaoId}");
+
+        // Tabelas analisadas sem linha viva, com páginas (linhas desfeitas): o planejador estima 1 linha.
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM mov_jb_sort_palpite')->fetchColumn(), 'tabela com sobras');
+        $premios = implode(',', array_map(fn ($i) => sprintf('premio_colocacao_%02d', $i), range(1, 10)));
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec('ALTER TABLE mov_jb_sort_palpite DISABLE TRIGGER ALL');
+            $pdo->exec("INSERT INTO mov_jb_sort_palpite (jb_id, jb_sorteio_id, sorteio_id, modalidade_id, palpite, {$premios})
+                        SELECT 0, 0, 0, 0, '0', 0,0,0,0,0,0,0,0,0,0 FROM generate_series(1, 200)");
+        } finally {
+            $pdo->rollBack();
+        }
+        $pdo->exec('ANALYZE mov_jb, mov_jb_sorteio, mov_jb_sort_palpite');
+
+        $palpites = array_map(fn ($i) => sprintf('%02dx%02dx%02d', $i % 100, ($i + 7 + 10 * intdiv($i, 100)) % 100, ($i + 55) % 100), range(0, 199));
+        foreach ([1, 2] as $bilhete) {
+            BilheteRestService::registrar([
+                '_auth' => ['id' => $vendedor['usuario_id']],
+                'data'  => ['terminal_id' => bm_terminal($pdo, $vendedor), 'jogos' => [
+                    bm_jogo($sorteioId, $mods['mapa']['TD3L'], $palpites, 1, 5, 0.10, false),
+                ]],
+            ]);
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec("SET LOCAL statement_timeout = '20s'");
+            $pdo->exec("UPDATE mov_sorteio SET numeros_sorteados = '1234,1200,0034,0560,0012,1111,2222,3333,4444,5555' WHERE sorteio_id = {$sorteioId}");
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    } finally {
+        if ($extracaoId) {
+            fx_limpar_extracao($pdo, $extracaoId);
+        }
+        bm_remover_modalidades($pdo, $mods['criadas']);
+    }
+});

@@ -78,6 +78,7 @@
 - `trg_mv_sorteio_verifica_ganhadores` — ao registrar resultado, calcula premiados
   Terno e duque de dezena (`TD3*`, `DD3*`) só são conferidos quando o sorteio tem aposta dessas
   modalidades (B81).
+  A função roda com `enable_nestloop = off` e `jit = off` (B81); um `CREATE OR REPLACE` precisa repetir.
 - `trg_mv_sorteio_verifica_ganhadores_lotinha` — versão Lotinha
 - `trg_mv_sorteio_verifica_ganhadores_qui_sen` — versão Quininha/Seninha
 - `trg_mv_sorteio_numeros_sem_nulo` (`func_trg_mv_sorteio_numeros_sem_nulo`, BEFORE INSERT OR UPDATE
@@ -356,3 +357,6 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   em `applications` e `teste` em 2026-12-24. Rodar na publicação antes do código.
 - `app/migrations/2026-12-24_apuracao_terno_duque_so_com_aposta.sql` — guarda no laço de terno e
   duque de dezena de `func_trg_mv_sorteio_regular` (B81). Idempotente; não muda prêmio.
+- `app/migrations/2026-12-24_apuracao_sem_nested_loop.sql` — `enable_nestloop = off` e `jit = off` em
+  `func_trg_mv_sorteio_regular` (B81). Idempotente; não muda prêmio. Com estatística boa e 20 mil palpites
+  a apuração medida foi de 1,4 s para 2,6 s.

@@ -114,11 +114,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       antiga; quem pega é o `composer check` local, que compara o retrato com o banco `teste`.
 - [ ] B80 **Workflow ainda não executado no GitHub** (B36, 2026-12-23): os mesmos passos passaram em contêineres
       com checkout limpo. Conferir a primeira execução depois do push e exigir o check na proteção do `main`.
-- [ ] B81 **Apuração instantânea lenta com estatística vazia** (B38, 2026-12-23): o planejador estima 1
-      linha e escolhe nested loop. Causa principal corrigida em 2026-12-24
-      (`2026-12-24_apuracao_terno_duque_so_com_aposta.sql`): o `UPDATE` do terno de dezena rodava sem
-      aposta de terno e levava 3,3 s, dez vezes por tentativa. Falta: venda de terno/duque (e a apuração
-      comum dessas modalidades) ainda pode cair no mesmo plano; o seed mantém 8 bilhetes + `ANALYZE`.
+- [ ] B81 **Estatística vazia: falta conferir Lotinha, Quininha e Seninha** (2026-12-24). No Jogo do Bicho está
+      resolvido (`2026-12-24_apuracao_*`): o terno não roda sem aposta, e a função de apuração não usa nested
+      loop. As funções `..._lotinha` e `..._qui_sen` não foram medidas nesse estado. O seed ainda mantém
+      8 bilhetes + `ANALYZE`; ver se dá para retirar.
 - [ ] B83 **Recusas de corrida não conferidas no aparelho** (B70/B67/B71, 2026-12-23): o backend foi testado por
       REST e pelo painel. Falta conferir no app, com um vendedor do próprio terminal, que o sorteio com
       resultado lançado some da lista e que as recusas de venda e de pagamento aparecem legíveis.
