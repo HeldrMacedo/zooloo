@@ -40,6 +40,8 @@ class BilheteRestService
      *         "valor_palpite": 2.00,
      *         "rateado": true             // opcional (padrão true): valor dividido entre as colocações;
      *                                     // false = "por cada", valor cobrado em cada colocação
+     *         // "ratear_sorteios": [123, 124] no lugar de sorteio_id: o valor do item é dividido
+     *         // entre os sorteios, com o centavo que sobra nos primeiros.
      *       }
      *     ]
      *   }
@@ -62,6 +64,7 @@ class BilheteRestService
             if (!$usuario_id)                throw new BusinessException('Usuário não autenticado');
             if (!$terminal_id)               throw new BusinessException('terminal_id é obrigatório');
             if (!is_array($jogos) || empty($jogos)) throw new BusinessException('Nenhum jogo informado');
+            $jogos = array_merge(...array_map([self::class, 'expandirRateio'], array_values($jogos)));
             $chave = self::lerChave($data['chave_idempotencia'] ?? null);
             $esperado = self::lerVendedorEsperado($data['vendedor_esperado'] ?? null);
 
@@ -137,6 +140,8 @@ class BilheteRestService
             $sorteiosMap   = [];
             $instantaneos  = [];
             $totalBilhete  = Dinheiro::zero();
+            $totalBicho    = Dinheiro::zero();
+            $sorteiosBicho = [];
 
             foreach ($jogos as $jogo)
             {
@@ -149,6 +154,11 @@ class BilheteRestService
                 else
                 {
                     $sorteiosMap[$preparado['sorteio_id']][] = $preparado;
+                }
+                if ($preparado['filtro_banca'] === 1)
+                {
+                    $totalBicho = $totalBicho->somar(Dinheiro::de($preparado['total_jogo']));
+                    $sorteiosBicho[] = $preparado['sorteio_id'];
                 }
             }
 
@@ -231,6 +241,8 @@ class BilheteRestService
 
                 }
             }
+
+            MilharBrinde::conceder(TTransaction::get(), $jb_id, $totalBicho, $sorteiosBicho);
 
             if ($instantaneos)
             {
@@ -340,20 +352,28 @@ class BilheteRestService
             $tipos = ['instantaneo' => false, 'outro' => false];
             foreach (array_values($jogos) as $indice => $jogo)
             {
+                $jogo = is_array($jogo) ? $jogo : [];
                 try
                 {
-                    $preparado = self::prepararJogo(is_array($jogo) ? $jogo : [], $vendedor);
-                    $total = $total->somar(Dinheiro::de($preparado['total_jogo']));
-                    $tipos[$preparado['instantaneo'] ? 'instantaneo' : 'outro'] = true;
+                    $partes = self::expandirRateio($jogo);
                 }
-                catch (Exception $e)
+                catch (BusinessException $e)
                 {
-                    $erros[] = [
-                        'indice'        => $indice,
-                        'sorteio_id'    => (int) ($jogo['sorteio_id'] ?? 0),
-                        'modalidade_id' => (int) ($jogo['modalidade_id'] ?? 0),
-                        'mensagem'      => self::mensagemValidacao($e),
-                    ];
+                    $erros[] = self::erroDoJogo($indice, $jogo, $e);
+                    continue;
+                }
+                foreach ($partes as $parte)
+                {
+                    try
+                    {
+                        $preparado = self::prepararJogo($parte, $vendedor);
+                        $total = $total->somar(Dinheiro::de($preparado['total_jogo']));
+                        $tipos[$preparado['instantaneo'] ? 'instantaneo' : 'outro'] = true;
+                    }
+                    catch (Exception $e)
+                    {
+                        $erros[] = self::erroDoJogo($indice, $parte, $e);
+                    }
                 }
             }
 
@@ -384,6 +404,16 @@ class BilheteRestService
             TTransaction::rollback();
             throw $e;
         }
+    }
+
+    private static function erroDoJogo(int $indice, array $jogo, Exception $e): array
+    {
+        return [
+            'indice'        => $indice,
+            'sorteio_id'    => (int) ($jogo['sorteio_id'] ?? 0),
+            'modalidade_id' => (int) ($jogo['modalidade_id'] ?? 0),
+            'mensagem'      => self::mensagemValidacao($e),
+        ];
     }
 
     /** Mensagem de uma validação para o app; só recusa de negócio aparece, erro técnico fica genérico. */
@@ -675,9 +705,14 @@ class BilheteRestService
             $sorteios = $stmtSorteios->fetchAll(\PDO::FETCH_ASSOC);
 
             $area = Area::find($vendedor->area_id);
-            // Instantâneo não se mistura com Jogo do Bicho: um item basta.
-            $instantaneo = in_array('S', array_map(fn ($s) => trim((string) $s['extracao_instantanea']), $sorteios), true);
-            $pule = PuleParametros::montar($conn, $instantaneo);
+            // A extração instantânea também é filtro_banca 1; ela e a cartela não têm brinde.
+            $bicho  = array_filter($sorteios, fn ($s) => (int) $s['filtro_banca'] === 1 && trim((string) $s['extracao_instantanea']) !== 'S');
+            $brinde = array_values(array_filter($sorteios, fn ($s) => MilharBrinde::ehBrinde((string) $s['modalidade_sigla'], $s['total_sorteio'])));
+            $pule = PuleParametros::montar(
+                $conn,
+                (bool) $bicho,
+                $brinde ? Dinheiro::de($brinde[0]['previsao_premio']) : null
+            );
 
             TTransaction::close();
 
@@ -777,9 +812,13 @@ class BilheteRestService
                  ORDER BY js.jb_sorteio_id"
             );
             $stmt->execute([':jb_id' => $jb_id]);
-            $linhas = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+            $linhas = array_filter(
+                $stmt->fetchAll(\PDO::FETCH_ASSOC),
+                fn ($l) => !MilharBrinde::ehBrinde($l['sigla'], $l['total_sorteio'])
+            );
 
             $copias     = []; // item => extração => quantas vezes
+            $totais     = []; // item => centavos cobrados por extração
             $itensPorId = [];
             $ignorados  = [];
             $extracoes  = [];
@@ -800,6 +839,7 @@ class BilheteRestService
                 // O instantâneo tem um sorteio por item: todos contam como uma extração só.
                 $extracao = JogoInstantaneo::eh($l['sigla']) ? 'instantanea' : (int) $l['sorteio_id'];
                 $itensPorId[$id] = $item;
+                $totais[$id] = Dinheiro::de($l['total_sorteio'])->centavos();
                 $copias[$id][$extracao] = ($copias[$id][$extracao] ?? 0) + 1;
                 $extracoes[$extracao] = true;
                 if (trim((string) $l['modalidade_ativa']) !== 'S' || trim((string) $l['jogo_ativo']) !== 'S')
@@ -820,6 +860,11 @@ class BilheteRestService
                         $avisos[] = 'Palpite ' . $l['palpites'] . ': o total ou a base do prêmio da venda original não se repete. Confira antes de vender.';
                     }
                 }
+            }
+
+            if (self::juntarRateio($itensPorId, $copias, $totais))
+            {
+                $avisos[] = 'O valor foi dividido entre as extrações e o centavo que sobrou não se repete. Confira o total.';
             }
 
             $itens         = [];
@@ -983,6 +1028,78 @@ class BilheteRestService
     }
 
     /**
+     * Jogo com `ratear_sorteios` vira um jogo por sorteio, cada um com a sua parte (`_rateio`) do valor
+     * digitado. Sem o campo, o jogo volta sozinho. `_rateio` enviado pelo cliente é descartado.
+     */
+    private static function expandirRateio($jogo): array
+    {
+        $jogo = is_array($jogo) ? $jogo : [];
+        unset($jogo['_rateio']);
+        if (!isset($jogo['ratear_sorteios'])) return [$jogo];
+
+        $ids = $jogo['ratear_sorteios'];
+        $validos = is_array($ids) ? array_filter($ids, fn ($id) => filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) : [];
+        if (!$validos || count($validos) !== count($ids) || count(array_unique(array_map('intval', $ids))) !== count($ids))
+        {
+            throw new BusinessException('Extrações do rateio inválidas.');
+        }
+        unset($jogo['ratear_sorteios']);
+
+        $partes = [];
+        foreach (array_values($ids) as $posicao => $id)
+        {
+            $partes[] = ['sorteio_id' => (int) $id, '_rateio' => [$posicao, count($ids)]] + $jogo;
+        }
+        return $partes;
+    }
+
+    /**
+     * Item rateado entre extrações com centavo residual fica gravado com dois totais (3,34 e 3,33). Em cada
+     * aposta, ordena os totais de cada extração: o N-ésimo de todas é o mesmo item se difere em até 1
+     * centavo, e volta no menor valor. Devolve se juntou algum.
+     */
+    private static function juntarRateio(array &$itensPorId, array &$copias, array $totais): bool
+    {
+        $porAposta = [];
+        foreach ($itensPorId as $id => $item)
+        {
+            unset($item['valor_palpite']);
+            foreach ($copias[$id] as $extracao => $vezes)
+            {
+                for (; $vezes > 0; $vezes--) $porAposta[json_encode($item)][$extracao][] = $id;
+            }
+        }
+        $juntou = false;
+        foreach ($porAposta as $porExtracao)
+        {
+            if (count(array_unique(array_map('count', $porExtracao))) !== 1) continue;
+            foreach ($porExtracao as &$ids) usort($ids, fn ($a, $b) => $totais[$a] <=> $totais[$b]);
+            unset($ids);
+
+            $novas = [];
+            $difere = 0;
+            foreach (array_keys(reset($porExtracao)) as $n)
+            {
+                $mesmoItem = array_column($porExtracao, $n);
+                usort($mesmoItem, fn ($a, $b) => $totais[$a] <=> $totais[$b]);
+                $difere = max($difere, $totais[end($mesmoItem)] - $totais[$mesmoItem[0]]);
+                foreach (array_keys($porExtracao) as $extracao)
+                {
+                    $novas[$mesmoItem[0]][$extracao] = ($novas[$mesmoItem[0]][$extracao] ?? 0) + 1;
+                }
+            }
+            if ($difere !== 1) continue;
+            foreach (array_unique(array_merge(...array_values($porExtracao))) as $id)
+            {
+                if (isset($novas[$id])) $copias[$id] = $novas[$id];
+                else unset($itensPorId[$id], $copias[$id]);
+            }
+            $juntou = true;
+        }
+        return $juntou;
+    }
+
+    /**
      * Valida um jogo do `registrar` e calcula os valores do item. Lança a exceção da primeira
      * regra violada. Devolve o item de mov_jb_sorteio (com `sorteio_id` e `total_jogo`).
      */
@@ -1003,6 +1120,12 @@ class BilheteRestService
         // A modalidade vem antes do sorteio: o jogo instantâneo não tem sorteio escolhido.
         $jogo_info   = self::getJogoDaModalidade($modalidade_id);
         $instantaneo = JogoInstantaneo::eh($jogo_info['abreviacao']);
+        $cartela     = CartelaDezenas::eh($jogo_info['abreviacao']);
+        [$parte, $partes] = $jogo['_rateio'] ?? [0, 1];
+        if (isset($jogo['_rateio']) && ($instantaneo || $cartela))
+        {
+            throw new BusinessException('Esta aposta não pode ser dividida entre extrações.');
+        }
 
         if ($instantaneo)
         {
@@ -1027,7 +1150,7 @@ class BilheteRestService
             if (!$sorteio_id) throw new BusinessException('sorteio_id inválido');
             self::validarSorteioAberto($sorteio_id, $vendedor->area_id);
         }
-        self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite);
+        self::validarLimitePalpite($sorteio_id, $modalidade_id, $vendedor->area_id, $valor_palpite, $partes);
 
         if (trim((string) $jogo_info['modalidade_ativa']) !== 'S')
         {
@@ -1038,7 +1161,6 @@ class BilheteRestService
             throw new BusinessException("Modalidade {$jogo_info['abreviacao']} não pode ser vendida: o sorteio não apura este jogo");
         }
 
-        $cartela   = CartelaDezenas::eh($jogo_info['abreviacao']);
         $qtd_max   = $jogo_info['qtd_max_palpites'] !== null ? (int) $jogo_info['qtd_max_palpites'] : null;
         if ($instantaneo)
         {
@@ -1081,17 +1203,24 @@ class BilheteRestService
             $jogo_info['abreviacao'], (int) $jogo_info['qtd_colocacao_premio'],
             $palpites, $col_ini, $col_fim, $valor_palpite, $rateado
         );
+        if ($partes > 1)
+        {
+            $valores = ApostaValorCalculator::parteDaExtracao($valores, $parte, $partes);
+        }
 
         $total_jogo = $valores['total_sorteio'];
-        // Ex.: R$ 0,01 rateado em 3 extrações no app; o item gravaria R$ 0,00.
-        if ($total_jogo <= 0)
+        // Ex.: R$ 0,01 rateado em 3 extrações no app; o item gravaria R$ 0,00. Na parte de uma extração, a
+        // base do prêmio também não pode zerar: a aposta seria cobrada e nunca pagaria.
+        if ($total_jogo <= 0 || ($partes > 1 && $valores['valor_palpites'] <= 0))
         {
             throw new BusinessException('Valor da aposta abaixo de R$ 0,01.');
         }
+        self::validarValorMinimo($jogo_info, Dinheiro::de($total_jogo), $valores['colocacoes'] * ($cartela ? 1 : count($palpites)));
 
         return [
             'sorteio_id'       => $sorteio_id,
             'instantaneo'      => $instantaneo,
+            'filtro_banca'     => (int) $jogo_info['filtro_banca'],
             'modalidade_id'    => $modalidade_id,
             'palpites'         => $palpites,
             // A cartela inteira é um palpite (um registro em mov_jb_sort_palpite).
@@ -1281,6 +1410,7 @@ class BilheteRestService
             "SELECT trim(j.abreviacao) AS abreviacao, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio,
                     j.filtro_banca, j.tamanho_max, COALESCE(m.multiplicador, 0)::int AS qtd_dezenas, m.qtd_dezenas_grade,
                     j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa, m.qtd_premios, m.qtd_max_palpites,
+                    m.valor_minimo_premio, m.valor_minimo_aposta,
                     m.multiplicador_colocacao_01, m.multiplicador_colocacao_02, m.multiplicador_colocacao_03
              FROM cad_modalidade m
              JOIN int_jogo j ON j.jogo_id = m.jogo_id
@@ -1366,7 +1496,27 @@ class BilheteRestService
         }
     }
 
-    private static function validarLimitePalpite($sorteio_id, $modalidade_id, $area_id, $valor)
+    /**
+     * Mínimos da modalidade (nulo = sem mínimo; igual passa), sobre o que é cobrado em cada extração: por
+     * prêmio compara o valor de um palpite numa colocação, por aposta o total do item.
+     */
+    private static function validarValorMinimo(array $jogo_info, Dinheiro $total, int $partes): void
+    {
+        $premio = Dinheiro::de($jogo_info['valor_minimo_premio']);
+        // Multiplica o mínimo em vez de dividir o total: sem arredondamento.
+        if (Dinheiro::produto($premio->paraBanco(), $partes)->maiorQue($total))
+        {
+            throw new BusinessException("O valor mínimo por prêmio é {$premio->formatar()} nesta modalidade. Verifique o valor, os palpites e os prêmios.");
+        }
+        $aposta = Dinheiro::de($jogo_info['valor_minimo_aposta']);
+        if ($aposta->maiorQue($total))
+        {
+            throw new BusinessException("O valor mínimo por aposta é {$aposta->formatar()}. Valor apostado: {$total->formatar()}");
+        }
+    }
+
+    /** $extracoes: em quantas extrações o valor é dividido; o limite vale para a parte de cada uma. */
+    private static function validarLimitePalpite($sorteio_id, $modalidade_id, $area_id, $valor, int $extracoes = 1)
     {
         $conn = TTransaction::get();
         $stmt = $conn->prepare(
@@ -1381,9 +1531,10 @@ class BilheteRestService
 
         $limite = Dinheiro::de($row['limite'] ?? null);
         $valor  = Dinheiro::de($valor);
-        if ($row && $limite->ehPositivo() && $valor->maiorQue($limite))
+        if ($row && $limite->ehPositivo() && $valor->maiorQue(Dinheiro::produto($limite->paraBanco(), $extracoes)))
         {
-            throw new BusinessException("Valor {$valor->formatar()} excede o limite de {$limite->formatar()} para esta modalidade");
+            $divisao = $extracoes > 1 ? " dividido em {$extracoes} extrações" : '';
+            throw new BusinessException("Valor {$valor->formatar()}{$divisao} excede o limite de {$limite->formatar()} para esta modalidade");
         }
     }
 

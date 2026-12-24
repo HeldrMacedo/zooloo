@@ -44,6 +44,18 @@ class Modalidade extends TRecord
         parent::addAttribute('qtd_dezenas_grade');
         parent::addAttribute('qtd_premios');
         parent::addAttribute('qtd_max_palpites');
+        parent::addAttribute('valor_minimo_premio');
+        parent::addAttribute('valor_minimo_aposta');
+    }
+
+    /** Valor mínimo digitado no painel: vazio ou zero = sem mínimo (nulo). */
+    public static function valorMinimo($valor)
+    {
+        $minimo = Dinheiro::de($valor);
+        if ($minimo->centavos() < 0) {
+            throw new BusinessException('Valor mínimo não pode ser negativo.');
+        }
+        return $minimo->ehZero() ? null : $minimo->paraBanco();
     }
 
     /**

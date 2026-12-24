@@ -47,6 +47,8 @@ class ModalidadeForm extends TPage
         $multiplicador = new TNumeric('multiplicador', 2, ',', '.', true);
         $limite_descarga = new TNumeric('limite_descarga', 2, ',', '.', true);
         $limite_palpite = new TNumeric('limite_palpite', 2, ',', '.', true);
+        $valor_minimo_premio = new TNumeric('valor_minimo_premio', 2, ',', '.', true);
+        $valor_minimo_aposta = new TNumeric('valor_minimo_aposta', 2, ',', '.', true);
         $valor_palpite = new TNumeric('multiplicador_colocacao_01', 2, ',', '.', true);
         $ativo = new TCombo('ativo');
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);
@@ -64,6 +66,10 @@ class ModalidadeForm extends TPage
         $limite_descarga->setSize('100%');
         $limite_palpite->setSize('100%');
         $valor_palpite->setSize('100%');
+        $valor_minimo_premio->setSize('100%');
+        $valor_minimo_aposta->setSize('100%');
+        $valor_minimo_premio->setTip('Por palpite em cada prêmio. Vazio = sem mínimo');
+        $valor_minimo_aposta->setTip('Total da aposta em cada extração. Vazio = sem mínimo');
         
 
         $jogo->setChangeAction(new TAction([$this, 'onChangeJogo']));
@@ -80,6 +86,8 @@ class ModalidadeForm extends TPage
 
         $this->form->addFields([new TLabel('Limite Descarga')], [$limite_descarga]);
         $this->form->addFields([new TLabel('Limite Palpite')], [$limite_palpite]);
+        $this->form->addFields([new TLabel('Valor mínimo por prêmio')], [$valor_minimo_premio]);
+        $this->form->addFields([new TLabel('Valor mínimo por aposta')], [$valor_minimo_aposta]);
 
         $this->form->addFields([new TLabel('Ativo')], [$ativo]);
 
@@ -171,6 +179,9 @@ class ModalidadeForm extends TPage
             } elseif ($data->multiplicador === null || $data->multiplicador === '') {
                 throw new BusinessException('Multiplicador é obrigatório.');
             }
+
+            $data->valor_minimo_premio = Modalidade::valorMinimo($data->valor_minimo_premio);
+            $data->valor_minimo_aposta = Modalidade::valorMinimo($data->valor_minimo_aposta);
 
             if ($isNew) {
                 $modalidade = new Modalidade;

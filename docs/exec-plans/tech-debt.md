@@ -96,8 +96,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 - [ ] B89 **Instantâneos decididos em 2026-12-24 sem ensaio no aparelho:** área desligada e janela de
       horário (mensagens legíveis no app, `INST` some da Home) não testadas por falta de login de
-      vendedor de teste. A pule reduzida (B21) depende do app (`dt-produto-venda`): comparar com o
-      comprovante completo quando existir.
+      vendedor de teste. Pule reduzida (B21) recusada em 2026-12-24: só o comprovante completo.
+- [ ] B90 **Aposta de centavos com base de prêmio zero** (2026-12-24): R$ 0,02 do 1º ao 5º "por todos" grava
+      `valor_palpites` 0,00 e nunca paga. No rateio entre extrações já é recusada; na venda comum e no
+      formato antigo do app ainda passa quando a modalidade não tem mínimo. Decidir se recusa sempre.
 
 ## Verificação mecânica
 

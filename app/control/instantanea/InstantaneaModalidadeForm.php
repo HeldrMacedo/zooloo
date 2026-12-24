@@ -37,6 +37,8 @@ class InstantaneaModalidadeForm extends TPage
         $qtd_premios      = new TSpinner('qtd_premios');
         $qtd_max_palpites = new TEntry('qtd_max_palpites');
         $limite_palpite   = new TNumeric('limite_palpite', 2, ',', '.', true);
+        $minimo_premio    = new TNumeric('valor_minimo_premio', 2, ',', '.', true);
+        $minimo_aposta    = new TNumeric('valor_minimo_aposta', 2, ',', '.', true);
         $limite_descarga  = new TNumeric('limite_descarga', 2, ',', '.', true);
         $max_diario       = new TNumeric('limite_min_sorteio_diario', 2, ',', '.', true);
         $max_poule        = new TNumeric('limite_min_sorteio_colocacao_diario', 2, ',', '.', true);
@@ -48,6 +50,8 @@ class InstantaneaModalidadeForm extends TPage
         $qtd_premios->setValue(5);
         $qtd_max_palpites->setMask('9999');
         $qtd_max_palpites->setTip('Vazio = sem limite');
+        $minimo_premio->setTip('Por palpite em cada prêmio. Vazio = sem mínimo');
+        $minimo_aposta->setTip('Total da aposta. Vazio = sem mínimo');
         $ativo->addItems(['S' => 'Sim', 'N' => 'Não']);
         $ativo->setValue('S');
         $ativo->setDefaultOption(false);
@@ -55,7 +59,7 @@ class InstantaneaModalidadeForm extends TPage
         $id->setEditable(false);
         $id->setSize('30%');
         foreach ([$jogo, $apresentacao, $multiplicador, $qtd_premios, $qtd_max_palpites, $limite_palpite,
-                  $limite_descarga, $max_diario, $max_poule, $ativo] as $campo) {
+                  $minimo_premio, $minimo_aposta, $limite_descarga, $max_diario, $max_poule, $ativo] as $campo) {
             $campo->setSize('100%');
         }
 
@@ -68,6 +72,8 @@ class InstantaneaModalidadeForm extends TPage
         $this->form->addFields([new TLabel('Qtd prêmios (1 a 10)' . $obrigatorio)], [$qtd_premios]);
         $this->form->addFields([new TLabel('Máx. palpites por aposta')], [$qtd_max_palpites]);
         $this->form->addFields([new TLabel('Limite palpite')], [$limite_palpite]);
+        $this->form->addFields([new TLabel('Valor mínimo por prêmio')], [$minimo_premio]);
+        $this->form->addFields([new TLabel('Valor mínimo por aposta')], [$minimo_aposta]);
         $this->form->addFields([new TLabel('Limite descarga')], [$limite_descarga]);
         $this->form->addFields([new TLabel('Máx. prêmios diários' . $obrigatorio . $trava)], [$max_diario]);
         $this->form->addFields([new TLabel('Máx. prêmio por poule' . $obrigatorio . $trava)], [$max_poule]);
@@ -180,6 +186,8 @@ class InstantaneaModalidadeForm extends TPage
             $modalidade->qtd_premios                         = $qtdPremios;
             $modalidade->qtd_max_palpites                    = $qtdMaxPalpites;
             $modalidade->limite_palpite                      = self::valorOuNulo($data->limite_palpite);
+            $modalidade->valor_minimo_premio                 = Modalidade::valorMinimo($data->valor_minimo_premio);
+            $modalidade->valor_minimo_aposta                 = Modalidade::valorMinimo($data->valor_minimo_aposta);
             $modalidade->limite_descarga                     = self::valorOuNulo($data->limite_descarga);
             $modalidade->limite_min_sorteio_diario           = $data->limite_min_sorteio_diario;
             $modalidade->limite_min_sorteio_colocacao_diario = $data->limite_min_sorteio_colocacao_diario;

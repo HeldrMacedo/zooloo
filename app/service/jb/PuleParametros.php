@@ -8,34 +8,26 @@
  */
 class PuleParametros
 {
-    /** Bloco `pule` do `detalhe`. Bilhete instantâneo não tem brinde (o app-base nunca deu). */
-    public static function montar(PDO $conn, bool $instantaneo): array
+    /**
+     * Bloco `pule` do `detalhe`. Só bilhete do Jogo do Bicho ($comBrinde) traz o texto do brinde; com
+     * brinde concedido, o prêmio é o do item ($premioConcedido), não o parâmetro que mudou depois.
+     */
+    public static function montar(PDO $conn, bool $comBrinde, ?Dinheiro $premioConcedido = null): array
     {
         $p = $conn->query(
-            'SELECT nome_banca, dias_prazo_premio, ativo_milharpremiada, valor_milhar_brinde, valor_milharpremiada
-             FROM cfg_parametros ORDER BY parametros_id LIMIT 1'
+            'SELECT nome_banca, dias_prazo_premio FROM cfg_parametros ORDER BY parametros_id LIMIT 1'
         )->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $brinde = $comBrinde ? MilharBrinde::configuracao($conn) : null;
 
         return [
             'nome_banca'      => trim((string) ($p['nome_banca'] ?? '')),
             // Uma leitura só: o mesmo prazo de PagamentoPremio::prazoDias, sem misturar versões do parâmetro.
             'dias_reclamacao' => isset($p['dias_prazo_premio']) ? (int) $p['dias_prazo_premio'] : PagamentoPremio::PRAZO_PADRAO,
-            'milhar_brinde'   => $instantaneo ? null : self::milharBrinde($p),
-        ];
-    }
-
-    /** `null` com o brinde desligado, sem valor mínimo ou sem prêmio positivo. */
-    private static function milharBrinde(array $p): ?array
-    {
-        if (trim((string) ($p['ativo_milharpremiada'] ?? '')) !== 'S') return null;
-        if (($p['valor_milhar_brinde'] ?? null) === null || ($p['valor_milharpremiada'] ?? null) === null) return null;
-
-        $premio = Dinheiro::de($p['valor_milharpremiada']);
-        if (!$premio->ehPositivo()) return null;
-
-        return [
-            'valor_minimo' => Dinheiro::de($p['valor_milhar_brinde'])->paraBanco(),
-            'valor_premio' => $premio->paraBanco(),
+            'milhar_brinde'   => $brinde === null ? null : [
+                'valor_minimo' => $brinde['valor_minimo']->paraBanco(),
+                'valor_premio' => ($premioConcedido ?? $brinde['valor_premio'])->paraBanco(),
+            ],
         ];
     }
 }

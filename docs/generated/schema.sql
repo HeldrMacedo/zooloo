@@ -2565,9 +2565,12 @@ CREATE TABLE public.cad_modalidade (
     qtd_dezenas_grade integer DEFAULT 80 NOT NULL,
     qtd_premios smallint DEFAULT 5 NOT NULL,
     qtd_max_palpites smallint,
+    valor_minimo_premio numeric(15,2),
+    valor_minimo_aposta numeric(15,2),
     CONSTRAINT ck_cad_modalidade_qtd_dezenas_grade CHECK (((qtd_dezenas_grade >= 1) AND (qtd_dezenas_grade <= 99))),
     CONSTRAINT ck_modalidade_qtd_max_palpites CHECK (((qtd_max_palpites IS NULL) OR (qtd_max_palpites >= 1))),
-    CONSTRAINT ck_modalidade_qtd_premios CHECK (((qtd_premios >= 1) AND (qtd_premios <= 10)))
+    CONSTRAINT ck_modalidade_qtd_premios CHECK (((qtd_premios >= 1) AND (qtd_premios <= 10))),
+    CONSTRAINT ck_modalidade_valor_minimo CHECK ((((valor_minimo_premio IS NULL) OR (valor_minimo_premio > (0)::numeric)) AND ((valor_minimo_aposta IS NULL) OR (valor_minimo_aposta > (0)::numeric))))
 );
 
 

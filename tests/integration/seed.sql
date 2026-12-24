@@ -185,7 +185,8 @@ INSERT INTO cad_modalidade (modalidade_id, jogo_id, ordem, apresentacao, multipl
     (30, 37, 6, 'Lotinha 22', 22.00, 0.00, 2000.00, 0.00, 'S', 8.00, NULL, NULL, 25, 5),
     (31, 37, 5, 'Lotinha 21', 21.00, 0.00, 500.00, 0.00, 'S', 20.00, NULL, NULL, 25, 5),
     (32, 25, 12, 'Quininha 40', 40.00, 0.00, 200.00, 0.00, 'S', 22.00, 0.66, 0.00, 80, 5),
-    (33, 2, 25, 'MILHAR', 100.00, 1.00, 0.00, NULL, 'S', NULL, NULL, NULL, 80, 5);
+    (33, 2, 25, 'MILHAR', 100.00, 1.00, 0.00, NULL, 'S', NULL, NULL, NULL, 80, 5),
+    (34, 20, 26, 'MILHAR BRINDE', 0.00, 0.00, 0.00, 0.00, 'N', NULL, NULL, NULL, 80, 5);
 
 INSERT INTO mov_caixa_operacao (operacao_id, descricao, tipo, ativo) VALUES
     (1, 'COLETA', 'D', 'S'),

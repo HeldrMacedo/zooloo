@@ -32,6 +32,7 @@ class SeninhaModalidadeForm extends TPage
         $apresentacao      = new TEntry('apresentacao');
         $multiplicador     = new TNumeric('multiplicador', 0, ',', '.', true);
         $limite_palpite    = new TNumeric('limite_palpite', 2, ',', '.', true);
+        $valor_minimo_aposta = new TNumeric('valor_minimo_aposta', 2, ',', '.', true);
         $qtd_dezenas_grade = new TSpinner('qtd_dezenas_grade');
         $mult_colocacao_01 = new TNumeric('multiplicador_colocacao_01', 2, ',', '.', true);
         $mult_colocacao_02 = new TNumeric('multiplicador_colocacao_02', 2, ',', '.', true);
@@ -51,6 +52,8 @@ class SeninhaModalidadeForm extends TPage
         $apresentacao->setSize('100%');
         $multiplicador->setSize('100%');
         $limite_palpite->setSize('100%');
+        $valor_minimo_aposta->setSize('100%');
+        $valor_minimo_aposta->setTip('Vazio = sem mínimo');
         $qtd_dezenas_grade->setSize('100%');
         $mult_colocacao_01->setSize('100%');
         $mult_colocacao_02->setSize('100%');
@@ -62,6 +65,7 @@ class SeninhaModalidadeForm extends TPage
         $this->form->addFields([new TLabel('Qtd Números')], [$multiplicador]);
         $this->form->addFields([new TLabel('Números na cartela <span class="text-danger">*</span>')], [$qtd_dezenas_grade]);
         $this->form->addFields([new TLabel('Limite Palpite')], [$limite_palpite]);
+        $this->form->addFields([new TLabel('Valor mínimo por aposta')], [$valor_minimo_aposta]);
         $this->form->addFields(
             [new TLabel('Prêmio Sena (6 ac.) <span class="text-danger">*</span>')],
             [$mult_colocacao_01]
@@ -121,6 +125,7 @@ class SeninhaModalidadeForm extends TPage
             $modalidade->apresentacao               = strtoupper($data->apresentacao);
             $modalidade->multiplicador              = $data->multiplicador;
             $modalidade->limite_palpite             = $data->limite_palpite;
+            $modalidade->valor_minimo_aposta        = Modalidade::valorMinimo($data->valor_minimo_aposta);
             $modalidade->qtd_dezenas_grade          = (int) $data->qtd_dezenas_grade;
             $modalidade->multiplicador_colocacao_01 = $data->multiplicador_colocacao_01;
             $modalidade->multiplicador_colocacao_02 = $data->multiplicador_colocacao_02;

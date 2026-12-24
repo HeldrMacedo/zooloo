@@ -185,6 +185,27 @@ Entrada do app por item: `valor_palpite` (valor digitado por palpite) e `rateado
 - Exemplo: Milhar 1º ao 5º, 2 palpites, R$ 1,00 rateado: total R$ 2,00, `valor_palpites` 0,20,
   previsão `4000 × 0,20` = R$ 800 por colocação. Por cada: total R$ 10,00, `valor_palpites` 1,00.
 
+**Valor mínimo** (A02, decisão de Helder Macedo em 2026-12-24; app-base `numValorMinimoAposta` e
+`numValorMinimoPule`): cada modalidade pode ter um mínimo **por prêmio** (o valor de um palpite em uma
+colocação: total ÷ (palpites × colocações), sem arredondar) e um **por aposta** (total do item). Vazio =
+sem mínimo; igual passa. No rateio entre extrações, vale para a parte de cada uma. Cartela só tem o
+mínimo por aposta. Não confundir com o `limite_venda`, que é o máximo do vendedor. Exemplo com mínimo por
+prêmio de R$ 1,00, 1º ao 5º: "por todos" R$ 4,99 é recusado, R$ 5,00 passa.
+
+**Rateio entre extrações** (A05, 2026-12-24): o servidor divide o total do item em centavos inteiros e o
+resto vai para as primeiras extrações. O total do bilhete é o valor digitado, sem perder centavo.
+
+**Milhar brinde automática** (A08, 2026-12-24; `app/service/jb/MilharBrinde.php`): só com a Milhar
+Premiada ativa e o valor do prêmio (Administração › Parâmetros do Sistema) e o "Milhar Brinde a partir
+de" (Configurações › Parâmetros). Bilhete cujo total de Jogo do Bicho alcança o mínimo (igual passa) ganha uma milhar
+sorteada pelo servidor, que vale só no 1º prêmio, na extração que corre primeiro; um brinde por bilhete.
+Cartela e instantâneo não têm. O item é da modalidade Milhar Brinde com valor zero (sem comissão); o
+prêmio é o do parâmetro na hora da venda, não o multiplicador nem a cotação da modalidade. Mudar o
+parâmetro depois não altera brinde já concedido. A modalidade fica inativa para não ser vendida avulsa.
+
+**Mantido como estava** (Helder Macedo, 2026-12-24): valor elevado sem senha, só `limite_venda` (A03); "por
+cada"/"por todos" livre em toda modalidade (A04); dias da semana só por extração (A06).
+
 **Repetir aposta** (`repetir`): o bilhete não guarda o valor digitado nem a opção rateado/por cada.
 O item volta `rateado` com `total_sorteio ÷ palpites` em até 10 casas; o total é arredondado em
 centavos só no fim, então total e `valor_palpites` repetem o original. Itens "por cada" acima do

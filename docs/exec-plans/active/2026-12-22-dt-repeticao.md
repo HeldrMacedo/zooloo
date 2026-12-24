@@ -31,3 +31,5 @@ Definir com app dt-repeticao o formato bruto antes da migration. Só ativar a re
 ## Log de progresso
 
 - 2026-12-22 — Escopo e critérios definidos a partir da dívida técnica. Execução pendente.
+- 2026-12-24 — O rateio entre extrações passou a ser dividido no servidor (`ratear_sorteios`, plano `dt-produto-venda`). `repetir` junta as
+  partes que diferem em um centavo, com aviso. Continua pendente guardar valor digitado, modo e agrupamento.

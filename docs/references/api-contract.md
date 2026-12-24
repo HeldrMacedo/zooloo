@@ -218,11 +218,31 @@ Body: `{ terminal_id, nome_cliente?, fone_cliente?, jogos: [...] }`. Cada jogo:
 | Campo | Tipo | Observação |
 |---|---|---|
 | `sorteio_id` | int | sorteio aberto para a área do vendedor |
+| `ratear_sorteios` | int[] | opcional, no lugar de `sorteio_id` (desde 2026-12-24): o valor do item é dividido entre estes sorteios |
 | `modalidade_id` | int | |
 | `palpites` | string[] | |
 | `colocacao_inicial`, `colocacao_final` | int | padrão 1 |
 | `valor_palpite` | number | valor digitado **por palpite** (> 0) |
 | `rateado` | bool | opcional, padrão `true`. `true` = valor dividido entre as colocações; `false` = "por cada", valor cobrado em cada colocação |
+
+**Rateio entre extrações** (`ratear_sorteios`): `valor_palpite` é o valor **digitado**; o servidor
+calcula o total do item, divide em centavos inteiros e põe o resto nos primeiros sorteios da lista
+(R$ 10,00 em 3 = 3,34 + 3,33 + 3,33), gravando um item por sorteio. O `limite_palpite` e os mínimos
+valem para a parte de cada extração. 422: `Extrações do rateio inválidas.` (vazia, repetida ou com
+id inválido) e `Esta aposta não pode ser dividida entre extrações.` (cartela e instantâneo). O formato
+antigo, com `sorteio_id` e o valor já dividido pelo app, continua aceito.
+
+**Valor mínimo** (`cad_modalidade.valor_minimo_premio` e `valor_minimo_aposta`, desde 2026-12-24;
+nulo = sem mínimo, igual passa). 422: `O valor mínimo por prêmio é R$ X nesta modalidade. Verifique o
+valor, os palpites e os prêmios.` e `O valor mínimo por aposta é R$ X. Valor apostado: R$ Y`. Valem
+para todos os jogos, no `registrar` e no `validar`. Regra:
+[dominio.md § Valor mínimo](../product-specs/dominio.md).
+
+**Milhar brinde** (desde 2026-12-24): com o brinde ligado em `cfg_parametros` e o total do Jogo do Bicho
+no bilhete a partir de `valor_milhar_brinde`, o servidor grava mais um item em `sorteios[]`:
+`modalidade_sigla` `MB`, `total_sorteio` 0, uma milhar sorteada, colocação 1 a 1 e `previsao_premio`
+igual ao prêmio. O cliente não pede nem calcula o brinde: mostra o que veio. O reenvio da mesma chave
+devolve o mesmo brinde, e `repetir` não o devolve.
 
 O backend calcula `total_sorteio` e `valor_palpites` (valor de uma aposta numa colocação, base
 de previsão e pagamento) — regra em
@@ -341,7 +361,9 @@ mesma chave. `mov_jb.sorteios_ids` lista os sorteios de todos os itens.
   `dias_reclamacao` = `dias_prazo_premio`, o mesmo prazo do pagamento (`PagamentoPremio::prazoDias`,
   6 sem parâmetro). `milhar_brinde` traz `valor_milhar_brinde` ("a partir de") e
   `valor_milharpremiada` ("no valor de") em string decimal; é `null` com
-  `ativo_milharpremiada <> 'S'`, com um dos valores nulo, com prêmio zero e em bilhete instantâneo.
+  `ativo_milharpremiada <> 'S'`, com um dos valores nulo, com prêmio zero, sem a modalidade Milhar
+  Brinde cadastrada e em bilhete sem Jogo do Bicho (cartela ou instantâneo). Se o bilhete ganhou o
+  brinde, `valor_premio` é o prêmio concedido na venda, mesmo que o parâmetro mude.
   `mensagem_01..05` não vão no pule (o legado não as imprimia).
 
 **Idempotência.** `chave_idempotencia` (string opcional, `[A-Za-z0-9-]{8,64}`; o app manda um
@@ -451,7 +473,8 @@ fechamento. Resposta:
 }
 ```
 
-- `erros`: um por jogo recusado. `indice` é a posição em `data.jogos` (base 0) e a mensagem é a
+- `erros`: um por jogo recusado (no rateio, um por extração recusada, com o mesmo `indice` e o
+  `sorteio_id` dela). `indice` é a posição em `data.jogos` (base 0) e a mensagem é a
   mesma que o `registrar` daria para esse jogo. Um erro técnico (ex.: de banco) vira `Não foi possível validar
   esta aposta.`
 - `erro_geral`: regra que vale para o bilhete todo (dia fechado, terminal, limite de venda do
@@ -485,7 +508,8 @@ do vendedor autenticado (pode estar cancelado). Resposta:
   mesmo `valor_palpites` da venda original. O cliente não arredonda antes de reenviar.
 - A cópia do mesmo item em outra extração não multiplica o carrinho: cada item volta tantas vezes
   quantas aparece na extração em que mais aparece; itens instantâneos voltam todos. O valor é o de
-  uma extração; o rateio entre extrações da venda original não é refeito.
+  uma extração; o rateio entre extrações da venda original não é refeito. Rateio com centavo residual
+  (3,34 e 3,33) volta como um item só, no menor valor, com aviso.
 - `avisos` (strings para mostrar antes de vender de novo; `[]` = nenhum): itens que não eram iguais
   em todas as extrações; valor por palpite acima do limite atual (inclui o item "por cada", que volta
   como rateado com o valor somado das colocações); registro antigo cujo total ou base do prêmio a

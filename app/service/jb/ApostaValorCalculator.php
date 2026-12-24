@@ -64,6 +64,24 @@ class ApostaValorCalculator
     }
 
     /**
+     * Parte de uma extração quando o valor do item é dividido entre $partes: centavos inteiros, com o
+     * resto nas primeiras ($posicao a partir de 0).
+     *
+     * @param array $valores retorno de `calcular` para o valor digitado
+     */
+    public static function parteDaExtracao(array $valores, int $posicao, int $partes): array
+    {
+        $centavos = Dinheiro::de($valores['total_sorteio'])->centavos();
+        $total    = Dinheiro::deCentavos(intdiv($centavos, $partes) + ($posicao < $centavos % $partes ? 1 : 0));
+        $divisor  = $valores['apostas'] * $valores['colocacoes'];
+
+        return [
+            'total_sorteio'  => $total->paraFloat(),
+            'valor_palpites' => $divisor > 0 ? $total->divididoPor($divisor)->paraFloat() : 0.0,
+        ] + $valores;
+    }
+
+    /**
      * Quantas apostas (linhas de mov_jb_sort_palpite) a trigger gera para os palpites.
      */
     public static function contarApostas(string $abreviacao, array $palpites): int

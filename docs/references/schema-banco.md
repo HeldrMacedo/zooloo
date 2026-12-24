@@ -355,6 +355,10 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
 - `app/migrations/2026-12-24_instantaneo_janela_area.sql` — B18: `cad_area.instantaneo_hora_inicial` e
   `instantaneo_hora_final` (`time`, as duas ou nenhuma, inicial menor que final). Idempotente; aplicada
   em `applications` e `teste` em 2026-12-24. Rodar na publicação antes do código.
+- `app/migrations/2026-12-24_venda_minimos_milhar_brinde.sql` — A02: `cad_modalidade.valor_minimo_premio` e
+  `valor_minimo_aposta` (`numeric(15,2)`, nulo = sem mínimo, `CHECK` maior que zero). A08: cria a modalidade
+  Milhar Brinde (jogo 20), inativa, quando não existe. Idempotente; aplicada em `applications` e `teste`
+  em 2026-12-24. **Rodar na publicação antes do código**, senão toda venda falha (coluna inexistente).
 - `app/migrations/2026-12-24_apuracao_terno_duque_so_com_aposta.sql` — guarda no laço de terno e
   duque de dezena de `func_trg_mv_sorteio_regular` (B81). Idempotente; não muda prêmio.
 - `app/migrations/2026-12-24_apuracao_sem_nested_loop.sql` — `enable_nestloop = off` e `jit = off` em
