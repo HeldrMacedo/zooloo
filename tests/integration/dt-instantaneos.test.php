@@ -209,3 +209,64 @@ test('instantâneo B18: fora da janela da área não vende; o reenvio ainda devo
         });
     });
 });
+
+test('instantâneo B81: venda não paga o terno e o duque de dezena quando ninguém apostou neles', function () {
+    ji_com_modalidade(39, function (PDO $pdo, int $m) {
+        // Tabelas sem linha viva, com páginas e analisadas (venda desfeita): o planejador estima
+        // 1 linha e a apuração do terno levava 33 s.
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM mov_jb_sort_palpite')->fetchColumn(), 'tabela com sobras');
+        $vender = function () use ($pdo, $m): array {
+            return ji_sorteio_da_venda($pdo, ji_item($pdo, ji_bilhete($pdo), $m, ji_muitos_palpites(39)));
+        };
+        $desfazendo = function (callable $fn) use ($pdo): void {
+            $pdo->beginTransaction();
+            try {
+                $fn();
+            } finally {
+                $pdo->rollBack();
+            }
+        };
+        $desfazendo($vender);
+        $pdo->exec('ANALYZE mov_jb, mov_jb_sorteio, mov_jb_sort_palpite');
+        $desfazendo(function () use ($pdo, $vender) {
+            $pdo->exec("SET LOCAL statement_timeout = '15s'");
+            assertSameValue('S', $vender()['sorteado']);
+        });
+    });
+});
+
+test('apuração B81: terno e duque de dezena seguem premiando com a guarda', function () {
+    $pdo = fx_pdo();
+    $vendedor = fx_vendedor($pdo);
+    $palpites = ['DD3Li' => '12x34', 'DD3L' => '12x34', 'DD3La' => '12x34',
+                 'TD3Li' => '12x23x34', 'TD3L' => '00x12x34', 'TD3La' => '12x34x56'];
+    // Um sorteio por modalidade: cada sigla precisa passar sozinha pela guarda.
+    foreach ($palpites as $sigla => $palpite) {
+        $mods = ['mapa' => [], 'criadas' => []];
+        $extracaoId = 0;
+        try {
+            $mods = bm_garantir_modalidades($pdo, [$sigla]);
+            [$extracaoId, $sorteioId] = bm_abrir_sorteio($pdo, $vendedor);
+            BilheteRestService::registrar([
+                '_auth' => ['id' => $vendedor['usuario_id']],
+                'data'  => ['terminal_id' => bm_terminal($pdo, $vendedor), 'jogos' => [
+                    bm_jogo($sorteioId, $mods['mapa'][$sigla], [$palpite], 1, 5, 1.00, false),
+                ]],
+            ]);
+
+            $pdo->exec("UPDATE mov_sorteio SET numeros_sorteados = '1234,1200,0034,0560,0012' WHERE sorteio_id = {$sorteioId}");
+
+            $item = $pdo->query("SELECT sorteado, sorteado_valor FROM mov_jb_sorteio WHERE sorteio_id = {$sorteioId}")
+                ->fetch(PDO::FETCH_ASSOC);
+            // Aposta de 1,00 paga o multiplicador, como a função sem a guarda pagava.
+            $multiplicador = (float) $pdo->query("SELECT multiplicador FROM cad_modalidade WHERE modalidade_id = {$mods['mapa'][$sigla]}")->fetchColumn();
+            assertSameValue('S', $item['sorteado'], "{$sigla} sem prêmio");
+            assertSameValue($multiplicador, (float) $item['sorteado_valor'], "{$sigla}: prêmio");
+        } finally {
+            if ($extracaoId) {
+                fx_limpar_extracao($pdo, $extracaoId);
+            }
+            bm_remover_modalidades($pdo, $mods['criadas']);
+        }
+    }
+});

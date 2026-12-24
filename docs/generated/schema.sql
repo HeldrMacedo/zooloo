@@ -2250,7 +2250,12 @@ CREATE FUNCTION public.func_trg_mv_sorteio_regular() RETURNS trigger
                  JOGOU_COLOCACAO_06,JOGOU_COLOCACAO_07,JOGOU_COLOCACAO_08,JOGOU_COLOCACAO_09,JOGOU_COLOCACAO_10])[opt.c] = 'S' AND  
             ( trim(ijog.abreviacao) = 'TG1/10' and lower(mov_jb_sort_palpite.palpite::text) = opt.gru );    
 
-       FOR i IN 1..10 LOOP
+       IF EXISTS (SELECT 1 FROM mov_jb_sort_palpite p
+                     JOIN cad_modalidade m ON m.modalidade_id = p.modalidade_id
+                     JOIN int_jogo j ON j.jogo_id = m.jogo_id
+                    WHERE p.sorteio_id = new.sorteio_id
+                      AND trim(j.abreviacao) IN ('TD3Li','TD3L','TD3La','DD3Li','DD3L','DD3La')) THEN
+        FOR i IN 1..10 LOOP
            UPDATE mov_jb_sort_palpite 
              SET  
               GANHOU_COLOCACAO_01 = CASE WHEN (opt.k = 1 or opt.q = 1 or opt.p = 1) THEN 'S' ELSE GANHOU_COLOCACAO_01 END, 
@@ -2317,7 +2322,8 @@ CREATE FUNCTION public.func_trg_mv_sorteio_regular() RETURNS trigger
                  (trim(ijog.abreviacao) = 'DD3L' and lower(mov_jb_sort_palpite.palpite::text) = opt.num and a = b and k <> q ) or
                  (trim(ijog.abreviacao) = 'DD3La' and lower(mov_jb_sort_palpite.palpite::text) = opt.num and a <> b and k <> q ));
 
-       END LOOP;  
+       END LOOP;
+        END IF;  
 
 
       UPDATE MOV_JB_SORT_PALPITE 
