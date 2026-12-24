@@ -1,13 +1,13 @@
 # Nota de qualidade por área
 
 A (sólido, testado, documentado) a D (frágil, sem teste ou sem versionamento).
-Última revisão: 2026-12-23. Detalhe de paridade: `docs/references/comparativo-allsystem-zooloo.md`.
+Última revisão: 2026-12-24. Detalhe de paridade: `docs/references/comparativo-allsystem-zooloo.md`.
 
 | Área | Nota | Por quê | Próximo passo |
 |---|---|---|---|
 | Auth REST / JWT | A- | Rotação, replay detection, rate limit, terminal conferido na renovação, segredos por ambiente, testes; falha técnica não vaza (B24, 2026-12-23) | Falha técnica no refresh encerra a sessão do app (B86); rotacionar segredos no ambiente publicado |
 | REST de aposta (Bilhete/Sorteio/Modalidade) | B+ | Contrato e validação; mínimos, rateio entre extrações e milhar brinde no servidor (2026-12-24); `SorteioRestService` e `SorteioDisponibilidade` com integração no banco `teste` e gate de 90% | Concorrência do `registrar` em processos separados (CR-01, 2026-12-21: IDs entre vendedores, número diário, chave igual, fechamento, migration das sequências); descarte × venda nas duas ordens e repetição fiel (CR-07/09/10, 2026-12-21); venda × resultado, × cadastro do vendedor e × edição da extração (B70/B71, 2026-12-23); × troca de vendedor do usuário (B27, 2026-12-23); × edição de cartela nas duas ordens (B29/B30, 2026-12-24) |
-| Cadastros | B- | Esqueleto completo; vários "parcial" na paridade | Fechar gaps do comparativo §1 |
+| Cadastros | B- | Esqueleto completo; vários "parcial" na paridade; cálculo da extração e versão do app validados no servidor (B17, B60, 2026-12-24) | Fechar gaps do comparativo §1; permissões de reimpressão (B92) |
 | Resultado / premiação | B- | Geração de sorteios testada; schema e triggers versionados em `docs/generated/schema.sql` e conferidos por teste (B01, 2026-12-23); reapuração com troca de ganhador testada nas quatro bancas (B58, 2026-12-23) | Integração da apuração por modalidade do JB |
 | Descarrego | B | Paridade com o legado (2026-12-05); processar ignora canceladas e colocações não jogadas (2026-12-23); testes de integração no banco `teste` | Validar contagem/PDF no navegador |
 | Bilhetinho | D | Stack não implementado | Exec-plan próprio |

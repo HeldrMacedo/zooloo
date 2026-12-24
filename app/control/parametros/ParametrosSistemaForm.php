@@ -51,6 +51,9 @@ class ParametrosSistemaForm extends TPage
     /** Como o app mostra o resultado da venda instantânea (cfg_parametros.modo_resultado_instantaneo). */
     public const MODOS_RESULTADO = ['N' => 'Pule direto', 'C' => 'Cartas', 'A' => 'Cartas com revelação'];
 
+    /** Maior integer do PostgreSQL (app_versao_* em cfg_parametros). */
+    private const VERSAO_MAXIMA = 2147483647;
+
     protected $form;
 
     public function __construct()
@@ -152,13 +155,15 @@ class ParametrosSistemaForm extends TPage
 
             // Versão do app: vazio grava NULL (sem bloqueio / sem valor).
             foreach (['app_versao_minima', 'app_versao_atual', 'app_url_apk'] as $campo) {
-                if (isset($data->$campo) && trim((string) $data->$campo) === '') $data->$campo = null;
+                $data->$campo = trim((string) $data->$campo);
+                if ($data->$campo === '') $data->$campo = null;
             }
 
             // TNumericValidator rejeita vazio, e esses campos são opcionais: valida aqui.
             foreach (['app_versao_minima' => 'Versão mínima do app', 'app_versao_atual' => 'Versão atual do app'] as $campo => $label) {
-                if ($data->$campo !== null && !ctype_digit((string) $data->$campo)) {
-                    throw new Exception("O campo {$label} deve ser numérico.");
+                if ($data->$campo === null) continue;
+                if (!ctype_digit($data->$campo) || (int) $data->$campo < 1 || (int) $data->$campo > self::VERSAO_MAXIMA) {
+                    throw new Exception("O campo {$label} deve ser numérico, de 1 a " . self::VERSAO_MAXIMA . '.');
                 }
             }
 

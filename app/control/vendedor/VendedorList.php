@@ -222,14 +222,6 @@ class VendedorList extends TStandardList
         $action_onoff->setField('vendedor_id');
         $this->datagrid->addAction($action_onoff);
 
-        // Ação avançada (baseada no Angular)
-        // $action_advanced = new TDataGridAction(array($this, 'onAdvanced'));
-        // $action_advanced->setButtonClass('btn btn-default');
-        // $action_advanced->setLabel('Avançado');
-        // $action_advanced->setImage('fa:cog purple');
-        // $action_advanced->setField('vendedor_id');
-        // $this->datagrid->addAction($action_advanced);
-
         $this->datagrid->createModel();
 
         $this->pageNavigation = new TPageNavigation;
@@ -372,26 +364,6 @@ class VendedorList extends TStandardList
         {
             new TMessage('error', $e->getMessage());
             TTransaction::rollback();
-        }
-    }
-
-    public function onAdvanced($param)
-    {
-        try
-        {
-            TTransaction::open('permission');
-            $vendedor = Vendedor::find($param['vendedor_id']);
-            EscopoAcesso::exigirVendedor($param['vendedor_id'] ?? 0);
-            TTransaction::close();
-
-            if ($vendedor) {
-                // Redirecionar para tela de configurações avançadas do vendedor
-                AdiantiCoreApplication::loadPage('VendedorAdvancedForm', 'onEdit', ['vendedor_id' => $vendedor->vendedor_id]);
-            }
-        }
-        catch (Exception $e)
-        {
-            new TMessage('error', $e->getMessage());
         }
     }
 

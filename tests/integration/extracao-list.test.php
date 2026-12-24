@@ -186,3 +186,55 @@ test('extracaoForm: ativa sem nenhum dia avisa que ficará inativa', function ()
         assertTrue(!str_contains(ef_salvar(ef_post()), 'ficará inativa'), 'com dia marcado não avisa');
     });
 });
+
+test('B17: extração sem cálculo ou com cálculo inexistente é recusada com mensagem, na criação e na edição', function () {
+    ef_sem_instantanea(function (PDO $pdo) {
+        foreach (['', '999999', '1abc', '99999999999999999999', ['1']] as $calculo) {
+            $post = ef_post(['calculo_id' => $calculo]);
+            $calculo = json_encode($calculo);
+            $saida = ef_salvar($post);
+            assertContainsText('Escolha um Cálculo Sorteio válido.', $saida, "cálculo {$calculo}");
+            assertTrue(!str_contains($saida, 'SQLSTATE'), "erro bruto com {$calculo}");
+            assertSameValue(null, ef_extracao($pdo, $post['descricao']));
+        }
+
+        $post = ef_post();
+        assertContainsText('Extração salva com sucesso!', ef_salvar($post));
+        $e = ef_extracao($pdo, $post['descricao']);
+        assertSameValue(1, (int) $e['calculo_id']);
+        assertContainsText('Escolha um Cálculo Sorteio válido.',
+            ef_salvar(ef_post(['extracao_id' => (string) $e['extracao_id'], 'descricao' => $post['descricao'],
+                               'premiacao_maxima' => '7', 'calculo_id' => ''])));
+        assertSameValue($e, ef_extracao($pdo, $post['descricao']), 'edição recusada não grava');
+    });
+});
+
+test('B17: extração nova abre com o cálculo 1; a edição mostra o gravado', function () {
+    ef_sem_instantanea(function (PDO $pdo) {
+        $calculo = function (?array $param): string {
+            ob_start();
+            try {
+                $page = new ExtracaoForm();
+                $page->onEdit($param);
+                return (string) (new ReflectionProperty(ExtracaoForm::class, 'form'))->getValue($page)->getField('calculo_id')->getValue();
+            } finally {
+                ob_end_clean();
+            }
+        };
+        assertSameValue('1', $calculo([]));
+
+        $outro = (int) $pdo->query('SELECT MAX(calculo_id) + 1 FROM int_calculo_sorteio')->fetchColumn();
+        $pdo->exec("INSERT INTO int_calculo_sorteio (calculo_id, descricao) VALUES ({$outro}, 'TESTE-EXTFORM')");
+        try {
+            $post = ef_post(['calculo_id' => (string) $outro]);
+            assertContainsText('Extração salva com sucesso!', ef_salvar($post));
+            $id = (int) ef_extracao($pdo, $post['descricao'])['extracao_id'];
+            assertSameValue((string) $outro, $calculo(['key' => $id]));
+        } finally {
+            if (isset($id)) {
+                fx_limpar_extracao($pdo, $id);
+            }
+            $pdo->exec("DELETE FROM int_calculo_sorteio WHERE calculo_id = {$outro}");
+        }
+    });
+});

@@ -279,7 +279,7 @@ test('VendedorForm: salvar preserva os outros grupos do usuário', function () {
 });
 
 /** Gerentes (coletor_id) que a busca da GerenteList devolve para a área, com o filtro do formulário. */
-function cad_gerentes_da_area(int $area): array
+function cad_gerentes_da_area(int $area, ?int $contador = null): array
 {
     $post = $_POST;
     $_POST = ['area_id' => (string) $area];
@@ -289,6 +289,9 @@ function cad_gerentes_da_area(int $area): array
         $page->onSearch();
         $grid = (fn () => $this->datagrid)->call($page);
         $ids = array_map(fn ($o) => (int) $o->coletor_id, $grid->getItems());
+        if ($contador !== null) {
+            assertSameValue($contador, (int) (fn () => $this->pageNavigation)->call($page)->getCount(), 'contador da paginação');
+        }
     } finally {
         ob_end_clean();
         $_POST = $post;
@@ -323,6 +326,55 @@ test('CR-18: GerenteList filtra por vínculo ativo de área (principal, secundá
         } finally {
             $pdo->prepare('DELETE FROM cfg_coletor_area WHERE area_id = ?')->execute([$extra]);
             $pdo->prepare('DELETE FROM cad_area WHERE area_id = ?')->execute([$extra]);
+        }
+    });
+});
+
+test('B07: gerente com duas áreas aparece uma vez em cada filtro, o contador bate e o escopo do gerente vale', function () {
+    eg_com_fixture(function (array $f) {
+        $pdo = fx_pdo();
+        [$ga, $gb] = $f['gerentes'];
+        [$aa, $ab] = $f['areas'];
+        $extra = eg_id('cad_area', 'area_id');
+        $pdo->prepare("INSERT INTO cad_area (area_id, descricao, ativo) VALUES (?, ?, 'S')")->execute([$extra, 'B07-AREA-' . uniqid()]);
+        try {
+            $pdo->prepare("INSERT INTO cfg_coletor_area (coletor_id, area_id, ativo, nome) VALUES (?, ?, true, 'B07')")->execute([$ga, $extra]);
+            foreach (['master', 'admin'] as $perfil) {
+                eg_como($f[$perfil], function () use ($ga, $gb, $aa, $ab, $extra, $perfil) {
+                    assertSameValue([$ga], cad_gerentes_da_area($aa, 1), "{$perfil}: área principal");
+                    assertSameValue([$ga], cad_gerentes_da_area($extra, 1), "{$perfil}: segunda área");
+                    assertSameValue([$gb], cad_gerentes_da_area($ab, 1), "{$perfil}: área alheia só traz o dono");
+                });
+            }
+            eg_como($f['usuarios'][0], function () use ($ga, $aa, $ab, $extra) {
+                assertSameValue([$ga], cad_gerentes_da_area($aa, 1), 'gerente: área principal');
+                assertSameValue([$ga], cad_gerentes_da_area($extra, 1), 'gerente: segunda área');
+                assertSameValue([], cad_gerentes_da_area($ab, 0), 'gerente: área alheia vazia');
+            });
+        } finally {
+            $pdo->prepare('DELETE FROM cfg_coletor_area WHERE area_id = ?')->execute([$extra]);
+            $pdo->prepare('DELETE FROM cad_area WHERE area_id = ?')->execute([$extra]);
+        }
+    });
+});
+
+test('B06: VendedorList abre nos três perfis sem ação para classe inexistente', function () {
+    eg_com_fixture(function (array $f) {
+        assertTrue(!method_exists('VendedorList', 'onAdvanced'), 'onAdvanced não tem tela de destino');
+        foreach (['master' => $f['master'], 'admin' => $f['admin'], 'gerente' => $f['usuarios'][0]] as $perfil => $uid) {
+            eg_como($uid, function () use ($perfil) {
+                $html = eg_saida(function () {
+                    $page = new VendedorList();
+                    $page->onReload([]);
+                    $page->show();
+                });
+                assertContainsText('EG VENDEDOR A', $html, "{$perfil}: lista carregada");
+                preg_match_all('/class=([A-Z][A-Za-z]+)/', $html, $m);
+                assertTrue(in_array('VendedorForm', $m[1], true), "{$perfil}: ação de editar");
+                foreach (array_unique($m[1]) as $classe) {
+                    assertTrue(class_exists($classe), "{$perfil}: a tela aponta para {$classe}, que não existe");
+                }
+            });
         }
     });
 });

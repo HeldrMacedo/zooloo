@@ -19,7 +19,7 @@ return [
     'app/control/area-limite/AreaLimiteForm.php' => '78,6% em 2026-12-23',
     'app/control/area-limite/AreaLimiteList.php' => '85,0% em 2026-12-23',
     'app/control/area/AreaForm.php' => '1,4% em 2026-12-23',
-    'app/control/extracao/ExtracaoForm.php' => '76,8% em 2026-12-23',
+    'app/control/extracao/ExtracaoForm.php' => '89,94% em 2026-12-24',
     'app/control/instantanea/InstantaneaModalidadeList.php' => '85,5% em 2026-12-23',
     'app/control/lotinha/LotinhaExtracaoForm.php' => $semTeste,
     'app/control/lotinha/LotinhaExtracaoList.php' => $semTeste,

@@ -38,7 +38,6 @@ Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01�
 Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento, integridade do resultado e identidade do vendedor concluídos em 23/12. P0 encerrados no backend; seguir pelos P1. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
 
 - **P1** [Preservar a intenção da aposta repetida](active/2026-12-22-dt-repeticao.md) — B25
-- **P1** [Cadastros e validações do painel](active/2026-12-22-dt-painel.md) — B06, B07, B17, B60
 - **P1** [Caixa, prêmios pagos e fechamento](active/2026-12-22-dt-financeiro.md) — B34, B41, B13, B56, B66
 - **P2** [Saldos de coleta e consulta no painel](active/2026-12-22-dt-coleta.md) — B64, B65
 - **P2** [Contenção de vendas e geração de IDs](active/2026-12-22-dt-desempenho.md) — B19, B68, B69
@@ -52,6 +51,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-painel](completed/2026-12-22-dt-painel.md) — B06: ação "Avançado" do vendedor retirada; B07: filtro
+  de área do gerente testado com duas áreas; B17: extração exige cálculo cadastrado, padrão 1; B60: versão do app
+  de 1 a 2147483647, com espaços ignorados
 - [2026-12-22-dt-cartelas](completed/2026-12-22-dt-cartelas.md) — B29: faixa apurada pelo prêmio gravado na venda; B30:
   maior cartela não muda com aposta em aberto; B31: valor mínimo por cartela; B33: `*_inc_*` sem efeito, documentado.
   B32 segue na dívida até a primeira venda real

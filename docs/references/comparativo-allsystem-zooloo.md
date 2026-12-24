@@ -96,8 +96,8 @@ maiúsculas; senha de 3 a 16 caracteres, como no form do legado.
   preservar o histórico dos relatórios. Só desativar (2026-12-09).
 - Cascade área → coletores ativos: ok.
 - `observacao` instanciado e **não adicionado ao layout**.
-- Flags avançadas de reimpressão no model/domain, sem UI nos dois (allsystem também parcial).
-- Zooloo expõe mais permissões na UI que o front legado atual (`pode_pagar`, `pode_reimprimir`).
+- Diálogo "Avançado" do legado: cancelar, pagar, reimprimir e comissão estão no `VendedorForm`. Faltam
+  `pode_reimprimir_sort_pago`, `pode_reimprimir_sort_pago_outro` e `pode_reimprimir_outro` (B92 em `tech-debt.md`).
 
 #### 1.4 Extração — Parcial
 
@@ -105,7 +105,7 @@ maiúsculas; senha de 3 a 16 caracteres, como no form do legado.
 |---|---|---|
 | descricao, descricao_mobile, hora_limite | sim | sim (mobile até 6 caracteres) |
 | premiacao_maxima | auto do CalcSorteio | manual, sem auto |
-| calc_sorteio / dias da semana | sim | sim |
+| calc_sorteio / dias da semana | sim | sim (cálculo obrigatório, padrão 1) |
 | dia_sorteio_inicial | só na criação | sempre required |
 | ultimo_sorteio_numero | só na criação | só na criação |
 | gerar_restante / limite_palpite | sim (condicional) | **ausente** (`limite_palpite` ninguém lê: remoção em `tech-debt.md`) |

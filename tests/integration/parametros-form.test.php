@@ -217,6 +217,31 @@ test('parâmetros: validações de versão e prazo ficam na tela do sistema', fu
     });
 });
 
+test('B60: versão do app aceita espaços em volta e só dígitos de 1 a 2147483647', function () {
+    pf_com_tabela_vazia(function () {
+        pf_salvar('ParametrosForm', pf_post_banca());
+        $versoes = fn () => array_map(fn ($c) => pf_linhas()[0][$c], ['app_versao_minima', 'app_versao_atual']);
+        $salvar = fn (string $minima, string $atual) => pf_salvar('ParametrosSistemaForm',
+            pf_post_sistema(['app_versao_minima' => $minima, 'app_versao_atual' => $atual]));
+
+        assertContainsText('Registro salvo', $salvar(' 123 ', "\t124 "));
+        assertSameValue([123, 124], array_map('intval', $versoes()));
+        assertContainsText('Registro salvo', $salvar('2147483647', '2147483647'));
+        assertSameValue([2147483647, 2147483647], array_map('intval', $versoes()));
+        assertContainsText('Registro salvo', $salvar('   ', ''));
+        assertSameValue([null, null], $versoes());
+
+        foreach (['0', '000', '-1', '+1', '1 2', '1.2', '2147483648', '99999999999999999999'] as $invalida) {
+            foreach ([['Versão mínima do app', $invalida, ''], ['Versão atual do app', '', $invalida]] as [$rotulo, $minima, $atual]) {
+                $saida = $salvar($minima, $atual);
+                assertContainsText("O campo {$rotulo} deve ser numérico, de 1 a 2147483647.", $saida, "valor {$invalida}");
+                assertTrue(!str_contains($saida, 'SQLSTATE'), "erro bruto com {$invalida}");
+                assertSameValue([null, null], $versoes(), "gravou {$invalida}");
+            }
+        }
+    });
+});
+
 test('parâmetros: tela do sistema sem linha da banca avisa e não cria', function () {
     pf_com_tabela_vazia(function () {
         assertContainsText('Cadastre os Parâmetros primeiro', pf_salvar('ParametrosSistemaForm', pf_post_sistema()));

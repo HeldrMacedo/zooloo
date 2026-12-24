@@ -28,6 +28,9 @@ class ExtracaoForm extends TPage
     /** O app mostra a abreviação em espaço curto (legado: maxlength 6). */
     private const MAX_DESCRICAO_MOBILE = 6;
 
+    /** Mesmo padrão de cad_extracao.calculo_id no banco (sorteio digitado). */
+    private const CALCULO_PADRAO = 1;
+
     /**
      * Valores fixos da extração instantânea (iguais aos do legado, trigger
      * func_trg_cad_modalidade_mist): sorteio feito na venda, todo dia, até 23:59.
@@ -76,6 +79,7 @@ class ExtracaoForm extends TPage
         $premiacao_maxima->addValidation('Prêmio Máximo', new TRequiredValidator);
         $premiacao_maxima->addValidation('Prêmio Máximo', new TMaxValueValidator, [10]);
         $dataPrimeiroSorteio->addValidation('Data Primeiro Sorteio', new TRequiredValidator);
+        $calculoSorteio->addValidation('Calculo Sorteio', new TRequiredValidator);
     
         $dataPrimeiroSorteio->setMask('dd/mm/yyyy');
         $dataPrimeiroSorteio->setDatabaseMask('yyyy-mm-dd');
@@ -160,6 +164,12 @@ class ExtracaoForm extends TPage
             if (mb_strlen((string) ($data->descricao_mobile ?? '')) > self::MAX_DESCRICAO_MOBILE)
             {
                 throw new BusinessException('Abreviação com no máximo ' . self::MAX_DESCRICAO_MOBILE . ' caracteres.');
+            }
+
+            // As opções do combo são os cálculos cadastrados.
+            if (!is_string($data->calculo_id) || !array_key_exists($data->calculo_id, $this->form->getField('calculo_id')->getItems()))
+            {
+                throw new BusinessException('Escolha um Cálculo Sorteio válido.');
             }
 
             // Número do último sorteio só na criação, como no legado; vazio deixa a trigger calcular.
@@ -289,6 +299,7 @@ class ExtracaoForm extends TPage
                 $this->onReload(['key'=>$key]);
             }else {
                 $this->form->clear();
+                $this->form->getField('calculo_id')->setValue(self::CALCULO_PADRAO);
             }
         }
         catch (Exception $e) 

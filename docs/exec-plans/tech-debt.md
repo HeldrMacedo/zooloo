@@ -4,9 +4,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 ## Crítico
 
-- [ ] [B06](active/2026-12-22-dt-painel.md) **`VendedorList::onAdvanced` abre `VendedorAdvancedForm`, que não existe.** O botão dá erro. Criar a tela ou remover a ação.
-- [ ] [B07](active/2026-12-22-dt-painel.md) **Filtro "Área" do `GerenteList`** compara com `cad_coletor.area_id` (área principal), não
-      com todas as áreas de `cfg_coletor_area`. A coluna da lista já mostra todas.
 - [ ] [B08](active/2026-12-22-dt-limpeza-banco.md) **`cad_coletor.outras_areas`** não tem mais efeito (desde 2026-12-05 as áreas do gerente vêm
       de `cfg_coletor_area`), mas ainda vai no login do app. Remover do payload e da tabela quando o
       app deixar de ler.
@@ -25,8 +22,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       negócio: tela no painel Adianti para reabrir? (o legado reabria por nova autenticação / primeiro
       login do dia seguinte).
 
-- [ ] [B17](active/2026-12-22-dt-painel.md) **`ExtracaoForm` sem cálculo escolhido** envia `calculo_id` vazio e o banco recusa
-      (`cad_extracao.calculo_id` NOT NULL, padrão 1). Tornar o campo obrigatório ou usar o padrão.
 - [ ] [B19](active/2026-12-22-dt-desempenho.md) **Lock global das vendas instantâneas** (`pg_advisory_xact_lock` em
       `func_sorteio_milhar_instanaea`) serializa todas as vendas instantâneas da banca para a
       soma diária da trava não correr. Revisar se o volume crescer (lock por jogo, por exemplo).
@@ -154,11 +149,6 @@ Não mudam sem resposta do negócio.
       prêmio já pago (decisão de 2026-12-07; vale também para sorteio aberto). Resultado errado
       descoberto depois do primeiro pagamento ainda exige SQL. Falta definir com o negócio o estorno
       (caixa do dia, coleta) e se o prêmio deveria ser pago só com o sorteio encerrado.
-- [ ] [B60](active/2026-12-22-dt-painel.md) **`ParametrosForm::onSave` (campos de versão do app):** `ctype_digit` não dá `trim` antes
-      de validar (`" 123"` é recusado), aceita `"0"` como versão mínima/atual válida, e uma
-      string de dígitos acima do `int32` passa a validação e quebra no `INSERT` com erro bruto do
-      Postgres (overflow). Corrigir: `trim` antes do `ctype_digit` e exigir a faixa
-      `1..2147483647`.
 - [ ] [B64](active/2026-12-22-dt-coleta.md) Coleta (`Coleta.php`): (a) `mov_caixa.anterior` é sempre 0 (trigger herdada do legado busca o
       "último caixa" na mesma data; o saldo da Coleta não usa esse campo); (b) pontos inativos saem
       da carteira mesmo com saldo a recolher; (c) `saldos` agrega `mov_jb` desde
@@ -183,3 +173,8 @@ Não mudam sem resposta do negócio.
 - [ ] [B69](active/2026-12-22-dt-desempenho.md) **`MovJbSortPalpite` ainda usa `IDPOLICY = max` (B1/CR-01).** A trigger grava
       `mov_jb_sort_palpite` pela sequência; o model só é usado em leitura/testes. Trocar para `serial`
       se algum código passar a gravar por ele.
+- [ ] B92 **Permissões de reimprimir bilhete premiado sem campo no painel** (achado do B06). `PosVenda` exige
+      `pode_reimprimir_sort_pago` e `pode_reimprimir_sort_naopg`, que nascem `'N'` e só mudam por SQL: nenhum
+      vendedor criado pelo painel reimprime bilhete premiado. `pode_reimprimir_outro` e as duas `_outro` também não
+      têm campo (só vão no login do app). O legado edita `sort_pago`, `sort_pago_outro` e `outro` no diálogo
+      "Avançado". Definir com o negócio quais entram em `VendedorForm` e quem pode mudá-las.
