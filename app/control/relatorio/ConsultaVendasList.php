@@ -399,7 +399,13 @@ class ConsultaVendasList extends TPage
         $motivo = new TEntry('motivo');
         $motivo->setSize('100%');
         $motivo->setMaxLength(200);
-        $form->addFields([$nsu]);
+        // Token por sessão: um formulário forjado em outro site não o conhece.
+        if (!TSession::getValue(__CLASS__ . '_token_cancelar')) {
+            TSession::setValue(__CLASS__ . '_token_cancelar', bin2hex(random_bytes(16)));
+        }
+        $token = new THidden('token');
+        $token->setValue(TSession::getValue(__CLASS__ . '_token_cancelar'));
+        $form->addFields([$nsu, $token]);
         $form->addFields([new TLabel('Motivo:')], [$motivo]);
         $form->addAction('Confirmar cancelamento', new TAction([__CLASS__, 'onConfirmarCancelamento']), 'fa:ban red');
 
@@ -409,8 +415,10 @@ class ConsultaVendasList extends TPage
     public static function onConfirmarCancelamento($param)
     {
         try {
-            // Só o POST do diálogo: um link aberto por quem está logado não pode cancelar.
-            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            // Só o POST do diálogo: link ou formulário de fora não cancela.
+            $esperado = (string) TSession::getValue(__CLASS__ . '_token_cancelar');
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+                || $esperado === '' || !hash_equals($esperado, (string) ($param['token'] ?? ''))) {
                 throw new BusinessException('Confirme o cancelamento pela Consulta de Vendas.');
             }
             CancelamentoPainel::cancelar((int) ($param['nsu'] ?? 0), $param['motivo'] ?? null);

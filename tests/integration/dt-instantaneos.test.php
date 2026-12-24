@@ -157,18 +157,20 @@ test('instantâneo B16: cancelamento pelo painel não gasta a cota diária do ve
     });
 });
 
-test('instantâneo B16: confirmação do painel por GET (link de fora) não cancela', function () {
+test('instantâneo B16: confirmação do painel sem o diálogo (GET ou token errado) não cancela', function () {
     ji_com_modalidade(39, function (PDO $pdo, int $m) {
         eg_com_fixture(function (array $f) use ($pdo, $m) {
             $jb = dti_bilhete($pdo, $m, false);
             $antes = $_SERVER['REQUEST_METHOD'] ?? null;
             try {
-                foreach (['GET' => 'N', 'POST' => 'S'] as $metodo => $esperado) {
+                eg_saida(fn () => ConsultaVendasList::onCancelar(['nsu' => $jb]));
+                $token = TSession::getValue('ConsultaVendasList_token_cancelar');
+                foreach ([['GET', $token, 'N'], ['POST', null, 'N'], ['POST', 'forjado', 'N'], ['POST', $token, 'S']] as [$metodo, $enviado, $esperado]) {
                     $_SERVER['REQUEST_METHOD'] = $metodo;
                     eg_como($f['admin'], fn () => eg_saida(fn () => ConsultaVendasList::onConfirmarCancelamento(
-                        ['nsu' => $jb, 'motivo' => 'venda errada']
+                        ['nsu' => $jb, 'motivo' => 'venda errada', 'token' => $enviado]
                     )));
-                    assertSameValue($esperado, $pdo->query("SELECT cancelado FROM mov_jb WHERE jb_id = {$jb}")->fetchColumn(), $metodo);
+                    assertSameValue($esperado, $pdo->query("SELECT cancelado FROM mov_jb WHERE jb_id = {$jb}")->fetchColumn(), "{$metodo} {$enviado}");
                 }
             } finally {
                 $_SERVER['REQUEST_METHOD'] = $antes;
