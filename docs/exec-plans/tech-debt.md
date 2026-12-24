@@ -111,6 +111,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       raiz do projeto é a raiz web, e os `.md` e as migrations abrem sem login (200), com a regra de premiação.
       `docs/generated/` já responde 403. Bloquear as outras pastas no `.htaccess` da raiz ou no Dockerfile.
 
+- [ ] B88 **Jogo composto sem a modalidade base quebra a venda com erro técnico** (2026-12-23): vender `MC`
+      sem modalidade de Centena cadastrada viola `mov_jb_sort_palpite.modalidade_id` (NOT NULL). Visto no
+      banco `teste`. Recusar com mensagem, ou exigir as bases ao cadastrar o composto.
+
 ## Verificação mecânica
 
 - [ ] B85 **Telas de cadastro ainda formatam dinheiro com float** (resto do B35, 2026-12-23): `AreaLimiteList`,
@@ -129,6 +133,8 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] B81 **Apuração instantânea em banco recém-criado leva minutos** (B38, 2026-12-23): sem linhas em
       `mov_jb_sort_palpite` o planejador estima 1 linha e escolhe nested loop. O seed contorna com 8 bilhetes
       e `ANALYZE`. Uma banca nova pode sentir o mesmo até o primeiro `ANALYZE`; medir antes de publicar.
+      Visto de novo em 2026-12-23 no banco `teste` local: o autoanalyze das tabelas vazias travou o
+      `composer check` por 39 min; `TRUNCATE` das tabelas vazias (zera a estatística) destravou.
 - [ ] B83 **Recusas de corrida não conferidas no aparelho** (B70/B67/B71, 2026-12-23): o backend foi testado por
       REST e pelo painel. Falta conferir no app, com um vendedor do próprio terminal, que o sorteio com
       resultado lançado some da lista e que as recusas de venda e de pagamento aparecem legíveis.
@@ -152,12 +158,6 @@ Não mudam sem resposta do negócio.
 - [ ] B82 **Excluir extração que não é JB não apaga nada e não dá erro** (B39, 2026-12-23):
       `func_trg_cad_extracao_validacao` devolve `NEW` (NULL no DELETE) quando `filtro_banca <> 1`, igual ao
       legado. A loteria deve poder ser excluída, ou o painel deve recusar com mensagem? A trigger não mudou.
-- [ ] [B46](active/2026-12-22-dt-regras.md) **Cotação TODAS vence a da extração:** a trigger ordena `cfg_area_cotacao.extracao_id` com
-      `NULLS FIRST`, então a cotação sem extração vale mesmo havendo uma específica. É a regra?
-- [ ] [B47](active/2026-12-22-dt-regras.md) **Comissão por vendedor só sem comissão de área:** com qualquer linha por área em
-      `cfg_vendedor_mod_comissao`, a do vendedor é ignorada. É a regra ou o vendedor deveria vencer?
-- [ ] [B48](active/2026-12-22-dt-regras.md) **`int_calculo_sorteio` 2 a 6:** os dois bancos só têm o calc 1. Produção usa outro cálculo?
-      Se usar, portar os gaps de apuração desses cálculos.
 
 ## Limpeza de repo
 
@@ -173,20 +173,10 @@ Não mudam sem resposta do negócio.
 
 ## TODOs de produto
 
-- [ ] [B53](active/2026-12-22-dt-regras.md) **`PS` sem sufixo e `DDCOMB` sem apuração:** existem em `int_jogo`, mas
-      `func_trg_mv_sorteio_regular` não tem ramo para eles. `BilheteRestService::registrar`
-      recusa a venda (`SEM_APURACAO`). Decidir com o negócio: implementar o ramo na trigger
-      ou desativar os jogos em `int_jogo`.
-
 - [ ] [B54](active/2026-12-22-dt-circulares.md) **Circulares/avisos ao vendedor** (o legado `CircularActivity` mostrava `{titulo, mensagem}`
   depois do login). Adiado em 2026-11-30 até o negócio confirmar o uso: nem o `jb` nem o allsystem
   têm tabela de circular. Se voltar: `cad_circular` (título, mensagem, vigência, área opcional) +
   leitura por usuário, CRUD no painel e endpoints `pendentes`/`marcarLida`.
-- [ ] [B55](active/2026-12-22-dt-regras.md) **Descarrego marca também apostas canceladas e colocações não jogadas** (herdado do
-      legado `processarPalpites`): o `UPDATE` de `DescarregoList::executarProcessamento` filtra só
-      data, extração, modalidade e palpite, sem olhar `mov_jb.cancelado` nem `jogou_colocacao_NN`,
-      e o histórico (`data_jb_sort_palpite`) ganha linha para essas apostas. Não muda o valor
-      descarregado (a consulta ignora canceladas). Decidir com o negócio se restringe.
 - [ ] [B56](active/2026-12-22-dt-financeiro.md) **Desfazer pagamento ao corrigir sorteio:** `ResultadoGravacao` recusa mudar o resultado com
       prêmio já pago (decisão de 2026-12-07; vale também para sorteio aberto). Resultado errado
       descoberto depois do primeiro pagamento ainda exige SQL. Falta definir com o negócio o estorno
@@ -196,14 +186,6 @@ Não mudam sem resposta do negócio.
       string de dígitos acima do `int32` passa a validação e quebra no `INSERT` com erro bruto do
       Postgres (overflow). Corrigir: `trim` antes do `ctype_digit` e exigir a faixa
       `1..2147483647`.
-- [ ] [B62](active/2026-12-22-dt-historico.md) Bilhetes gravados antes de 2026-10-24 têm `mov_jb_sorteio.valor_palpites` = valor digitado
-      (sem dividir por colocações/apostas), logo `previsao_premio` e os prêmios em
-      `mov_jb_sort_palpite` estão inflados quando há mais de uma colocação ou jogo expandido
-      (MC, MI...). Se algum desses dados for real, recalcular com `ApostaValorCalculator`;
-      `UPDATE` de `valor_palpites` reexpande os palpites pela trigger, mas `previsao_premio`
-      (trigger só BEFORE INSERT) precisa ser atualizado junto.
-- [ ] [B63](active/2026-12-22-dt-regras.md) `validarLimitePalpite` compara o limite com o valor digitado; confirmar no legado se o
-      limite é sobre o valor digitado, o total do item ou `valor_palpites`.
 - [ ] [B64](active/2026-12-22-dt-coleta.md) Coleta (`Coleta.php`): (a) `mov_caixa.anterior` é sempre 0 (trigger herdada do legado busca o
       "último caixa" na mesma data; o saldo da Coleta não usa esse campo); (b) pontos inativos saem
       da carteira mesmo com saldo a recolher; (c) `saldos` agrega `mov_jb` desde

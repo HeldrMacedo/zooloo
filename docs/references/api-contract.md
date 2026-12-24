@@ -232,7 +232,7 @@ brutos gravados em `mov_jb_sorteio`), `valor_palpites`, `total_sorteio` e `previ
 para exibir o valor pago pelo item use `total_sorteio`.
 
 `registrar` recusa modalidades sem apuração em `func_trg_mv_sorteio_regular` (`PS` sem
-sufixo e `DDCOMB`) com `Modalidade X não pode ser vendida: o sorteio não apura este jogo`,
+sufixo e `DDCOMB`, também inativos em `int_jogo`) com `Modalidade X não pode ser vendida: o sorteio não apura este jogo`,
 modalidade com `cad_modalidade.ativo <> 'S'` (qualquer jogo) com `Modalidade inativa.` e item cujo
 total arredonda para zero (ex.: R$ 0,01 rateado em 3 extrações) com `Valor da aposta abaixo de R$ 0,01.`
 

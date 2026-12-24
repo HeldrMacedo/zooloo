@@ -14,7 +14,7 @@ use Adianti\Registry\TSession;
  *  - limite: cfg_extracao_descarga da extração; senão cad_modalidade.limite_descarga
  *  - bilhete cancelado fora da soma; filtro por data, extração e (opcional) área
  *  - uma linha por colocação jogada ("MB 1234 1P" ... "10P"); agrupada: uma linha "PP" somando
- *  - processar marca processado_colocacao_NN = 'S' em TODAS as apostas do palpite+modalidade
+ *  - processar marca processado_colocacao_NN = 'S' nas apostas não canceladas que jogaram a colocação
  *    e grava o histórico em data_jb_sort_palpite (usuário, data/hora)
  *  - processar uma colocação não mexe nas outras
  *  - processar todas zera os pendentes; processadas passam para "Descarregadas"
@@ -878,5 +878,36 @@ test('descarrego: Buscar salva o filtro e recarrega a tela para montar colunas e
         assertSameValue($ext, (int) $filtro['extracao_id']);
         assertSameValue($data, $filtro['data']);
         assertSameValue(DescarregoList::MODO_DESCARREGADA_DETALHADA, $filtro['tipo_consulta']);
+    });
+});
+
+test('descarrego: processar ignora cancelada e colocação não jogada, no UPDATE e no histórico (B55)', function () {
+    ds_com_sorteio(function (PDO $pdo, int $ext, int $sorteio, string $data) {
+        $area = fx_vendedor($pdo)['area_id'];
+        ds_limite($pdo, $ext, ds_modalidade($pdo), '10.00');
+        $so1p = ds_aposta($pdo, $sorteio, $area, '13.00')['palpite_id'];
+        $ate2p = ds_aposta($pdo, $sorteio, $area, '12.00', '1234', 2)['palpite_id'];
+        $cancelada = ds_aposta($pdo, $sorteio, $area, '8.00', '1234', 2, 'S')['palpite_id'];
+        $historico = fn (int $id) => (int) $pdo->query("SELECT COUNT(*) FROM data_jb_sort_palpite WHERE jb_palpites_id = {$id}")->fetchColumn();
+        $totais = fn () => array_column(ds_lista($pdo, $ext, $data, true, false), 'apostado', 'jogou');
+
+        assertSameValue(2, ds_processar($pdo, $ext, $data, '1234', 'jogou_colocacao_01'));
+        assertSameValue(['S', 'S', 'N'], array_map(fn ($id) => ds_processado($pdo, $id), [$so1p, $ate2p, $cancelada]));
+        assertSameValue([1, 1, 0], array_map($historico, [$so1p, $ate2p, $cancelada]));
+
+        assertSameValue(1, ds_processar($pdo, $ext, $data, '1234', 'jogou_colocacao_02'));
+        assertSameValue(['N', 'S', 'N'], array_map(fn ($id) => ds_processado($pdo, $id, '02'), [$so1p, $ate2p, $cancelada]));
+        assertSameValue([1, 2, 0], array_map($historico, [$so1p, $ate2p, $cancelada]));
+
+        // reprocessar não muda o total descarregado nem alcança a cancelada
+        $esperado = function () use ($totais) {
+            $t = array_map(fn ($v) => number_format((float) $v, 2, '.', ''), $totais());
+            ksort($t);
+            return array_values($t);
+        };
+        assertSameValue(['15.00', '2.00'], $esperado()); // 1P: 13 + 12 - 10; 2P: 12 - 10
+        assertSameValue(2, ds_processar($pdo, $ext, $data, '1234', 'jogou_colocacao_01'));
+        assertSameValue(['15.00', '2.00'], $esperado());
+        assertSameValue([2, 3, 0], array_map($historico, [$so1p, $ate2p, $cancelada])); // uma linha por processamento
     });
 });

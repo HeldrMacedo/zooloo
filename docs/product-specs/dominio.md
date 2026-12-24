@@ -181,14 +181,17 @@ limite por palpite depois da conversão geram aviso.
 
 **Limites de venda** (decisão de 2026-12-21, CR-13): valem `limite_palpite` (modalidade ou área),
 `limite_venda` do vendedor, `qtd_max_palpites` e a colocação até `premiacao_maxima` (instantâneo:
-`qtd_premios`). Valor igual ao limite passa. A quantidade mínima/máxima de colocações por tipo de
+`qtd_premios`). Valor igual ao limite passa. O `limite_palpite` é comparado com o **valor digitado** no
+item, não com `total_sorteio` nem com `valor_palpites` (Helder Macedo, 2026-12-23, B63; o Java e as
+triggers do legado não leem esse limite). A quantidade mínima/máxima de colocações por tipo de
 jogo do app-base **não foi adotada** (sem cadastro no Zooloo nem no allsystem); a grade 1–10 segue.
 
 ## Comissão, cotação e Palpite Cotado
 
 **Comissão da venda** (`func_trg_mv_jb_sorteio_comissao`, em `mov_jb_sorteio.comissao_sorteio`):
 vale a primeira linha de `cfg_vendedor_mod_comissao` encontrada nesta ordem, igual ao legado
-(configuração por área vence a do vendedor):
+(configuração por área vence a do vendedor; regra
+mantida por Helder Macedo em 2026-12-23, B47):
 
 1. área (modalidade e vendedor vazios);
 2. área + modalidade;
@@ -203,7 +206,7 @@ comissão não têm efeito.
 
 **Cotação por área** (`cfg_area_cotacao`): troca o multiplicador da modalidade na venda
 (`func_trg_mv_jb_sorteio_atualiza_palpites`). A cotação para TODAS as extrações (`extracao_id`
-nulo) vence a da extração. Não vale para Bilhetinho (prêmio por `multiplicador_colocacao_0N`), Qui,
+nulo) vence a da extração (regra do legado, mantida por Helder Macedo em 2026-12-23, B46). Não vale para Bilhetinho (prêmio por `multiplicador_colocacao_0N`), Qui,
 Sen, Lot e instantâneas; os compostos MI/CI/MC/MCI/MCD/CD usam a cotação da Milhar, Centena e
 Dezena. O combo da tela só oferece as modalidades em que a cotação vale.
 
@@ -211,6 +214,19 @@ Dezena. O combo da tela só oferece as modalidades em que a cotação vale.
 modalidade. A trigger compara o palpite como texto, então ele é gravado com o tamanho do jogo:
 Milhar 4 dígitos, Centena 3, Dezena 2, Grupo de `01` a `25`. Só para Milhar, Centena, Dezena,
 Grupo, Milhar Brinde e Milhar Brinde Progressiva (`PalpiteCotado::JOGOS`).
+
+## Apuração: cálculo e jogos liberados
+
+Só existe o cálculo de sorteio 1 (`int_calculo_sorteio`, sorteio digitado); os de 2 a 6 não estão
+cadastrados em nenhum banco. `PS` sem sufixo e `DDCOMB` não têm ramo de apuração: ficam inativos em
+`int_jogo` e a venda é recusada (`BilheteRestService::SEM_APURACAO`). Só reativar com o ramo na
+trigger e acerto e erro testados (Helder Macedo, 2026-12-23, B48/B53).
+
+## Descarrego: o que é marcado como processado
+
+Processar um palpite marca só as apostas não canceladas que jogaram aquela colocação, e só elas
+ganham histórico em `data_jb_sort_palpite`. O legado marcava todas; o total descarregado é o mesmo
+(Helder Macedo, 2026-12-23, B55).
 
 ## Pós-venda pelo app (cancelamento, reimpressão, pagamento)
 

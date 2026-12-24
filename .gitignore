@@ -11,3 +11,4 @@ download/*.apk
 .env
 tmp/phpstan/
 tools/phpstan/vendor/
+tmp/ratelimit/

@@ -343,3 +343,5 @@ sorteios abertos dessas extrações. Áreas, gerentes, vendedores, terminais e o
 vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no schema, as de
 `area_limite_unico`, `system_users_login_unico`, `vendedor_mod_comissao`,
 `cfg_parametros_modo_resultado_instantaneo`, `mov_sorteio_numeros_sem_nulo` e `zera_ganhou_premio_total` (conferido em 2026-12-23).
+- `app/migrations/2026-12-23_desativa_ps_ddcomb.sql` — B53: `int_jogo.ativo = 'N'` para `PS` sem
+  sufixo e `DDCOMB` (sem apuração). Só dados; idempotente.

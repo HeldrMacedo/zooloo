@@ -669,8 +669,9 @@ class DescarregoList extends TPage
     }
 
     /**
-     * Marca processado_colocacao_NN = 'S' em todas as apostas do palpite+modalidade da
-     * data/extração (todas as áreas, como no legado) e grava o histórico em data_jb_sort_palpite.
+     * Marca processado_colocacao_NN = 'S' nas apostas não canceladas que jogaram a colocação, do
+     * palpite+modalidade da data/extração (todas as áreas, como no legado), e grava o histórico em
+     * data_jb_sort_palpite. O legado marcava também canceladas e colocações não jogadas (B55).
      * Devolve as linhas afetadas; colocação desconhecida devolve 0.
      */
     public static function executarProcessamento($conn, $data_sorteio, $extracao_id, $abreviacao, $palpite, $jogou_colocacao, $id_usuario, $nome_usuario)
@@ -685,43 +686,33 @@ class DescarregoList extends TPage
             ':palpite'           => $palpite,
         ];
 
+        // Um comando só: o histórico sai exatamente das linhas marcadas, mesmo com cancelamento concorrente.
         $stmt = $conn->prepare("
-            UPDATE mov_jb_sort_palpite mjsp
-            SET {$processado} = 'S'
-            FROM cad_modalidade cm, int_jogo ij, mov_sorteio ms
-            WHERE cm.modalidade_id = mjsp.modalidade_id
-              AND ij.jogo_id = cm.jogo_id
-              AND ms.sorteio_id = mjsp.sorteio_id
-              AND ms.data_sorteio = :data_sorteio
-              AND ms.extracao_id = :extracao_id
-              AND ij.abreviacao = :abrev_modalidade
-              AND mjsp.palpite = :palpite
-        ");
-        $stmt->execute($params);
-        $count = $stmt->rowCount();
-
-        if ($count > 0) {
-            $stmtInsert = $conn->prepare("
-                INSERT INTO data_jb_sort_palpite (jb_palpites_id, data_hora, id_usuario, nome)
-                SELECT mjsp.jb_palpites_id, :data_hora, :id_usuario, :nome_usuario
-                FROM mov_jb_sort_palpite mjsp
-                JOIN cad_modalidade cm ON cm.modalidade_id = mjsp.modalidade_id
-                JOIN int_jogo ij ON ij.jogo_id = cm.jogo_id
-                JOIN mov_sorteio ms ON ms.sorteio_id = mjsp.sorteio_id
-                WHERE ms.data_sorteio = :data_sorteio
+            WITH marcadas AS (
+                UPDATE mov_jb_sort_palpite mjsp
+                SET {$processado} = 'S'
+                FROM cad_modalidade cm, int_jogo ij, mov_sorteio ms, mov_jb mj
+                WHERE cm.modalidade_id = mjsp.modalidade_id
+                  AND ij.jogo_id = cm.jogo_id
+                  AND ms.sorteio_id = mjsp.sorteio_id
+                  AND mj.jb_id = mjsp.jb_id AND mj.cancelado = 'N'
+                  AND mjsp.{$jogou_colocacao} = 'S'
+                  AND ms.data_sorteio = :data_sorteio
                   AND ms.extracao_id = :extracao_id
                   AND ij.abreviacao = :abrev_modalidade
                   AND mjsp.palpite = :palpite
-                  AND mjsp.{$processado} = 'S'
-            ");
-            $stmtInsert->execute($params + [
-                ':data_hora'    => date('Y-m-d H:i:s'),
-                ':id_usuario'   => $id_usuario,
-                ':nome_usuario' => $nome_usuario,
-            ]);
-        }
+                RETURNING mjsp.jb_palpites_id
+            )
+            INSERT INTO data_jb_sort_palpite (jb_palpites_id, data_hora, id_usuario, nome)
+            SELECT jb_palpites_id, :data_hora, :id_usuario, :nome_usuario FROM marcadas
+        ");
+        $stmt->execute($params + [
+            ':data_hora'    => date('Y-m-d H:i:s'),
+            ':id_usuario'   => $id_usuario,
+            ':nome_usuario' => $nome_usuario,
+        ]);
 
-        return $count;
+        return $stmt->rowCount();
     }
 
     public static function getDescarregoQuery($consultar_processados, $consulta_agrupados, $has_area = false, $has_palpite = false, $has_modabreviacao = false)

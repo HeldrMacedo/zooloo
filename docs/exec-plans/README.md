@@ -41,13 +41,11 @@ Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento
 - **P1** [Cartelas abertas e faixas de prêmio](active/2026-12-22-dt-cartelas.md) — B29, B30, B31, B32, B33
 - **P1** [Cadastros e validações do painel](active/2026-12-22-dt-painel.md) — B06, B07, B17, B60
 - **P1** [Caixa, prêmios pagos e fechamento](active/2026-12-22-dt-financeiro.md) — B34, B41, B13, B56, B66
-- **P1** [Auditoria dos bilhetes anteriores a 24/10/2026](active/2026-12-22-dt-historico.md) — B62
 - **P2** [Saldos de coleta e consulta no painel](active/2026-12-22-dt-coleta.md) — B64, B65
 - **P2** [Contenção de vendas e geração de IDs](active/2026-12-22-dt-desempenho.md) — B19, B68, B69
 - **P2** [Retirada segura de estruturas sem uso](active/2026-12-22-dt-limpeza-banco.md) — B08, B09, B10, B11, B52
 - **P3** [Limpeza do template e fontes de instruções](active/2026-12-22-dt-repositorio.md) — B49, B50, B51, B45
 - **Decisão** [Regras de instantâneos e cancelamento](active/2026-12-22-dt-instantaneos.md) — B14, B15, B16, B18, B20, B22, B21, B23
-- **Decisão** [Cotação, comissão, apuração e descarrego](active/2026-12-22-dt-regras.md) — B46, B47, B48, B53, B55, B63
 - **Decisão** [Avisos ao vendedor](active/2026-12-22-dt-circulares.md) — B54
 
 ### Outras frentes
@@ -56,6 +54,10 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-regras](completed/2026-12-22-dt-regras.md) — B46, B47, B63: regras mantidas e testadas; B55:
+  descarrego ignora canceladas e colocações não jogadas; B48, B53: só o cálculo 1, `PS` e `DDCOMB` inativos
+- [2026-12-22-dt-historico](completed/2026-12-22-dt-historico.md) — B62: diagnóstico somente leitura; 3 itens
+  com base antiga, todos de teste, encerrado sem correção
 - [2026-12-22-dt-rest](completed/2026-12-22-dt-rest.md) — B24, B35, B42: recusas de todos os serviços REST em 422 com
   mensagem, `Dinheiro` nos serviços e nas telas de relatório, premiação e descarrego, ordem do `unset` testada
 - [2026-12-22-dt-pendencia](completed/2026-12-22-dt-pendencia.md) — B27, B26: `vendedor_esperado` opcional em
