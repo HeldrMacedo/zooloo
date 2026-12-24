@@ -19,7 +19,7 @@
 ## Tabelas principais
 
 **Cadastro:**
-- `cad_area` — áreas (area_id, descricao, complemento, ativo)
+- `cad_area` — áreas (area_id, descricao, complemento, ativo, instantaneo_hora_inicial/final)
 - `cad_vendedor` — vendedores (área + coletor, limites e permissões operacionais do app);
   `coletor_id` segue o gerente da área (`Gerente::gravarAreas`)
 - `cad_coletor` — coletores/gerentes. As áreas do gerente ficam em `cfg_coletor_area`; `area_id`
@@ -345,3 +345,10 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
 `cfg_parametros_modo_resultado_instantaneo`, `mov_sorteio_numeros_sem_nulo` e `zera_ganhou_premio_total` (conferido em 2026-12-23).
 - `app/migrations/2026-12-23_desativa_ps_ddcomb.sql` — B53: `int_jogo.ativo = 'N'` para `PS` sem
   sufixo e `DDCOMB` (sem apuração). Só dados; idempotente.
+- `app/migrations/2026-12-24_instantaneo_area_extracao.sql` — B20: os instantâneos passam a respeitar
+  `cfg_area_extracao`; liga a extração instantânea a todas as áreas quando ela não tem vínculo nenhum,
+  e acerta a sequência da tabela. Só dados; aplicada em `applications` e `teste` em 2026-12-24.
+  Rodar uma vez só: depois de desligadas todas as áreas, rodar de novo religa. **Rodar na publicação antes do código**, senão a venda instantânea para em todas as áreas.
+- `app/migrations/2026-12-24_instantaneo_janela_area.sql` — B18: `cad_area.instantaneo_hora_inicial` e
+  `instantaneo_hora_final` (`time`, as duas ou nenhuma, inicial menor que final). Idempotente; aplicada
+  em `applications` e `teste` em 2026-12-24. Rodar na publicação antes do código.

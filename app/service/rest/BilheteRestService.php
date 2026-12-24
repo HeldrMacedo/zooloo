@@ -579,6 +579,11 @@ class BilheteRestService
                 $stmt = $conn->prepare(
                     "SELECT COUNT(*) FROM mov_jb
                      WHERE vendedor_id = :vid AND cancelado = 'S'
+                       -- instantâneo só o painel cancela: não gasta a cota do vendedor
+                       AND NOT EXISTS (SELECT 1 FROM mov_jb_sorteio js
+                             JOIN mov_sorteio ms ON ms.sorteio_id = js.sorteio_id
+                             JOIN cad_extracao e ON e.extracao_id = ms.extracao_id
+                            WHERE js.jb_id = mov_jb.jb_id AND e.extracao_instantanea = 'S')
                        AND data_cancelamento >= :hoje AND data_cancelamento < :amanha"
                 );
                 // Dia local (America/Sao_Paulo), como data_cancelamento é gravada; o banco roda em UTC.
@@ -1011,6 +1016,11 @@ class BilheteRestService
                 throw new BusinessException('Jogo instantâneo não está liberado para venda.');
             }
             JogoInstantaneo::extracaoId($conn);
+            if (JogoInstantaneo::foraDaArea($conn, (int) $vendedor->area_id))
+            {
+                throw new BusinessException('Jogo instantâneo não está liberado para a sua área.');
+            }
+            JogoInstantaneo::exigirHorario($conn, (int) $vendedor->area_id);
         }
         else
         {

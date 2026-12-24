@@ -11,10 +11,12 @@ use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Datagrid\TDataGrid;
 use Adianti\Widget\Datagrid\TDataGridAction;
 use Adianti\Widget\Datagrid\TDataGridColumn;
+use Adianti\Widget\Dialog\TInputDialog;
 use Adianti\Widget\Dialog\TMessage;
 use Adianti\Widget\Form\TCombo;
 use Adianti\Widget\Form\TDate;
 use Adianti\Widget\Form\TEntry;
+use Adianti\Widget\Form\THidden;
 use Adianti\Widget\Form\TLabel;
 use Adianti\Widget\Util\TXMLBreadCrumb;
 use Adianti\Widget\Wrapper\TDBCombo;
@@ -124,6 +126,14 @@ class ConsultaVendasList extends TPage
         $action_view->setImage('fa:eye blue');
         $action_view->setField('jb_sorteio_id');
         $this->datagrid->addAction($action_view);
+
+        $action_cancel = new TDataGridAction([$this, 'onCancelar']);
+        $action_cancel->setButtonClass('btn btn-default btn-sm');
+        $action_cancel->setLabel('Cancelar');
+        $action_cancel->setImage('fa:ban red');
+        $action_cancel->setField('nsu');
+        $action_cancel->setDisplayCondition([$this, 'podeCancelar']);
+        $this->datagrid->addAction($action_cancel);
 
         $this->datagrid->createModel();
 
@@ -367,6 +377,44 @@ class ConsultaVendasList extends TPage
             $window->add($content);
             $window->show();
 
+        } catch (Exception $e) {
+            new TMessage('error', $e->getMessage());
+        }
+    }
+
+    /** Mostra o botão; quem recusa de verdade é o CancelamentoPainel. */
+    public function podeCancelar($object)
+    {
+        return (int) $object->filtro_banca === JogoInstantaneo::FILTRO_BANCA
+            && $object->situacao !== 'CANCELADO'
+            && CancelamentoPainel::permitido();
+    }
+
+    /** Pede o motivo. O cancelamento vale para o bilhete (NSU) inteiro. */
+    public static function onCancelar($param)
+    {
+        $form = new BootstrapFormBuilder('form_cancelar_bilhete');
+        $nsu = new THidden('nsu');
+        $nsu->setValue((int) ($param['nsu'] ?? 0));
+        $motivo = new TEntry('motivo');
+        $motivo->setSize('100%');
+        $motivo->setMaxLength(200);
+        $form->addFields([$nsu]);
+        $form->addFields([new TLabel('Motivo:')], [$motivo]);
+        $form->addAction('Confirmar cancelamento', new TAction([__CLASS__, 'onConfirmarCancelamento']), 'fa:ban red');
+
+        new TInputDialog('Cancelar bilhete ' . str_pad((string) (int) ($param['nsu'] ?? 0), 6, '0', STR_PAD_LEFT), $form);
+    }
+
+    public static function onConfirmarCancelamento($param)
+    {
+        try {
+            // Só o POST do diálogo: um link aberto por quem está logado não pode cancelar.
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+                throw new BusinessException('Confirme o cancelamento pela Consulta de Vendas.');
+            }
+            CancelamentoPainel::cancelar((int) ($param['nsu'] ?? 0), $param['motivo'] ?? null);
+            new TMessage('info', 'Bilhete cancelado.', new TAction([__CLASS__, 'onReload']));
         } catch (Exception $e) {
             new TMessage('error', $e->getMessage());
         }

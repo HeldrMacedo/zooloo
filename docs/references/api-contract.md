@@ -292,6 +292,11 @@ números e o prêmio. Regras (422 com a mensagem entre aspas):
   liberado para venda.";
 - extração instantânea cadastrada no painel: "Jogos instantâneos não estão configurados."; e
   ativa (`cad_extracao.ativo`): "Jogo instantâneo não está liberado para venda.";
+- extração instantânea ligada à área do vendedor (`cfg_area_extracao`, desde 2026-12-24): "Jogo
+  instantâneo não está liberado para a sua área.";
+- dentro da janela da área (`cad_area.instantaneo_hora_inicial/final`, vazias = sem restrição):
+  "Fora do horário de venda do jogo instantâneo (das HH:MM às HH:MM).". O reenvio de um bilhete já
+  gravado continua respondendo;
 - `chave_idempotencia` obrigatória (sem ela o reenvio sortearia de novo): "Bilhete instantâneo
   precisa da chave_idempotencia.";
 - palpite com os dígitos do jogo: Milhar 4, Centena 3, Dezena 2, Grupo `01` a `25` com dois
@@ -397,7 +402,8 @@ falta o header ou a versão é menor que `cfg_parametros.app_versao_minima` (men
 Body: `{ bilhete_id, data: { motivo } }`, de um bilhete do vendedor autenticado, respeitando
 `cad_vendedor.pode_cancelar`, `pode_cancelar_tempo` e `pode_cancelar_qtde` (a cota diária é contada e gravada sob
 `pg_advisory_xact_lock(70004, vendedor_id)`, pega depois da linha do bilhete e do lock de venda:
-com uma vaga restante só um de dois cancelamentos simultâneos efetiva). Resposta
+com uma vaga restante só um de dois cancelamentos simultâneos efetiva; bilhete instantâneo, que só o painel cancela, não
+entra na conta). Resposta
 `{ jb_id, cancelado, data_cancelamento }`. Regra do estado em `app/service/jb/PosVenda.php`; a linha
 do `mov_jb` é lida com `FOR UPDATE` e o cancelamento usa a mesma trava do fechamento do dia
 (`FechamentoDia::travarVenda`). Erros 422, na ordem:
@@ -556,7 +562,8 @@ TODAS (mesma ordem da trigger de palpites, `ORDER BY extracao_id NULLS FIRST`).
 
 ### `ModalidadeRestService::jogos`
 
-Sem body. Jogos que o app mostra na Home, na ordem JB, Quininha, Seninha, Lotinha e Mod.
+Sem body. O item `INST` só vem para vendedor de área ligada à extração instantânea
+(`cfg_area_extracao`, desde 2026-12-24). Jogos que o app mostra na Home, na ordem JB, Quininha, Seninha, Lotinha e Mod.
 Instantânea: `[{ filtro_banca, sigla, nome }]` (`sigla`: `JB`, `QUI`, `SEN`, `LOT`, `INST`;
 `INST` é o `filtro_banca` 5, nome `Mod. Instantânea`). Um jogo entra se `int_jogo.ativo = 'S'`,
 tem ao menos uma modalidade ativa e, fora o JB,
@@ -682,8 +689,8 @@ servidor, para o app montar o seletor de dias sem usar o relógio do aparelho. I
 
 A extração instantânea (`extracao_instantanea = 'S'`, `filtro_banca` 1) entra no JB como no
 legado: um sorteio por item de jogo instantâneo vendido, com `qtd_premios` milhares (da
-modalidade) e `instantanea: true`. Aparece em toda área, sem exigir `cfg_area_extracao`, porque a
-venda instantânea também não exige.
+modalidade) e `instantanea: true`. Desde 2026-12-24 só aparece na área ligada à extração
+instantânea em `cfg_area_extracao`, como as demais (B20).
 
 Erros 422: `data inválida. Use AAAA-MM-DD`, `Data não pode ser posterior a hoje`,
 `Consulta limitada aos últimos 30 dias`, `filtro_banca inválido`, `extracao_id inválido`.

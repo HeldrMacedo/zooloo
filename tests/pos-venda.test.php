@@ -100,3 +100,16 @@ test('PosVenda: motivoNaoReimprime separa premiado pago de premiado não pago', 
     // Sem prêmio: só pode_reimprimir.
     assertSameValue(null, PosVenda::motivoNaoReimprime(pv_vendedor(), pv_bilhete(), [pv_item(), pv_item(['sorteado_pago' => 'S'])], pv_agora()));
 });
+
+test('PosVenda: motivoNaoCancelaPainel na ordem cancelado, não instantâneo, premiado, dia fechado', function () {
+    $aberto = ['cancelado' => 'N'];
+    $inst = fn (string $sorteado) => ['extracao_instantanea' => 'S', 'sorteado' => $sorteado];
+    assertSameValue('Bilhete já está cancelado', PosVenda::motivoNaoCancelaPainel(['cancelado' => 'S'], [$inst('S')], true));
+    assertSameValue('Só bilhete instantâneo pode ser cancelado pelo painel',
+        PosVenda::motivoNaoCancelaPainel($aberto, [['extracao_instantanea' => 'N', 'sorteado' => 'S']], true));
+    assertSameValue('Só bilhete instantâneo pode ser cancelado pelo painel',
+        PosVenda::motivoNaoCancelaPainel($aberto, [$inst('N'), ['extracao_instantanea' => 'N', 'sorteado' => 'N']], false), 'bilhete misto');
+    assertSameValue('Bilhete premiado não pode ser cancelado', PosVenda::motivoNaoCancelaPainel($aberto, [$inst('N'), $inst('S')], true));
+    assertSameValue('Dia já fechado: o bilhete não pode ser cancelado', PosVenda::motivoNaoCancelaPainel($aberto, [$inst('N')], true));
+    assertSameValue(null, PosVenda::motivoNaoCancelaPainel($aberto, [$inst('N')], false));
+});

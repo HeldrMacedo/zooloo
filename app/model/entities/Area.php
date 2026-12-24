@@ -14,5 +14,7 @@ class Area extends TRecord
         parent::__construct($id, $callObjectLoad);
         parent::addAttribute('descricao');
         parent::addAttribute('ativo');
+        parent::addAttribute('instantaneo_hora_inicial');
+        parent::addAttribute('instantaneo_hora_final');
     }
 }

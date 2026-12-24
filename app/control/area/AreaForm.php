@@ -28,6 +28,13 @@ class AreaForm extends TPage
         $id         = new TEntry('area_id');
         $descricao  = new TEntry('descricao');
         $ativo      = new TCombo('ativo');
+        $hora_ini   = new TEntry('instantaneo_hora_inicial');
+        $hora_fim   = new TEntry('instantaneo_hora_final');
+        foreach ([$hora_ini, $hora_fim] as $hora) {
+            $hora->setMask('99:99');
+            $hora->placeholder = 'HH:MM';
+            $hora->setSize('100%');
+        }
 
         $btn = $this->form->addAction( _t('Save'), new TAction(array($this, 'onSave')), 'far:save');
         $btn->class = 'btn btn-sm btn-primary';
@@ -53,6 +60,8 @@ class AreaForm extends TPage
         $this->form->addFields([new TLabel('Id')], [$id]);
         $this->form->addFields([new TLabel('Descricao')], [$descricao]);
         $this->form->addFields([new TLabel('Ativo')], [$ativo]);
+        $this->form->addFields([new TLabel('Instantâneo: vende das')], [$hora_ini]);
+        $this->form->addFields([new TLabel('Instantâneo: até antes das')], [$hora_fim]);
 
 
         $this->form->addHeaderActionLink(_t('Close'), new TAction([$this, 'onClose']), 'fa:times red');
@@ -75,8 +84,13 @@ class AreaForm extends TPage
             $data = $this->form->getData();
             $this->form->setData($data);
     
+            [$inicial, $final] = JogoInstantaneo::validarJanela(
+                $data->instantaneo_hora_inicial ?? null, $data->instantaneo_hora_final ?? null
+            );
             $objetc = new Area();
             $objetc->fromArray((array) $data);
+            $objetc->instantaneo_hora_inicial = $inicial;
+            $objetc->instantaneo_hora_final   = $final;
             $objetc->store();
 
             $data = new stdClass;
@@ -103,6 +117,9 @@ class AreaForm extends TPage
                 
                 
                 $objetc = new Area($key);
+                foreach (['instantaneo_hora_inicial', 'instantaneo_hora_final'] as $campo) {
+                    $objetc->$campo = substr((string) $objetc->$campo, 0, 5);
+                }
                 $this->form->setData($objetc);
                 
             }else {

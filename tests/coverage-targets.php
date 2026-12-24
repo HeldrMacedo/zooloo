@@ -22,6 +22,7 @@ return [
     'app/service/jb/PagamentoPremio.php',
     'app/service/rest/PremioRestService.php',
     'app/service/jb/PosVenda.php',
+    'app/service/jb/CancelamentoPainel.php',
     'app/service/jb/PuleParametros.php',
     'app/service/jb/PalpiteJb.php',
     'app/lib/util/Dinheiro.php',

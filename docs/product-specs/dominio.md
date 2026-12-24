@@ -58,10 +58,19 @@ vieram das pules da banca.
   jogo: multiplicador, quantidade de prêmios (`qtd_premios`, 1 a 10), máximo de palpites por
   aposta (`qtd_max_palpites`, vazio = sem limite), limite de palpite, limite de descarga e os
   dois limites da trava. A modalidade comum (JB → Modalidade) recusa jogo instantâneo.
+- **Teto por pule** (decisão de 2026-12-24, B14: igual ao legado): a trava compara a previsão (uma
+  colocação), não o prêmio do item. Do 1º ao 5º o item pode pagar até 5 vezes o teto; a soma do dia
+  segura o total.
+- **Janela de venda por área** (B18, desde 2026-12-24, como a localidade do app-base): hora inicial e
+  final no cadastro da Área (Brasília, inicial incluída, final excluída, sem virar o dia); vazias =
+  sem restrição. Vale para a venda e o `validar`; a Home e os resultados não mudam.
+- **Sem liga/desliga por jogo** (B22). Pule reduzida é opção
+  só do app (B21) e os relatórios os mostram no tipo 5 (B23).
 - **Extração:** uma só para os quatro, marcada como instantânea no `ExtracaoForm` (hora 23:59,
   todos os dias, `premiacao_maxima` 10). Fica no `filtro_banca` 1 e não segue a regra dos 7
-  sorteios abertos. Vende e mostra o resultado em toda área (`cfg_area_extracao` não se aplica,
-  igual ao legado). Extração inativa não vende.
+  sorteios abertos. Só vende, aparece na Home do app e mostra
+  resultado nas áreas ligadas a ela em `cfg_area_extracao` (Áreas x Extrações), desde 2026-12-24.
+  Área nova ou extração recriada começa desligada.
 - **Venda:** bilhete separado (não mistura com outros jogos), sem escolher sorteio. Cada item
   ganha um sorteio próprio, com `qtd_premios` milhares. Colocação do 1º até `qtd_premios`.
   Palpites com 4, 3, 2 e 2 dígitos (grupo de 01 a 25); milhares sorteadas de 0000 a 9999. O item
@@ -74,7 +83,9 @@ vieram das pules da banca.
   uma colocação) passar do máximo por poule (`limite_min_sorteio_colocacao_diario`), o sorteio é
   refeito até sair sem prêmio (até 100 tentativas). Um lock
   transacional serializa as vendas instantâneas para a soma do dia não correr.
-- **Cancelamento:** proibido pelo app. Resultado do sorteio instantâneo é só leitura no painel.
+- **Cancelamento:** proibido pelo app. No painel (Consulta de Vendas), só Master e Administrador
+  cancelam bilhete instantâneo, com motivo, sem item premiado (pago ou não) e com o dia do vendedor
+  aberto; fica registrado em `system_change_log` e não gasta a cota de cancelamento do vendedor. Resultado do sorteio instantâneo é só leitura no painel.
 
 ## Cartela de dezenas (Quininha, Seninha, Lotinha)
 

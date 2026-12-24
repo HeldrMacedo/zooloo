@@ -45,7 +45,6 @@ Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento
 - **P2** [Contenção de vendas e geração de IDs](active/2026-12-22-dt-desempenho.md) — B19, B68, B69
 - **P2** [Retirada segura de estruturas sem uso](active/2026-12-22-dt-limpeza-banco.md) — B08, B09, B10, B11, B52
 - **P3** [Limpeza do template e fontes de instruções](active/2026-12-22-dt-repositorio.md) — B49, B50, B51, B45
-- **Decisão** [Regras de instantâneos e cancelamento](active/2026-12-22-dt-instantaneos.md) — B14, B15, B16, B18, B20, B22, B21, B23
 - **Decisão** [Avisos ao vendedor](active/2026-12-22-dt-circulares.md) — B54
 
 ### Outras frentes
@@ -54,6 +53,8 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-instantaneos](completed/2026-12-22-dt-instantaneos.md) — B14 a B16 e B18 a B23: teto mantido, cancelamento no
+  painel, área e janela de horário dos instantâneos
 - [2026-12-22-dt-regras](completed/2026-12-22-dt-regras.md) — B46, B47, B63: regras mantidas e testadas; B55:
   descarrego ignora canceladas e colocações não jogadas; B48, B53: só o cálculo 1, `PS` e `DDCOMB` inativos
 - [2026-12-22-dt-historico](completed/2026-12-22-dt-historico.md) — B62: diagnóstico somente leitura; 3 itens

@@ -25,34 +25,13 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       negócio: tela no painel Adianti para reabrir? (o legado reabria por nova autenticação / primeiro
       login do dia seguinte).
 
-- [ ] [B14](active/2026-12-22-dt-instantaneos.md) **Trava da banca dos jogos instantâneos compara a previsão, não o prêmio real** (igual ao
-      legado, confirmado pelo usuário em 2026-12-05). O "máximo de prêmio por poule"
-      (`limite_min_sorteio_colocacao_diario`) é comparado com `previsao_premio` (multiplicador ×
-      valor de uma colocação). Com colocação do 1º ao 5º, o item pode acertar várias colocações e
-      pagar até 5× a previsão sem a trava pegar; a soma do dia segura o total. Se a banca quiser,
-      comparar `sorteado_valor` do item com o limite em `func_sorteio_milhar_instanaea`.
-- [ ] [B15](active/2026-12-22-dt-instantaneos.md) **Bilhete instantâneo cancelado pelo painel** mantém o prêmio já apurado no insert
-      (`cancelado = 'S'` não desfaz `sorteado_valor`), igual ao legado.
-- [ ] [B16](active/2026-12-22-dt-instantaneos.md) **Cancelamento de bilhete pelo painel ainda não existe** (`ConsultaVendasList`). Quando for
-      feito: bilhete instantâneo só pode ser cancelado por Master e Administrador, nunca pelo
-      Gerente (decisão 10 do plano `2026-12-03-milhar-instantanea.md`).
 - [ ] [B17](active/2026-12-22-dt-painel.md) **`ExtracaoForm` sem cálculo escolhido** envia `calculo_id` vazio e o banco recusa
       (`cad_extracao.calculo_id` NOT NULL, padrão 1). Tornar o campo obrigatório ou usar o padrão.
-- [ ] [B18](active/2026-12-22-dt-instantaneos.md) **Janela de venda dos jogos instantâneos** (`strHoraCobrancaInicialJI/FinalJI` do app-base)
-      não existe no allsystem nem aqui. Plano próprio se a banca pedir.
 - [ ] [B19](active/2026-12-22-dt-desempenho.md) **Lock global das vendas instantâneas** (`pg_advisory_xact_lock` em
       `func_sorteio_milhar_instanaea`) serializa todas as vendas instantâneas da banca para a
       soma diária da trava não correr. Revisar se o volume crescer (lock por jogo, por exemplo).
       Uma aposta que quase sempre ganha acima da trava (ex.: 99 dezenas do 1º ao 5º) esgota as 100
       tentativas e segura o lock por ~10 s; a cobertura total já é recusada no PHP.
-- [ ] [B20](active/2026-12-22-dt-instantaneos.md) **Jogos instantâneos ignoram `cfg_area_extracao`:** vendem e mostram o resultado em toda
-      área, igual ao legado.
-- [ ] [B21](active/2026-12-22-dt-instantaneos.md) **Pule reduzida dos instantâneos** (`bitPuleReduzidaJI` no app-base): decisão do app, sem
-      campo no backend.
-- [ ] [B22](active/2026-12-22-dt-instantaneos.md) **Liga/desliga dos instantâneos é um só** (`cfg_parametros.ativo_instantaneo`) para os
-      quatro jogos. Para desligar um jogo só, desativar a modalidade em JB → Instantânea.
-- [ ] [B23](active/2026-12-22-dt-instantaneos.md) **Relatórios por tipo mostram os instantâneos no tipo 5** ("Mod. Instantânea"), não no
-      Jogo do Bicho como no legado (decisão 16 do plano `2026-12-03-milhar-instantanea.md`).
 
 - [ ] [B25](active/2026-12-22-dt-repeticao.md) **Repetir não recupera "por cada" nem o valor digitado (CR-09/10).** `mov_jb_sorteio` não guarda
       a opção; o item volta rateado com o total das colocações (avisa só se passar do limite por palpite).
@@ -114,6 +93,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] B88 **Jogo composto sem a modalidade base quebra a venda com erro técnico** (2026-12-23): vender `MC`
       sem modalidade de Centena cadastrada viola `mov_jb_sort_palpite.modalidade_id` (NOT NULL). Visto no
       banco `teste`. Recusar com mensagem, ou exigir as bases ao cadastrar o composto.
+
+- [ ] B89 **Instantâneos decididos em 2026-12-24 sem ensaio no aparelho:** área desligada e janela de
+      horário (mensagens legíveis no app, `INST` some da Home) não testadas por falta de login de
+      vendedor de teste. A pule reduzida (B21) depende do app (`dt-produto-venda`): comparar com o
+      comprovante completo quando existir.
 
 ## Verificação mecânica
 

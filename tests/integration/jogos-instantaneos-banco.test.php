@@ -27,12 +27,31 @@ function ji_extracao(PDO $pdo): array
     return [$id, true];
 }
 
+/**
+ * A venda instantânea exige a extração ligada à área do vendedor (B20). Devolve a função que
+ * repõe o vínculo como estava.
+ */
+function ji_ligar_area(PDO $pdo, int $extracaoId): Closure
+{
+    $area = (int) fx_vendedor($pdo)['area_id'];
+    $onde = "area_id = {$area} AND extracao_id = {$extracaoId}";
+    // ::int porque o PDO devolve false tanto para ativo = false quanto para linha nenhuma
+    $antes = $pdo->query("SELECT ativo::int FROM cfg_area_extracao WHERE {$onde}")->fetchColumn();
+    if ($antes === false) {
+        $pdo->exec("INSERT INTO cfg_area_extracao (area_id, extracao_id, ativo) VALUES ({$area}, {$extracaoId}, true)");
+        return fn () => $pdo->exec("DELETE FROM cfg_area_extracao WHERE {$onde}");
+    }
+    $pdo->exec("UPDATE cfg_area_extracao SET ativo = true WHERE {$onde}");
+    return fn () => $antes ? null : $pdo->exec("UPDATE cfg_area_extracao SET ativo = false WHERE {$onde}");
+}
+
 /** Modalidade instantânea com limites folgados; $fn($pdo, $modalidadeId, $extracaoId). */
 function ji_com_modalidade(int $jogoId, callable $fn, array $campos = []): void
 {
     $pdo = fx_pdo();
     [$extracaoId, $criou] = ji_extracao($pdo);
     $modalidadeId = 0;
+    $reporVinculo = ji_ligar_area($pdo, $extracaoId);
     try {
         $c = array_merge([
             'multiplicador' => JI_MULTIPLICADOR[$jogoId], 'limite_min_sorteio_diario' => 1000000,
@@ -66,6 +85,7 @@ function ji_com_modalidade(int $jogoId, callable $fn, array $campos = []): void
             $pdo->exec('DELETE FROM mov_sorteio WHERE sorteio_id IN (' . implode(',', array_map('intval', $ids)) . ')');
         }
         $pdo->exec("DELETE FROM cad_modalidade WHERE modalidade_id = {$modalidadeId}");
+        $reporVinculo();
         if ($criou) {
             fx_limpar_extracao($pdo, $extracaoId);
         }

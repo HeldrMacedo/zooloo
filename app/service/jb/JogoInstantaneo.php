@@ -83,6 +83,68 @@ final class JogoInstantaneo
         }
     }
 
+    /**
+     * Janela de venda da área (cad_area): as duas horas em HH:MM ou nenhuma, sem virar o dia.
+     *
+     * @return array{0:?string, 1:?string}
+     */
+    public static function validarJanela($inicial, $final): array
+    {
+        $inicial = trim((string) $inicial);
+        $final   = trim((string) $final);
+        if ($inicial === '' && $final === '') {
+            return [null, null];
+        }
+        if ($inicial === '' || $final === '') {
+            throw new BusinessException('Informe as duas horas da janela do instantâneo, ou nenhuma.');
+        }
+        foreach ([$inicial, $final] as $hora) {
+            if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d\z/', $hora)) {
+                throw new BusinessException("Hora inválida: {$hora}");
+            }
+        }
+        if ($inicial >= $final) {
+            throw new BusinessException('A hora inicial do instantâneo deve ser menor que a final.');
+        }
+        return [$inicial, $final];
+    }
+
+    /** Horas em HH:MM:SS: inicial incluída, final excluída; sem janela = sempre dentro. */
+    public static function dentroDaJanela(string $agora, ?string $inicial, ?string $final): bool
+    {
+        return $inicial === null || $final === null || ($agora >= $inicial && $agora < $final);
+    }
+
+    /** Recusa a venda fora da janela da área, no relógio de Brasília do banco. */
+    public static function exigirHorario(PDO $conn, int $areaId): void
+    {
+        $stmt = $conn->prepare(
+            "SELECT instantaneo_hora_inicial::text AS inicial, instantaneo_hora_final::text AS final,
+                    (statement_timestamp() AT TIME ZONE 'America/Sao_Paulo')::time::text AS agora
+               FROM cad_area WHERE area_id = ?"
+        );
+        $stmt->execute([$areaId]);
+        $a = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($a && !self::dentroDaJanela($a['agora'], $a['inicial'], $a['final'])) {
+            $de  = substr($a['inicial'], 0, 5);
+            $ate = substr($a['final'], 0, 5);
+            throw new BusinessException("Fora do horário de venda do jogo instantâneo (das {$de} às {$ate}).");
+        }
+    }
+
+    /** Há extração instantânea e ela não está ligada à área (cfg_area_extracao)? */
+    public static function foraDaArea(PDO $conn, int $areaId): bool
+    {
+        $stmt = $conn->prepare(
+            "SELECT 1 FROM cad_extracao e
+              WHERE e.extracao_instantanea = 'S' AND NOT EXISTS (
+                    SELECT 1 FROM cfg_area_extracao ae
+                     WHERE ae.extracao_id = e.extracao_id AND ae.area_id = ? AND ae.ativo = true)"
+        );
+        $stmt->execute([$areaId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
     /** Extração instantânea cadastrada (só pode haver uma) e ativa. */
     public static function extracaoId(PDO $conn): int
     {

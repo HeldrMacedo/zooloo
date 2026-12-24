@@ -54,6 +54,8 @@ Modalidade (`VendedorModComissaoList`/`Form`, grupos 1 e 6) em
 - Corrigir o resultado de sorteio encerrado (`onCorrigir`/`onConfirmCorrigir` dos `*ResultadoForm`)
   é só de Master e Administrador: `ResultadoCorrecao` confere `EscopoAcesso::perfil()` no servidor,
   mesmo que o form seja liberado para outro grupo.
+- Cancelar bilhete instantâneo (`ConsultaVendasList::onConfirmarCancelamento`) também:
+  `CancelamentoPainel` confere o perfil no servidor.
 
 ## Camada 3: dados do Gerente (`EscopoAcesso`)
 

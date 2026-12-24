@@ -2423,7 +2423,10 @@ CREATE TABLE public.cad_area (
     area_id integer NOT NULL,
     descricao character varying(100),
     complemento character varying(100),
-    ativo character(1) DEFAULT 'S'::bpchar
+    ativo character(1) DEFAULT 'S'::bpchar,
+    instantaneo_hora_inicial time without time zone,
+    instantaneo_hora_final time without time zone,
+    CONSTRAINT cad_area_janela_instantaneo CHECK ((((instantaneo_hora_inicial IS NULL) = (instantaneo_hora_final IS NULL)) AND ((instantaneo_hora_inicial IS NULL) OR (instantaneo_hora_inicial < instantaneo_hora_final))))
 );
 
 

@@ -68,6 +68,20 @@ final class PosVenda
         return null;
     }
 
+    /**
+     * Cancelamento pelo painel (CancelamentoPainel): só bilhete instantâneo, sem prêmio e com o
+     * dia aberto. Itens: `sorteado` e `extracao_instantanea`.
+     */
+    public static function motivoNaoCancelaPainel(array $bilhete, array $itens, bool $diaFechado): ?string
+    {
+        if (($bilhete['cancelado'] ?? 'N') === 'S') return 'Bilhete já está cancelado';
+        $comuns = array_filter($itens, fn ($i) => trim((string) ($i['extracao_instantanea'] ?? '')) !== 'S');
+        if (!$itens || $comuns) return 'Só bilhete instantâneo pode ser cancelado pelo painel';
+        if (self::algum($itens, 'sorteado', 'S')) return 'Bilhete premiado não pode ser cancelado';
+        if ($diaFechado) return 'Dia já fechado: o bilhete não pode ser cancelado';
+        return null;
+    }
+
     /** `$limite` = `HH:MM:SS` desde a venda; vazio ou `00:00:00` = sem limite. */
     public static function tempoEsgotado(?string $limite, string $data_hora, int $agora): bool
     {

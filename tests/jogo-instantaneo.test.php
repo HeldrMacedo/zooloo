@@ -78,3 +78,21 @@ test('JogoInstantaneo: colocação de 1 até a quantidade de prêmios da modalid
     assertThrows(fn () => JogoInstantaneo::validarColocacao(5, 2, 5), 'Colocação inválida');
     assertThrows(fn () => JogoInstantaneo::validarColocacao(1, 2, 1), 'só o 1º prêmio');
 });
+
+test('instantâneo B18: janela inclui a hora inicial, exclui a final e vazia não restringe', function () {
+    foreach ([['07:59:59', false], ['08:00:00', true], ['17:59:59', true], ['18:00:00', false]] as [$agora, $dentro]) {
+        assertSameValue($dentro, JogoInstantaneo::dentroDaJanela($agora, '08:00:00', '18:00:00'), $agora);
+    }
+    assertTrue(JogoInstantaneo::dentroDaJanela('03:00:00', null, null));
+});
+
+test('instantâneo B18: cadastro exige as duas horas, válidas e em ordem', function () {
+    assertSameValue([null, null], JogoInstantaneo::validarJanela('', null));
+    assertSameValue(['08:00', '18:30'], JogoInstantaneo::validarJanela(' 08:00', '18:30 '));
+    assertThrows(fn () => JogoInstantaneo::validarJanela('08:00', ''), 'Informe as duas horas');
+    foreach (['24:00', '8:00', '08:60', 'ab'] as $ruim) {
+        assertThrows(fn () => JogoInstantaneo::validarJanela($ruim, '23:00'), 'Hora inválida');
+    }
+    assertThrows(fn () => JogoInstantaneo::validarJanela('18:00', '18:00'), 'menor que a final');
+    assertThrows(fn () => JogoInstantaneo::validarJanela('22:00', '02:00'), 'menor que a final');
+});

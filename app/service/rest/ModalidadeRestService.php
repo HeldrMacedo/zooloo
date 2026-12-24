@@ -66,7 +66,8 @@ class ModalidadeRestService {
     /**
      * Jogos que o app oferece na Home: int_jogo ativo com ao menos uma modalidade ativa e, nos
      * jogos de dezenas, cfg_parametros.ativo_<jogo> diferente de 'N' (sem parâmetros cadastrados
-     * = ligado). Vale para a banca toda. Devolve [{filtro_banca, sigla, nome}] na ordem JB,
+     * = ligado). Vale para a banca toda, exceto os instantâneos, que dependem da área do
+     * vendedor (cfg_area_extracao). Devolve [{filtro_banca, sigla, nome}] na ordem JB,
      * Quininha, Seninha, Lotinha, Mod. Instantânea; o item 5 traz também `modo_resultado`
      * (N, C ou A).
      */
@@ -84,6 +85,16 @@ class ModalidadeRestService {
                  WHERE j.ativo = 'S' AND m.ativo = 'S'"
             )->fetchAll(\PDO::FETCH_COLUMN);
             $comModalidade = array_map('intval', $comModalidade);
+
+            // Os instantâneos só aparecem na área ligada à extração deles (cfg_area_extracao).
+            $stmt = $conn->prepare("SELECT area_id FROM cad_vendedor WHERE usuario_id = ? AND ativo = 'S' LIMIT 1");
+            $stmt->execute([$param['_auth']['id'] ?? 0]);
+            $area = $stmt->fetchColumn();
+            if ($area !== false && JogoInstantaneo::foraDaArea($conn, (int) $area))
+            {
+                $comModalidade = array_diff($comModalidade, [JogoInstantaneo::FILTRO_BANCA]);
+            }
+
             $result = [];
             foreach (self::JOGOS as $filtro => $jogo)
             {

@@ -308,9 +308,7 @@ test('jogos: Mod. Instantânea traz o modo do resultado da banca', function () {
 
 test('resultados: sorteio instantâneo aparece nos recentes do Jogo do Bicho, marcado como instantâneo', function () {
     ji_com_modalidade(22, function (PDO $pdo, int $modalidadeId, int $extracaoId) {
-        // Sem vínculo em cfg_area_extracao: a venda instantânea vale em toda área, o resultado também.
         $vendedor = fx_vendedor($pdo);
-        $pdo->exec("DELETE FROM cfg_area_extracao WHERE extracao_id = {$extracaoId}");
         $bilhete = bji_registrar([bji_item($modalidadeId)]);
         $sorteio = $bilhete['sorteios'][0];
         $r = ResultadoRestService::recentes(['_auth' => ['id' => $vendedor['usuario_id']], 'extracao_id' => $extracaoId]);
