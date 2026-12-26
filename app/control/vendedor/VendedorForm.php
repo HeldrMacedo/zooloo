@@ -6,11 +6,13 @@ use Adianti\Database\TCriteria;
 use Adianti\Database\TFilter;
 use Adianti\Database\TRepository;
 use Adianti\Database\TTransaction;
+use Adianti\Registry\TSession;
 use Adianti\Validator\TRequiredValidator;
 use Adianti\Widget\Base\TScript;
 use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Dialog\TMessage;
 use Adianti\Widget\Form\TCombo;
+use Adianti\Widget\Form\TDate;
 use Adianti\Widget\Form\TEntry;
 use Adianti\Widget\Form\TForm;
 use Adianti\Widget\Form\TLabel;
@@ -170,6 +172,21 @@ class VendedorForm extends TPage
         $this->form->addFields([new TLabel('Comissão (%)')], [$comissao], [new TLabel('Limite de Venda')], [$limite_venda]);
         $this->form->addFields([new TLabel('Exibe Premiação')], [$exibe_premiacao], [new TLabel('Exibe Comissão')], [$exibe_comissao]);
 
+        // Seção: Coleta, só de Master e Administrador. Sem o campo no formulário, o POST dos outros é ignorado.
+        if (in_array(EscopoAcesso::perfil(), [EscopoAcesso::MASTER, EscopoAcesso::ADMIN], true)) {
+            $coleta_data_inicio = new TDate('coleta_data_inicio');
+            $coleta_data_inicio->setMask('dd/mm/yyyy');
+            $coleta_data_inicio->setDatabaseMask('yyyy-mm-dd');
+            $coleta_data_inicio->setSize('100%');
+            $coleta_data_inicio->setTip('Só para ponto que entrou na coleta depois. Vale se não for anterior ao início global.');
+            $coleta_saldo_inicial = new TNumeric('coleta_saldo_inicial', 2, ',', '.', true);
+            $coleta_saldo_inicial->setSize('100%');
+            $coleta_saldo_inicial->setTip('Positivo: o ponto deve. Negativo: o gerente deve ao ponto.');
+
+            $this->form->addContent(['<h5>Coleta</h5><hr>']);
+            $this->form->addFields([new TLabel('Início da coleta')], [$coleta_data_inicio], [new TLabel('Saldo inicial')], [$coleta_saldo_inicial]);
+        }
+
         // Seção: Permissões
         $this->form->addContent(['<h5>Permissões</h5><hr>']);
         $this->form->addFields([new TLabel('Pode Cancelar')], [$pode_cancelar], [new TLabel('Tempo Cancelar')], [$pode_cancelar_tempo]);
@@ -281,6 +298,7 @@ class VendedorForm extends TPage
             $user = new SystemUser;
             if (!empty($data->vendedor_id))
             {
+                Vendedor::travar((int) $data->vendedor_id);
                 $vendedor_existente = new Vendedor($data->vendedor_id);
                 if ($vendedor_existente->usuario_id)
                 {
@@ -315,8 +333,21 @@ class VendedorForm extends TPage
                 $object = new Vendedor($data->vendedor_id);
             }
 
+            // POST sem os campos (tela aberta antes de eles existirem) mantém o que está gravado.
+            if (!isset($param['coleta_data_inicio'], $param['coleta_saldo_inicial']))
+            {
+                unset($data->coleta_data_inicio, $data->coleta_saldo_inicial);
+            }
+            $coletaAntes = [$object->coleta_data_inicio, $object->coleta_saldo_inicial];
             $object->fromArray((array) $data);
             $object->usuario_id = $user->id;
+            $this->validarColeta($object);
+            // TDate troca data impossível por outra (31/02 vira 03/03): confere com o que foi digitado.
+            if (isset($data->coleta_data_inicio)
+                && TDate::convertToMask($data->coleta_data_inicio, 'yyyy-mm-dd', 'dd/mm/yyyy') !== ($param['coleta_data_inicio'] ?? ''))
+            {
+                throw new Exception('Data de início da coleta inválida.');
+            }
             if (empty($data->vendedor_id))
             {
                 // NOT NULL sem default; o legado cria vendedor fora de treinamento (VendedorService.java).
@@ -330,6 +361,7 @@ class VendedorForm extends TPage
             $object->pode_reimprimir_tempo = $data->pode_reimprimir_tempo ?: '00:00:00';
 
             $object->store();
+            $this->registrarLogColeta($object, $coletaAntes);
 
             // Garante o grupo Vendedor sem tirar os outros grupos do usuário.
             if (!in_array(SystemGroup::VENDEDOR_GROUP_ID, $user->getSystemUserGroupIds(), false))
@@ -349,6 +381,56 @@ class VendedorForm extends TPage
         {
             new TMessage('error', $e->getMessage());
             TTransaction::rollback();
+        }
+    }
+
+    /** Campos de coleta vazios viram nulo; saldo inicial exige a data em que ele vale. */
+    private function validarColeta(Vendedor $vendedor): void
+    {
+        foreach (['coleta_data_inicio', 'coleta_saldo_inicial'] as $campo) {
+            if (trim((string) $vendedor->$campo) === '') {
+                $vendedor->$campo = null;
+            }
+        }
+        if ($vendedor->coleta_saldo_inicial === null) {
+            return;
+        }
+        $saldo = Dinheiro::exato($vendedor->coleta_saldo_inicial);
+        if ($saldo === null || abs($saldo->centavos()) > Dinheiro::de(Coleta::MAX_VALOR)->centavos()) {
+            throw new Exception('Saldo inicial da coleta inválido.');
+        }
+        if ($vendedor->coleta_data_inicio === null) {
+            throw new Exception('Informe a data de início da coleta junto com o saldo inicial.');
+        }
+        $vendedor->coleta_saldo_inicial = $saldo->paraBanco();
+    }
+
+    /** Mudar início ou saldo inicial muda a dívida do ponto: fica em system_change_log, na mesma transação. */
+    private function registrarLogColeta(Vendedor $vendedor, array $antes): void
+    {
+        foreach (['coleta_data_inicio', 'coleta_saldo_inicial'] as $i => $campo) {
+            if ((string) $antes[$i] === (string) $vendedor->$campo) {
+                continue;
+            }
+            $log = new SystemChangeLog;
+            $log->logdate        = date('Y-m-d H:i:s');
+            $log->log_year       = date('Y');
+            $log->log_month      = date('m');
+            $log->log_day        = date('d');
+            $log->login          = TSession::getValue('login');
+            $log->tablename      = 'cad_vendedor';
+            $log->primarykey     = 'vendedor_id';
+            $log->pkvalue        = $vendedor->vendedor_id;
+            $log->operation      = 'Coleta';
+            $log->columnname     = $campo;
+            $log->oldvalue       = (string) $antes[$i];
+            $log->newvalue       = (string) $vendedor->$campo;
+            $log->access_ip      = $_SERVER['REMOTE_ADDR'] ?? null;
+            $log->transaction_id = TTransaction::getUniqId();
+            $log->session_id     = session_id();
+            $log->class_name     = self::class;
+            $log->php_sapi       = php_sapi_name();
+            $log->store();
         }
     }
 

@@ -36,6 +36,7 @@ telas básicas, menos a lista de exclusivos do Master; Gerente recebe uma lista 
 Telas criadas depois entram por migration própria, por exemplo Configurações › Vendedor Comissão
 Modalidade (`VendedorModComissaoList`/`Form`, grupos 1 e 6) em
 `2026-12-07_vendedor_mod_comissao.sql`. Comissão e cotação são só de Master e Administrador.
+Relatórios › Coleta (`ColetaList`, grupos 1, 4 e 6) entrou em `2026-12-26_coleta_ponto_e_painel.sql`.
 
 ## Camada 2: métodos (`EscopoAcesso::metodoLiberado`)
 
@@ -80,6 +81,8 @@ O Adianti não sabe de quem é cada registro. O escopo do Gerente é:
 - Usuário no grupo Gerente sem `cad_coletor` ativo vê nada, nunca tudo.
 - Recalculado a cada requisição (cache só da requisição): mudar as áreas vale na hora, sem relogin.
 - A carteira da coleta no app (`Coleta::pontos`) usa a mesma regra.
+- **Início e saldo inicial da coleta** (`VendedorForm`): só Master e Administrador. Para os outros o campo não existe no
+  formulário e o POST é ignorado. `VendedorList::onInlineEdit` é bloqueado também para o Master, porque gravaria sem log.
 
 API (`null` = sem restrição):
 

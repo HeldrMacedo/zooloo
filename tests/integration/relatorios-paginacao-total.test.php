@@ -15,6 +15,7 @@ test('relatorios: todas as listagens atualizadas instanciam e renderizam pagina√
         'GeralCaixaJbList',
         'GeralComissaoList',
         'GeralFinanceiroList',
+        'ColetaList',
         'MapaApostasList',
         'MovimentoExtracaoList',
         'MovimentoVendasExtracaoList',

@@ -146,15 +146,16 @@ depois). Desde 2026-12-26 o prêmio que a banca pagou pelo painel, ou o históri
 ### `ColetaRestService`
 
 Coleta do **coletor/gerente** (`cad_coletor`) sobre os pontos (vendedores) da carteira dele: os
-vendedores ativos das áreas do gerente (`cfg_coletor_area` ativa; cada área tem no máximo um
-gerente). Desde 2026-12-05 `outras_areas` não tem mais efeito e `cad_vendedor.coletor_id` segue o
+vendedores das áreas do gerente (`cfg_coletor_area` ativa; cada área tem no máximo um
+gerente). Desde 2026-12-26 o vendedor **inativo** continua na carteira, e aceita coleta e pagamento, enquanto o
+saldo for diferente de zero ou houver lançamento na data consultada. Desde 2026-12-05 `outras_areas` não tem mais efeito e `cad_vendedor.coletor_id` segue o
 gerente da área (migration `2026-12-05_gerente_areas.sql`).
 Usuário que não é coletor ativo recebe 422 `Acesso restrito ao coletor.`. Regras e fórmulas em
 `app/service/jb/Coleta.php`; o app só exibe o que volta. Params planos (não usa o envelope `data`);
 `data` é sempre `YYYY-MM-DD` (padrão hoje no servidor).
 
 - `saldos` (`data?`) → `{ data, saldo_desde, pontos[], totais }`. `saldo_desde` = início da coleta
-  (`cfg_parametros.coleta_data_inicio`, `YYYY-MM-DD`) ou `null` (sem corte). Ponto: `vendedor_id`, `nome`, `saldo_dia`,
+  (`cfg_parametros.coleta_data_inicio`, `YYYY-MM-DD`) ou `null` (sem corte). Ponto: `vendedor_id`, `nome`, `ativo` (boolean, desde 2026-12-26), `saldo_dia`,
   `acertado_dia`, `saldo_atual`, `tipo_sugerido` (`coleta` se `saldo_atual > 0`, `pagamento` se `< 0`,
   `null` se zero), `ultima_venda`. Totais: `qtd_pontos`, `saldo_dia`, `acertado_dia`, `saldo_atual`,
   `a_coletar` (soma dos positivos), `a_pagar` (soma dos negativos em módulo).
@@ -184,7 +185,8 @@ Saldo (por ponto): `a recolher = Σ(total do bilhete - comissão)` dos bilhetes 
 (o que a banca pagou pelo painel não entra, desde 2026-12-26);
 `saldo_atual = a recolher - (coletas - pagamentos)` de `saldo_desde` (inclusive; `null` = todo o
 histórico) até o **fim da `data` pedida** (consultar um dia passado mostra o saldo daquele dia);
-`saldo_dia`/`acertado_dia` só da data. Prêmio conta pela data do pagamento (`pago_em`; sem data, pela venda). Somas em centavos. Positivo = o ponto deve ao coletor (sugere coleta); negativo = o coletor deve ao ponto
+ponto com início próprio (`cad_vendedor.coleta_data_inicio` não anterior a `saldo_desde`) soma a partir dessa data, mais o
+`coleta_saldo_inicial`, já incluído em `saldo_atual`; `saldo_dia`/`acertado_dia` só da data. Prêmio conta pela data do pagamento (`pago_em`; sem data, pela venda). Somas em centavos. Positivo = o ponto deve ao coletor (sugere coleta); negativo = o coletor deve ao ponto
 (sugere pagamento). Coleta = `mov_caixa_lancamentos` `tipo_dc = 'D'` (operação `COLETA`); pagamento
 = `'C'` (operação `PAGAMENTO COLETA`).
 

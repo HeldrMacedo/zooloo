@@ -22,6 +22,7 @@ const DINHEIRO_SEM_FLOAT = [
     'app/control/premiacao/PremiacaoList.php',
     'app/control/relatorio/ApuracaoList.php',
     'app/control/relatorio/BilheteList.php',
+    'app/control/relatorio/ColetaList.php',
     'app/control/relatorio/ConsultaVendasList.php',
     'app/control/relatorio/GeralCaixaJbList.php',
     'app/control/relatorio/GeralComissaoList.php',

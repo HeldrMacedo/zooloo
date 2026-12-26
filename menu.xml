@@ -179,6 +179,10 @@
                 <icon>fas:cash-register fa-fw</icon>
                 <action>GeralFinanceiroList</action>
             </menuitem>
+            <menuitem label="Coleta">
+                <icon>fas:hand-holding-usd fa-fw</icon>
+                <action>ColetaList</action>
+            </menuitem>
             <menuitem label="Geral Comissão">
                 <icon>fas:percent fa-fw</icon>
                 <action>GeralComissaoList</action>

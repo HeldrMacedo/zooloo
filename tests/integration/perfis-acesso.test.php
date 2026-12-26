@@ -33,7 +33,7 @@ const PA_GERENTE = [
     'SeninhaExtracaoList', 'SeninhaModalidadeList', 'SeninhaResultadoList',
     'ConsultaVendasList', 'VendasPorSorteioList', 'PremiacaoList', 'ApuracaoList',
     'MapaApostasList', 'BilheteList', 'DescarregoList',
-    'MovimentoExtracaoList', 'GeralCaixaJbList', 'GeralFinanceiroList', 'GeralComissaoList',
+    'MovimentoExtracaoList', 'GeralCaixaJbList', 'GeralFinanceiroList', 'ColetaList', 'GeralComissaoList',
     'MovimentoVendasModalidadeList', 'MovimentoVendasVendedorList', 'MovimentoVendasExtracaoList',
     'WelcomeView', 'SystemProfileView', 'SystemProfileForm',
 ];

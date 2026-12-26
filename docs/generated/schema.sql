@@ -2784,7 +2784,10 @@ CREATE TABLE public.cad_vendedor (
     pode_reimprimir_sort_naopg_outro character(1) DEFAULT 'N'::bpchar,
     pode_reimprimir_sort_pago_outro character(1) DEFAULT 'N'::bpchar,
     reimprimir_data date,
-    reimprimir_qtde smallint DEFAULT 0
+    reimprimir_qtde smallint DEFAULT 0,
+    coleta_data_inicio date,
+    coleta_saldo_inicial numeric(15,2),
+    CONSTRAINT cad_vendedor_coleta_saldo_inicial_check CHECK (((coleta_saldo_inicial IS NULL) OR (coleta_data_inicio IS NOT NULL)))
 );
 
 

@@ -320,6 +320,24 @@ Decisões de Helder Macedo em 2026-12-26 (B34, B41, B13, B56, B66). Valem para `
   `system_change_log` (`tablename` = `mov_fechamento_dia`). Dias passados não reabrem.
 - **Comprovante:** no reenvio, valor e data são os do pagamento; nome do vendedor e extração seguem o cadastro atual.
 
+## Coleta: saldo do ponto
+
+Decisões de Helder Macedo em 2026-12-26 (B64, B65). A regra está em `app/service/jb/Coleta.php`; app e painel usam a mesma.
+
+- **Ponto inativo com saldo** continua na carteira do gerente e aceita coleta e pagamento. Sai quando o saldo zera, mas
+  ainda aparece nas datas em que teve lançamento, para o gerente poder excluir um lançamento errado do dia.
+- **Início global** (Parâmetros do Sistema › Início da coleta): vazio soma todo o histórico, e o painel avisa. Deve ser
+  preenchido na publicação.
+- **Ponto que entra depois:** o cadastro do vendedor tem "Início da coleta" e "Saldo inicial" (positivo = o ponto deve;
+  negativo = o gerente deve ao ponto). Vale a data mais recente entre a do ponto e a global, e o saldo inicial só conta
+  se a data do ponto for a que vale (data igual conta). Só Master e Administrador editam; a mudança fica em
+  `system_change_log` (`tablename` = `cad_vendedor`, `operation` = `Coleta`).
+- **Relatórios › Coleta** (`ColetaList`, só leitura): saldos e lançamentos do dia. Master e Administrador veem todos os
+  pontos, inclusive os de área sem gerente; o Gerente, só as áreas dele. O filtro por gerente usa o gerente atual da
+  área; o lançamento mostra quem lançou.
+- **Desempenho:** o saldo é somado a cada consulta. Com 100 pontos, 474 mil bilhetes e 36 mil lançamentos em um ano,
+  `saldos` levou 217 ms (mediana). Saldo acumulado só se passar de 500 ms, com reconstrução após exclusão.
+
 ## Venda antecipada
 
 O vendedor pode apostar em sorteios de hoje ou de datas futuras (escolhe a data num calendário

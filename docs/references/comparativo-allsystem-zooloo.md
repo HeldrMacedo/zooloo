@@ -288,6 +288,7 @@ extração, palpites e valor. Desde 2026-12-14 o rodapé de todos os relatórios
 | Vendas por Vendedor | `MovimentoVendasVendedorList` | **Parcial** | Dimensão diferente do legado |
 | Vendas por Extração | `MovimentoVendasExtracaoList` | **Parcial** | Mais métricas; filtro de vendedor existe |
 | Geral Vendas Área | — | **Não implementado** | |
+| — (não existe no allsystem) | `ColetaList` | **Implementado** (2026-12-26) | Saldos e lançamentos da coleta, só leitura; mesmos valores do app (`Coleta`) |
 | Geral Caixa (Bilhetinho) | — | **Não implementado** | Depende de bilhetinho |
 | Geral Extração (Bilhetinho) | — | **Não implementado** | Depende de bilhetinho |
 
@@ -454,6 +455,7 @@ Relatórios
 ├── Movimento Geral Extração
 ├── Movimento Geral Financeiro  (GeralCaixaJbList)
 ├── Movimento Geral Caixa       (GeralFinanceiroList)
+├── Coleta                      (ColetaList)
 ├── Geral Comissão
 ├── Vendas por Modalidade
 ├── Vendas por Vendedor
