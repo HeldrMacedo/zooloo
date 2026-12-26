@@ -108,6 +108,7 @@ e nesta tabela.
 | `CaixaRestService` | `resumo` | sim (menu → Relatórios) |
 | `FechamentoDiaRestService` | `situacao`, `fechar` | sim (menu → Fechamento do dia) |
 | `ColetaRestService` | `saldos`, `lancamentos`, `lancar`, `excluir` | em desenvolvimento (app: menu → Coleta, só coletor) |
+| `PagamentoRestService` | `meios`, `status` | sim (venda) |
 | `VendedorRestService` | `me` | sim (menu → Conta → Meu perfil); sem vendedor ativo = 422; `comissao` é `null` quando `exibe_comissao <> 'S'` (mesmo campo no `vendedor` do login) |
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não; **fora da allowlist** (404) |
@@ -128,13 +129,15 @@ Resposta: `data` (= `data_inicio`), `data_inicio`, `data_fim`, `vendedor_id`, `v
 `exibe_comissao` (`S`/`N` — o app esconde comissão quando `N`), `qtde_bilhetes`, `qtde_cancelados`,
 `total_vendido`, `total_cancelado`, `total_liquido`, `total_comissao` (`null` quando
 `exibe_comissao <> 'S'`: quem não vê a comissão não a recebe; vale a permissão **atual**, também em
-`FechamentoDiaRestService`), `total_premios_pagos`,
+`FechamentoDiaRestService`), `total_pix`, `total_dinheiro` (os dois desde 2026-12-26; ausentes no retrato de
+fechamento anterior), `total_premios_pagos`,
 `saldo_liquido`, `por_extracao[]` (`extracao_id`, `extracao_descricao`, `qtde_bilhetes`,
 `total_vendido`), `por_modalidade[]` (`modalidade_id`, `modalidade`, `sigla`, `qtde_bilhetes`,
 `total_vendido`). Valores em reais, arredondados a 2 casas.
 
 Fórmulas (`app/service/jb/CaixaResumo.php`): `total_liquido = total_vendido - total_cancelado`;
-`saldo_liquido = total_liquido - total_premios_pagos` — a comissão **não** é descontada do saldo,
+`total_pix` = bilhetes ativos pagos no Pix; `total_dinheiro = total_liquido - total_pix`;
+`saldo_liquido = total_dinheiro - total_premios_pagos` (o Pix cai na conta da banca) — a comissão **não** é descontada do saldo,
 vem à parte em `total_comissao`.
 
 Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma os prêmios que **o próprio vendedor
@@ -218,7 +221,8 @@ ou entra antes do fechamento — e no `resumo` gravado — ou é recusada; nunca
 
 ### `BilheteRestService::registrar`
 
-Body: `{ terminal_id, nome_cliente?, fone_cliente?, jogos: [...] }`. Cada jogo:
+Body: `{ terminal_id, nome_cliente?, fone_cliente?, meio_pagamento?, jogos: [...] }`. `meio_pagamento` é `DINHEIRO`
+(padrão) ou `PIX`; ver [Pagamento no Pix](#pagamento-no-pix-pagamentorestservice). Cada jogo:
 
 | Campo | Tipo | Observação |
 |---|---|---|
@@ -353,6 +357,7 @@ mesma chave. `mov_jb.sorteios_ids` lista os sorteios de todos os itens.
   `numeros_sorteados` (`[{ posicao, numero, grupo, grupo_descricao }]`, mesmo formato de
   `ResultadoRestService::recentes`; `[]` enquanto o sorteio não sai) e `sorteado_colocacao`
   (texto gravado pela apuração; `'0'` = nenhuma);
+- no bilhete: `meio_pagamento` (`DINHEIRO` ou `PIX`, desde 2026-12-26);
 - no bilhete: `premio_total` (soma de `sorteado_valor` dos itens).
 - no bilhete: `pule`, os textos do comprovante lidos de `cfg_parametros` na hora da chamada (a
   reimpressão mostra o parâmetro vigente, não o da venda; `app/service/jb/PuleParametros.php`):
@@ -580,6 +585,49 @@ manter a pendência. Erros: 422 `chave_idempotencia é obrigatória`, `chave_ide
 O descarte **não expira** (B26, 2026-12-23): o app guarda a pendência sem prazo, então a chave mais antiga
 ainda pode ser reenviada e continua recusada.
 Backend sem o método responde 404 `Endpoint not found`: manter a pendência.
+Venda no Pix: descartar também cancela a cobrança. Se o pagamento já foi confirmado e o bilhete ainda não saiu, 422
+`O pagamento já foi recebido. Aguarde a emissão do bilhete.` e nada é descartado.
+
+### Pagamento no Pix (`PagamentoRestService`)
+
+Desde 2026-12-26. Decisão: [ADR-003](../design-docs/adr/ADR-003-pix-bilhete-so-depois-de-pago.md).
+
+**`meios`** (sem body): `{ "meios": [{ "codigo": "PIX", "descricao": "Pix", "valor_minimo": 1 }] }`. Só os liberados para o
+vendedor (bloqueio por banca, área ou vendedor); lista vazia = não pode vender. `valor_minimo` nulo = sem mínimo. O
+Pix também some sem as credenciais no servidor. `registrar` confere de novo e recusa meio bloqueado com 422.
+
+**`registrar` com `meio_pagamento: "PIX"`** valida a venda, exige `chave_idempotencia` e **não** cria bilhete:
+
+```json
+{
+  "aguardando_pagamento": true,
+  "cobranca": {
+    "chave_idempotencia": "v-...", "situacao": "aguardando", "valor": 12.5,
+    "url": "https://checkout.infinitepay.io/...", "segundos_restantes": 300, "motivo": null
+  }
+}
+```
+
+Reenviar a mesma chave devolve a mesma cobrança, sem outro link; se o bilhete já saiu, devolve o bilhete com `reenvio: true`.
+
+**`status`** com `{ chave_idempotencia, vendedor_esperado? }` devolve os campos de `cobranca` e `bilhete` (formato de `detalhe`
+quando `paga`, senão `null`):
+
+| `situacao` | Significado |
+|---|---|
+| `aguardando` | no prazo. `url` pode ser nula por instantes, enquanto o link é criado |
+| `expirada` | passou o prazo. **Ainda pode virar `paga`**: a confirmação atrasada vale se o sorteio estiver aberto |
+| `confirmando` | pagamento confirmado, bilhete em emissão |
+| `paga` | bilhete emitido |
+| `cancelada` | o vendedor desistiu ou o link não foi criado |
+| `estorno` | pago, sem bilhete válido; `motivo` diz por quê. A banca estorna |
+
+Para desistir, usar `BilheteRestService::resolverPendencia`. O link continua pagável na InfinitePay até expirar: pagamento
+posterior vira `estorno`. `FechamentoDiaRestService::fechar` responde 422 com cobrança no prazo ou em emissão.
+
+**`pix.php`** (raiz, público, fora do `rest.php`) recebe o webhook (POST) e a volta do checkout (GET). O conteúdo só
+serve para consultar o `payment_check`. Webhook: 200 aceito, 400 malformado, desconhecido ou não confirmado, 500 falha
+técnica (a InfinitePay reenvia).
 
 ### `BilheteRestService::porAutorizacao`
 

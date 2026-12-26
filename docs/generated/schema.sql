@@ -3099,6 +3099,40 @@ ALTER SEQUENCE public.cfg_grade_comissao_itens_grade_comissao_itens_id_seq OWNED
 
 
 --
+-- Name: cfg_meio_pagamento_bloqueio; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.cfg_meio_pagamento_bloqueio (
+    bloqueio_id integer NOT NULL,
+    meio character varying(10) NOT NULL,
+    area_id integer,
+    vendedor_id integer,
+    CONSTRAINT cfg_meio_pagamento_bloqueio_meio_check CHECK (((meio)::text = ANY (ARRAY['DINHEIRO'::text, 'PIX'::text]))),
+    CONSTRAINT ck_meio_pagamento_um_nivel CHECK (((area_id IS NULL) OR (vendedor_id IS NULL)))
+);
+
+
+--
+-- Name: cfg_meio_pagamento_bloqueio_bloqueio_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.cfg_meio_pagamento_bloqueio_bloqueio_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: cfg_meio_pagamento_bloqueio_bloqueio_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.cfg_meio_pagamento_bloqueio_bloqueio_id_seq OWNED BY public.cfg_meio_pagamento_bloqueio.bloqueio_id;
+
+
+--
 -- Name: cfg_palpite_cotado; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3730,7 +3764,9 @@ CREATE TABLE public.mov_jb (
     reimpressao integer DEFAULT 0 NOT NULL,
     data_cancelamento timestamp without time zone,
     data_hora_servidor timestamp without time zone,
-    chave_idempotencia character varying(64)
+    chave_idempotencia character varying(64),
+    meio_pagamento character varying(10) DEFAULT 'DINHEIRO'::character varying NOT NULL,
+    CONSTRAINT ck_mov_jb_meio_pagamento CHECK (((meio_pagamento)::text = ANY (ARRAY['DINHEIRO'::text, 'PIX'::text])))
 );
 
 
@@ -3914,6 +3950,56 @@ CREATE SEQUENCE public.mov_jb_sorteio_jb_sorteio_id_seq
 --
 
 ALTER SEQUENCE public.mov_jb_sorteio_jb_sorteio_id_seq OWNED BY public.mov_jb_sorteio.jb_sorteio_id;
+
+
+--
+-- Name: mov_pix_cobranca; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mov_pix_cobranca (
+    cobranca_id integer NOT NULL,
+    order_nsu character varying(64) NOT NULL,
+    vendedor_id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    chave_idempotencia character varying(64) NOT NULL,
+    pedido jsonb NOT NULL,
+    valor numeric(15,2) NOT NULL,
+    status character varying(12) DEFAULT 'PENDENTE'::character varying NOT NULL,
+    url text,
+    criado_em timestamp without time zone NOT NULL,
+    expira_em timestamp without time zone NOT NULL,
+    transaction_nsu character varying(100),
+    slug character varying(100),
+    capture_method character varying(30),
+    valor_pago numeric(15,2),
+    pago_em timestamp without time zone,
+    jb_id integer,
+    motivo character varying(300),
+    estornado_em timestamp without time zone,
+    estornado_usuario_id integer,
+    CONSTRAINT mov_pix_cobranca_status_check CHECK (((status)::text = ANY (ARRAY['PENDENTE'::text, 'CONFIRMANDO'::text, 'PAGA'::text, 'CANCELADA'::text, 'ESTORNAR'::text, 'ESTORNADA'::text]))),
+    CONSTRAINT mov_pix_cobranca_valor_check CHECK ((valor >= (1)::numeric))
+);
+
+
+--
+-- Name: mov_pix_cobranca_cobranca_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mov_pix_cobranca_cobranca_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: mov_pix_cobranca_cobranca_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.mov_pix_cobranca_cobranca_id_seq OWNED BY public.mov_pix_cobranca.cobranca_id;
 
 
 --
@@ -4957,6 +5043,13 @@ ALTER TABLE ONLY public.cfg_grade_comissao_itens ALTER COLUMN grade_comissao_ite
 
 
 --
+-- Name: cfg_meio_pagamento_bloqueio bloqueio_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cfg_meio_pagamento_bloqueio ALTER COLUMN bloqueio_id SET DEFAULT nextval('public.cfg_meio_pagamento_bloqueio_bloqueio_id_seq'::regclass);
+
+
+--
 -- Name: cfg_palpite_cotado palpite_cotado_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5076,6 +5169,13 @@ ALTER TABLE ONLY public.mov_jb_sorteio ALTER COLUMN jb_sorteio_id SET DEFAULT ne
 
 
 --
+-- Name: mov_pix_cobranca cobranca_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_pix_cobranca ALTER COLUMN cobranca_id SET DEFAULT nextval('public.mov_pix_cobranca_cobranca_id_seq'::regclass);
+
+
+--
 -- Name: mov_sorteio sorteio_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5095,6 +5195,14 @@ ALTER TABLE ONLY public.system_user_area ALTER COLUMN user_id SET DEFAULT nextva
 
 ALTER TABLE ONLY public.cad_pessoas
     ADD CONSTRAINT cad_pessoas_pkey PRIMARY KEY (pessoa_id);
+
+
+--
+-- Name: cfg_meio_pagamento_bloqueio cfg_meio_pagamento_bloqueio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cfg_meio_pagamento_bloqueio
+    ADD CONSTRAINT cfg_meio_pagamento_bloqueio_pkey PRIMARY KEY (bloqueio_id);
 
 
 --
@@ -5143,6 +5251,22 @@ ALTER TABLE ONLY public.mov_fechamento_dia
 
 ALTER TABLE ONLY public.mov_jb_descarte
     ADD CONSTRAINT mov_jb_descarte_pkey PRIMARY KEY (vendedor_id, chave_idempotencia);
+
+
+--
+-- Name: mov_pix_cobranca mov_pix_cobranca_order_nsu_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_pix_cobranca
+    ADD CONSTRAINT mov_pix_cobranca_order_nsu_key UNIQUE (order_nsu);
+
+
+--
+-- Name: mov_pix_cobranca mov_pix_cobranca_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_pix_cobranca
+    ADD CONSTRAINT mov_pix_cobranca_pkey PRIMARY KEY (cobranca_id);
 
 
 --
@@ -5738,6 +5862,14 @@ ALTER TABLE ONLY public.mov_fechamento_dia
 
 
 --
+-- Name: mov_pix_cobranca uq_pix_cobranca_chave; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_pix_cobranca
+    ADD CONSTRAINT uq_pix_cobranca_chave UNIQUE (vendedor_id, chave_idempotencia);
+
+
+--
 -- Name: cad_modalidade_jogo_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5805,6 +5937,20 @@ CREATE INDEX idx_mov_jb_vendedor_autorizacao ON public.mov_jb USING btree (vende
 --
 
 CREATE INDEX idx_mov_jb_vendedor_data_hora ON public.mov_jb USING btree (vendedor_id, data_hora);
+
+
+--
+-- Name: idx_pix_cobranca_jb; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pix_cobranca_jb ON public.mov_pix_cobranca USING btree (jb_id);
+
+
+--
+-- Name: idx_pix_cobranca_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pix_cobranca_status ON public.mov_pix_cobranca USING btree (status, criado_em);
 
 
 --
@@ -6529,6 +6675,13 @@ CREATE UNIQUE INDEX uq_coletor_area_par ON public.cfg_coletor_area USING btree (
 
 
 --
+-- Name: uq_meio_pagamento_bloqueio; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_meio_pagamento_bloqueio ON public.cfg_meio_pagamento_bloqueio USING btree (meio, COALESCE(area_id, 0), COALESCE(vendedor_id, 0));
+
+
+--
 -- Name: uq_mov_caixa_data_vendedor; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6681,6 +6834,22 @@ CREATE TRIGGER trg_mv_sorteio_verifica_ganhadores_qui_sen AFTER INSERT OR UPDATE
 
 ALTER TABLE ONLY public.cad_extracao
     ADD CONSTRAINT cad_extracao_fk FOREIGN KEY (calculo_id) REFERENCES public.int_calculo_sorteio(calculo_id);
+
+
+--
+-- Name: cfg_meio_pagamento_bloqueio cfg_meio_pagamento_bloqueio_area_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cfg_meio_pagamento_bloqueio
+    ADD CONSTRAINT cfg_meio_pagamento_bloqueio_area_id_fkey FOREIGN KEY (area_id) REFERENCES public.cad_area(area_id) ON DELETE CASCADE;
+
+
+--
+-- Name: cfg_meio_pagamento_bloqueio cfg_meio_pagamento_bloqueio_vendedor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cfg_meio_pagamento_bloqueio
+    ADD CONSTRAINT cfg_meio_pagamento_bloqueio_vendedor_id_fkey FOREIGN KEY (vendedor_id) REFERENCES public.cad_vendedor(vendedor_id) ON DELETE CASCADE;
 
 
 --
@@ -7177,6 +7346,14 @@ ALTER TABLE ONLY public.mov_fechamento_dia
 
 ALTER TABLE ONLY public.mov_jb_descarte
     ADD CONSTRAINT mov_jb_descarte_vendedor_id_fkey FOREIGN KEY (vendedor_id) REFERENCES public.cad_vendedor(vendedor_id) ON DELETE CASCADE;
+
+
+--
+-- Name: mov_pix_cobranca mov_pix_cobranca_vendedor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_pix_cobranca
+    ADD CONSTRAINT mov_pix_cobranca_vendedor_id_fkey FOREIGN KEY (vendedor_id) REFERENCES public.cad_vendedor(vendedor_id);
 
 
 --

@@ -9,6 +9,9 @@
 | `APP_SEED` | sim | Chave HMAC (`general.seed`). Sem ela o sistema não inicia |
 | `REST_KEY` | sim | Basic auth legado do `rest.php` (`general.rest_key`). Sem ela o sistema não inicia |
 | `CORS_ALLOWED_ORIGINS` | não | Origens web separadas por vírgula. Em produção, vazio = nenhuma e `*` é ignorado |
+| `INFINITEPAY_HANDLE` | não | InfiniteTag da banca, sem `$`. Faltando qualquer uma das três, o Pix não aparece no app |
+| `INFINITEPAY_API_KEY` | não | Chave `inchk_...` da InfinitePay. **Segredo**: só no servidor |
+| `INFINITEPAY_URL_PUBLICA` | não | Endereço HTTPS deste backend, sem `pix.php`. A InfinitePay avisa em `<url>/pix.php` |
 
 | | Produção | `development` / `test` |
 |---|---|---|
@@ -29,6 +32,14 @@ A raiz do projeto é a raiz web. O `.htaccess` da raiz responde 404 para `.env`,
 arquivos ocultos. **Só vale no Apache com `AllowOverride All`.** Em nginx, repetir a regra ou deixar o
 arquivo de ambiente fora da raiz web. Conferir depois de publicar: `curl -i https://<host>/.env` e
 `/.git/HEAD` devem dar 404.
+
+## Pix (InfinitePay)
+
+1. No app da InfinitePay, ligar "Habilitar checkout integrado" e gerar a chave.
+2. Preencher as três variáveis e recriar os containers. `pix.php` precisa responder pela internet em HTTPS.
+3. Agendar `php cmd.php "class=CobrancaPix&method=reprocessar&static=1"` a cada minuto. Emite o bilhete pago que falhou por
+   erro técnico; sem o agendamento, isso só acontece na consulta do app ou no fechamento do dia.
+4. Fazer uma venda real de R$ 1,00 e o estorno. Só depois desbloquear o Pix em Configurações › Meios de pagamento.
 
 ## Quem lê o seed
 

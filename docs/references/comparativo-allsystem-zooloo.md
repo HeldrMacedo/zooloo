@@ -289,6 +289,8 @@ extração, palpites e valor. Desde 2026-12-14 o rodapé de todos os relatórios
 | Vendas por Extração | `MovimentoVendasExtracaoList` | **Parcial** | Mais métricas; filtro de vendedor existe |
 | Geral Vendas Área | — | **Não implementado** | |
 | — (não existe no allsystem) | `ColetaList` | **Implementado** (2026-12-26) | Saldos e lançamentos da coleta, só leitura; mesmos valores do app (`Coleta`) |
+| — (não existe no allsystem) | `CobrancaPixList` | **Implementado** (2026-12-26) | Cobranças Pix da venda e fila "Pago — estornar" |
+| — (não existe no allsystem) | `MeioPagamentoList` (Configurações) | **Implementado** (2026-12-26) | Bloqueio de Dinheiro e Pix por banca, área e vendedor |
 | Geral Caixa (Bilhetinho) | — | **Não implementado** | Depende de bilhetinho |
 | Geral Extração (Bilhetinho) | — | **Não implementado** | Depende de bilhetinho |
 
@@ -449,12 +451,14 @@ Configurações
 ├── Vendedor Comissão Modalidade
 ├── Palpite Cotado
 ├── Extração Descarga
-└── Parâmetros
+├── Parâmetros
+└── Meios de pagamento          (MeioPagamentoList)
 
 Relatórios
 ├── Movimento Geral Extração
 ├── Movimento Geral Financeiro  (GeralCaixaJbList)
 ├── Movimento Geral Caixa       (GeralFinanceiroList)
+├── Cobranças Pix               (CobrancaPixList)
 ├── Coleta                      (ColetaList)
 ├── Geral Comissão
 ├── Vendas por Modalidade

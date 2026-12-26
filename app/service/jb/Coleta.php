@@ -123,10 +123,12 @@ final class Coleta
         $stmtCadastro->execute($periodo);
         $cadastro = self::porVendedor($stmtCadastro->fetchAll(PDO::FETCH_ASSOC));
 
+        // O Pix caiu na conta da banca: do bilhete sobra só a comissão, crédito do vendedor.
+        $recolher = "CASE WHEN meio_pagamento = 'PIX' THEN 0 ELSE total_bilhete END - COALESCE(comissao_valor, 0)";
         $stmtVendas = $conn->prepare(
             "SELECT vendedor_id,
-                    COALESCE(SUM(total_bilhete - COALESCE(comissao_valor, 0)), 0) AS total,
-                    COALESCE(SUM(total_bilhete - COALESCE(comissao_valor, 0)) FILTER (WHERE data_hora >= :di), 0) AS dia,
+                    COALESCE(SUM({$recolher}), 0) AS total,
+                    COALESCE(SUM({$recolher}) FILTER (WHERE data_hora >= :di), 0) AS dia,
                     MAX(data_hora) AS ultima_venda
              FROM mov_jb {$inicios} ON p.ponto_id = vendedor_id
              WHERE cancelado = 'N' AND data_hora >= p.inicio AND data_hora < :df

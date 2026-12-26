@@ -31,6 +31,7 @@ require_once __DIR__ . '/../app/lib/util/BusinessException.php';
 require_once __DIR__ . '/../app/lib/util/Dinheiro.php';
 require_once __DIR__ . '/../app/service/jb/CaixaResumo.php';
 require_once __DIR__ . '/../app/service/jb/FechamentoDia.php';
+require_once __DIR__ . '/../app/service/jb/MeioPagamento.php';
 require_once __DIR__ . '/../app/service/jb/PagamentoPremio.php';
 require_once __DIR__ . '/../app/service/jb/ResultadoSorteio.php';
 require_once __DIR__ . '/../app/service/rest/BilheteRestService.php';

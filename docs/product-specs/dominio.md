@@ -320,6 +320,21 @@ Decisões de Helder Macedo em 2026-12-26 (B34, B41, B13, B56, B66). Valem para `
   `system_change_log` (`tablename` = `mov_fechamento_dia`). Dias passados não reabrem.
 - **Comprovante:** no reenvio, valor e data são os do pagamento; nome do vendedor e extração seguem o cadastro atual.
 
+## Meio de pagamento da venda
+
+Decisões de Helder Macedo em 2026-12-26. Desenho em [ADR-003](../design-docs/adr/ADR-003-pix-bilhete-so-depois-de-pago.md).
+
+- **Dinheiro ou Pix.** O meio vale para o vendedor só se não estiver bloqueado na banca, na área nem no vendedor. O Pix
+  nasce bloqueado na banca. App antigo, que não manda o meio, vende em dinheiro.
+- **Pix:** mínimo de R$ 1,00 e 5 minutos para pagar. O bilhete só existe depois do pagamento confirmado. Confirmação
+  atrasada vale enquanto o sorteio estiver aberto; depois da hora-limite, a venda é cancelada.
+- **Estorno:** cartão, valor menor, hora-limite, venda cancelada antes de pagar e bilhete cancelado depois ficam em
+  "Pago — estornar" (Cobranças Pix). O estorno é feito no app da InfinitePay e marcado na tela. O vendedor não devolve dinheiro.
+- **Caixa e coleta:** o Pix conta como venda e gera comissão, mas sai do saldo do vendedor e do valor a recolher, porque
+  caiu na conta da banca. A comissão dele vira crédito do vendedor. Caixa, Geral Caixa JB e Geral Financeiro mostram
+  dinheiro e Pix separados; a coluna Total do Geral Financeiro é o resultado da banca, não o valor a recolher.
+- **Fechamento do dia:** recusado com Pix no prazo ou em emissão.
+
 ## Coleta: saldo do ponto
 
 Decisões de Helder Macedo em 2026-12-26 (B64, B65). A regra está em `app/service/jb/Coleta.php`; app e painel usam a mesma.

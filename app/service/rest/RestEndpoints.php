@@ -20,6 +20,7 @@ class RestEndpoints
         'AppVersaoRestService'     => ['info'],
         'BilheteRestService'       => ['registrar', 'validar', 'porChave', 'resolverPendencia', 'porAutorizacao', 'cancelar', 'detalhe', 'repetir', 'lista'],
         'PremioRestService'        => ['situacao', 'pagar'],
+        'PagamentoRestService'     => ['meios', 'status'],
         'SorteioRestService'       => ['abertos', 'datas'],
         'ModalidadeRestService'    => ['listar', 'disponiveis', 'jogos'],
         'ResultadoRestService'     => ['recentes'],

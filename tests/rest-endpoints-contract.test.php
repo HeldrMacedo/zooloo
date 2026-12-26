@@ -70,6 +70,8 @@ test('REST allowlist: endpoints usados pelo app passam', function () {
         ['BilheteRestService', 'resolverPendencia'],
         ['BilheteRestService', 'lista'],
         ['PremioRestService', 'pagar'],
+        ['PagamentoRestService', 'meios'],
+        ['PagamentoRestService', 'status'],
         ['SorteioRestService', 'abertos'],
         ['ModalidadeRestService', 'jogos'],
         ['ResultadoRestService', 'recentes'],

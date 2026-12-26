@@ -87,6 +87,8 @@ class GeralFinanceiroList extends TPage
         $col_vendedor = new TDataGridColumn('vendedor', 'Vendedor', 'left', '20%');
         $colunas = [
             new TDataGridColumn('apurado', 'Apurado', 'right', '10%'),
+            new TDataGridColumn('dinheiro', 'Dinheiro', 'right', '10%'),
+            new TDataGridColumn('pix', 'Pix', 'right', '10%'),
             new TDataGridColumn('comissao', 'Comissão', 'right', '10%'),
             new TDataGridColumn('liquido', 'Líquido', 'right', '10%'),
             new TDataGridColumn('pagos', 'Prêmio Pago', 'right', '10%'),
@@ -199,6 +201,8 @@ class GeralFinanceiroList extends TPage
             $sql = "
                 SELECT vendedor,
                        SUM(apurado) AS apurado,
+                       SUM(apurado - pix) AS dinheiro,
+                       SUM(pix) AS pix,
                        SUM(comissao) AS comissao,
                        SUM(liquido) AS liquido,
                        SUM(pagos) AS pagos,
@@ -208,6 +212,7 @@ class GeralFinanceiroList extends TPage
                 FROM (
                     SELECT cv.vendedor_id, cv.nome AS vendedor,
                            js.total_sorteio AS apurado,
+                           CASE WHEN jb.meio_pagamento = 'PIX' THEN js.total_sorteio ELSE 0 END AS pix,
                            js.comissao_sorteio AS comissao,
                            js.total_sorteio - js.comissao_sorteio AS liquido,
                            0 AS pagos, 0 AS terceiros
@@ -219,7 +224,7 @@ class GeralFinanceiroList extends TPage
                     WHERE jb.data_hora >= :data_inicio AND jb.data_hora < :data_fim AND {$where}
                     UNION ALL
                     SELECT pag.vendedor_id, COALESCE(pag.nome, 'BANCA'),
-                           0, 0, 0,
+                           0, 0, 0, 0,
                            CASE WHEN pag.vendedor_id = jb.vendedor_id THEN js.sorteado_valor_pago ELSE 0 END,
                            CASE WHEN pag.vendedor_id IS DISTINCT FROM jb.vendedor_id THEN js.sorteado_valor_pago ELSE 0 END
                     FROM mov_jb_sorteio js
@@ -240,6 +245,8 @@ class GeralFinanceiroList extends TPage
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
             $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
                 'apurado'     => 'apurado',
+                'dinheiro'    => 'dinheiro',
+                'pix'         => 'pix',
                 'comissao'    => 'comissao',
                 'liquido'     => 'liquido',
                 'pagos'       => 'pagos',
