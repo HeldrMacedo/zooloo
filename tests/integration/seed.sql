@@ -336,7 +336,8 @@ INSERT INTO system_program (id, name, controller) VALUES
     (128, 'Modalidade instantânea', 'InstantaneaModalidadeForm'),
     (129, 'Modalidades instantâneas', 'InstantaneaModalidadeList'),
     (130, 'Vendedor Comissão Modalidade (form)', 'VendedorModComissaoForm'),
-    (131, 'Vendedor Comissão Modalidade', 'VendedorModComissaoList');
+    (131, 'Vendedor Comissão Modalidade', 'VendedorModComissaoList'),
+    (132, 'Coleta', 'ColetaList');
 
 INSERT INTO system_group_program (id, system_group_id, system_program_id) VALUES
     (1, 1, 1),
@@ -575,7 +576,10 @@ INSERT INTO system_group_program (id, system_group_id, system_program_id) VALUES
     (271, 1, 130),
     (272, 1, 131),
     (273, 6, 130),
-    (274, 6, 131);
+    (274, 6, 131),
+    (275, 1, 132),
+    (276, 4, 132),
+    (277, 6, 132);
 
 INSERT INTO system_users (id, name, login, email, active, frontpage_id) VALUES
     (1, 'Administrador Teste', 'admin', 'admin@teste.invalid', 'Y', 30),

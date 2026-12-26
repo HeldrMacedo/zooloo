@@ -377,3 +377,13 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
 - `app/migrations/2026-12-26_mov_jb_sorteio_pagador_idx.sql` — B41: índice parcial `idx_mov_jb_sorteio_pagador`
   (`pago_usuario_id, pago_em`, só pagos), porque caixa e coleta passaram a filtrar por quem pagou. `CONCURRENTLY`: rodar
   fora de transação. Idempotente; aplicada em `applications` e `teste` em 2026-12-26.
+- `app/migrations/2026-12-26_coleta_ponto_e_painel.sql` — B64: `cad_vendedor.coleta_data_inicio` (`date`) e
+  `coleta_saldo_inicial` (`numeric(15,2)`, positivo = o ponto deve; exige a data, por `CHECK`), para o ponto que entra na
+  coleta depois do início global. B65: programa `ColetaList` para Master, Administrador e Gerente. Idempotente;
+  aplicada em `applications` e `teste` em 2026-12-26. **Rodar na publicação antes do código**, senão a coleta falha
+  (coluna inexistente). Quem está logado precisa entrar de novo para ver a tela.
+
+**`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
+não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela
+está vazia). `mov_caixa` guarda entradas e saídas de cada dia. Só a view `vw_caixa_result` lê `anterior`; o saldo da
+coleta não depende dele nem de `mov_caixa`: vem de `mov_jb`, `mov_jb_sorteio` e `mov_caixa_lancamentos`.

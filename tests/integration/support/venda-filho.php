@@ -10,7 +10,8 @@ use Adianti\Database\TTransaction;
  * `__metodo` (opcional) escolhe a operação: `registrar` (padrão), `cancelar`, `resolverPendencia` (resposta: `{ok, resposta}`) ou
  * `remarcar` (`VendasPorSorteioList::onSalvarData`; resposta: `{ok, saida}` com o JS emitido),
  * `pagar` (`PremioRestService`), `encerrar` (`ResultadoGravacao`: `numeros` e encerramento), `extracao` (muda `hora_limite`)
- * ou `editarQuininha` (`QuininhaModalidadeForm::onSave` com `post`; resposta: `{ok, saida}`).
+ * `editarQuininha` (`QuininhaModalidadeForm::onSave` com `post`; resposta: `{ok, saida}`) ou
+ * `alternarVendedor` (`VendedorList::onTurnOnOff`; resposta: `{ok, saida}`).
  * Uso: php venda-filho.php <base64(json do $param)>
  */
 
@@ -35,6 +36,12 @@ try {
         $_POST = $param['post'];
         ob_start();
         (new QuininhaModalidadeForm())->onSave($param['post']);
+        echo json_encode(['ok' => true, 'saida' => (string) ob_get_clean()]) . PHP_EOL;
+        exit(0);
+    }
+    if ($metodo === 'alternarVendedor') {
+        ob_start();
+        (new VendedorList())->onTurnOnOff($param);
         echo json_encode(['ok' => true, 'saida' => (string) ob_get_clean()]) . PHP_EOL;
         exit(0);
     }

@@ -467,10 +467,11 @@ test('rest coleta: reenvio depois que o ponto saiu da carteira devolve o recibo 
         $item = ct_item('coleta', 2.50);
         $a = ColetaRestService::lancar(['_auth' => ct_auth(), 'lancamentos' => [$item]])['lancamentos'][0];
 
-        // fx_vendedor (usado por ct_auth/ct_vendedor_id) só enxerga vendedor ativo: guardar antes de inativar.
+        // Sai da carteira ao perder a área (inativo com lançamento no dia continua nela: B64).
         $vid  = ct_vendedor_id();
         $auth = ct_auth();
-        $pdo->prepare("UPDATE cad_vendedor SET ativo = 'N' WHERE vendedor_id = ?")->execute([$vid]);
+        $area = fx_vendedor($pdo)['area_id'];
+        $pdo->prepare('UPDATE cfg_coletor_area SET ativo = false WHERE area_id = ? AND coletor_id = ?')->execute([$area, fx_vendedor($pdo)['coletor_id']]);
         try {
             $b = ColetaRestService::lancar(['_auth' => $auth, 'lancamentos' => [$item]])['lancamentos'][0];
             assertSameValue($a['lancamento_id'], $b['lancamento_id']);
@@ -480,7 +481,7 @@ test('rest coleta: reenvio depois que o ponto saiu da carteira devolve o recibo 
             // Lançamento novo nesse ponto continua recusado.
             assertThrows(fn() => ColetaRestService::lancar(['_auth' => $auth, 'lancamentos' => [ct_item('coleta', 1.00, null, $vid)]]), 'carteira');
         } finally {
-            $pdo->prepare("UPDATE cad_vendedor SET ativo = 'S' WHERE vendedor_id = ?")->execute([$vid]);
+            $pdo->prepare('UPDATE cfg_coletor_area SET ativo = true WHERE area_id = ? AND coletor_id = ?')->execute([$area, fx_vendedor($pdo)['coletor_id']]);
         }
     });
 });

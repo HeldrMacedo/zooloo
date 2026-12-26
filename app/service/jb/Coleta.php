@@ -15,6 +15,10 @@
  * da coleta (`cfg_parametros.coleta_data_inicio`) até o fim da data pedida. Comissão fica com o
  * ponto, por isso é descontada. Somas em centavos inteiros.
  *
+ * Ponto que entra na coleta depois: `cad_vendedor.coleta_data_inicio` (vale se não for anterior à
+ * global) e `coleta_saldo_inicial`, o saldo trazido de fora nessa data.
+ * O saldo nunca lê `mov_caixa`; `mov_caixa.anterior` é sempre 0 e não representa saldo acumulado.
+ *
  * Recebe a conexão PDO; não abre nem fecha transação.
  */
 final class Coleta
@@ -48,9 +52,10 @@ final class Coleta
     }
 
     /**
-     * Pontos da carteira do coletor: vendedores ativos das áreas dele (`cfg_coletor_area` ativa).
-     * Mesma regra do escopo do gerente no painel (EscopoAcesso); cada área tem no máximo um
-     * gerente. `outras_areas` não é mais usado.
+     * Vendedores das áreas do coletor (`cfg_coletor_area` ativa), ativos ou não: o inativo só fica
+     * na carteira com saldo ou lançamento na data, e quem decide é `saldos`. Mesma regra do escopo
+     * do gerente no painel (EscopoAcesso); cada área tem no máximo um gerente. `outras_areas` não é
+     * mais usado.
      *
      * @return array<int,string> vendedor_id => nome
      */
@@ -58,8 +63,7 @@ final class Coleta
     {
         $stmt = $conn->prepare(
             "SELECT v.vendedor_id, v.nome FROM cad_vendedor v
-             WHERE v.ativo = 'S'
-               AND v.area_id IN (
+             WHERE v.area_id IN (
                    SELECT ca.area_id FROM cfg_coletor_area ca WHERE ca.coletor_id = :cid AND ca.ativo)
              ORDER BY v.nome, v.vendedor_id"
         );
@@ -90,8 +94,10 @@ final class Coleta
      * `saldo_atual` é o acumulado de `$inicio` (inclusive; null = todo o histórico) até o fim de
      * `$data`; consultar um dia passado mostra o saldo como estava ao fim daquele dia.
      *
+     * Vendedor inativo sem saldo e sem lançamento na data fica fora do resultado.
+     *
      * @param array<int,string> $pontos vendedor_id => nome
-     * @return array<int,array<string,mixed>> lista na ordem de `$pontos`
+     * @return array<int,array<string,mixed>> vendedor_id => ponto, na ordem de `$pontos`
      */
     public static function saldos(PDO $conn, array $pontos, string $data, ?string $inicio = null): array
     {
@@ -102,13 +108,29 @@ final class Coleta
         $df  = (new DateTime($data))->modify('+1 day')->format('Y-m-d');
         $periodo = [':ids' => $ids, ':ini' => $ini, ':di' => $data, ':df' => $df];
 
+        // Início de cada ponto: a data mais recente entre a global e a do cadastro (GREATEST ignora nulo).
+        $inicios = "JOIN (SELECT vendedor_id AS ponto_id, GREATEST(CAST(:ini AS date), coleta_data_inicio) AS inicio
+                          FROM cad_vendedor WHERE vendedor_id = ANY(:ids::int[])) p";
+
+        $stmtCadastro = $conn->prepare(
+            "SELECT vendedor_id, ativo,
+                    CASE WHEN coleta_data_inicio >= :ini AND coleta_data_inicio < :df
+                         THEN COALESCE(coleta_saldo_inicial, 0) ELSE 0 END AS saldo_inicial,
+                    EXISTS (SELECT 1 FROM mov_caixa_lancamentos l
+                            WHERE l.vendedor_id = cad_vendedor.vendedor_id AND l.coletor_id IS NOT NULL AND l.data = :di) AS lancou_no_dia
+             FROM cad_vendedor WHERE vendedor_id = ANY(:ids::int[])"
+        );
+        $stmtCadastro->execute($periodo);
+        $cadastro = self::porVendedor($stmtCadastro->fetchAll(PDO::FETCH_ASSOC));
+
         $stmtVendas = $conn->prepare(
             "SELECT vendedor_id,
                     COALESCE(SUM(total_bilhete - COALESCE(comissao_valor, 0)), 0) AS total,
                     COALESCE(SUM(total_bilhete - COALESCE(comissao_valor, 0)) FILTER (WHERE data_hora >= :di), 0) AS dia,
                     MAX(data_hora) AS ultima_venda
-             FROM mov_jb
-             WHERE vendedor_id = ANY(:ids::int[]) AND cancelado = 'N' AND data_hora >= :ini AND data_hora < :df
+             FROM mov_jb {$inicios} ON p.ponto_id = vendedor_id
+             WHERE cancelado = 'N' AND data_hora >= p.inicio AND data_hora < :df
+               AND data_hora >= :ini -- redundante: o plano corta o histórico antes do início global
              GROUP BY vendedor_id"
         );
         $stmtVendas->execute($periodo);
@@ -122,9 +144,10 @@ final class Coleta
                     COALESCE(SUM(js.sorteado_valor_pago) FILTER (WHERE COALESCE(js.pago_em, jb.data_hora) >= :di), 0) AS dia
              FROM mov_jb_sorteio js JOIN mov_jb jb ON jb.jb_id = js.jb_id
              " . PagamentoPremio::SQL_PAGADOR . "
+             {$inicios} ON p.ponto_id = pag.vendedor_id
              WHERE js.pago_usuario_id IN (SELECT usuario_id FROM cad_vendedor WHERE vendedor_id = ANY(:ids::int[]))
-               AND pag.vendedor_id = ANY(:ids::int[]) AND js.sorteado_pago = 'S'
-               AND COALESCE(js.pago_em, jb.data_hora) >= :ini AND COALESCE(js.pago_em, jb.data_hora) < :df
+               AND js.sorteado_pago = 'S'
+               AND COALESCE(js.pago_em, jb.data_hora) >= p.inicio AND COALESCE(js.pago_em, jb.data_hora) < :df
              GROUP BY pag.vendedor_id"
         );
         $stmtPremios->execute($periodo);
@@ -135,8 +158,8 @@ final class Coleta
             "SELECT vendedor_id,
                     COALESCE(SUM(CASE WHEN tipo_dc = 'D' THEN valor ELSE -valor END), 0) AS total,
                     COALESCE(SUM(CASE WHEN tipo_dc = 'D' THEN valor ELSE -valor END) FILTER (WHERE data = :di), 0) AS dia
-             FROM mov_caixa_lancamentos
-             WHERE vendedor_id = ANY(:ids::int[]) AND coletor_id IS NOT NULL AND data >= :ini AND data < :df
+             FROM mov_caixa_lancamentos {$inicios} ON p.ponto_id = vendedor_id
+             WHERE coletor_id IS NOT NULL AND data >= p.inicio AND data < :df
              GROUP BY vendedor_id"
         );
         $stmtAcertado->execute($periodo);
@@ -145,11 +168,15 @@ final class Coleta
         $lista = [];
         foreach ($pontos as $id => $nome) {
             // Centavos inteiros: soma exata, sem acumular erro de float.
-            $saldo = self::centavos($vendas[$id]['total'] ?? 0) - self::centavos($premios[$id]['total'] ?? 0)
+            $inicial = self::centavos($cadastro[$id]['saldo_inicial'] ?? 0);
+            $saldo = $inicial + self::centavos($vendas[$id]['total'] ?? 0) - self::centavos($premios[$id]['total'] ?? 0)
                    - self::centavos($acertado[$id]['total'] ?? 0);
+            $ativo = ($cadastro[$id]['ativo'] ?? 'N') === 'S';
+            if (!$ativo && $saldo === 0 && !($cadastro[$id]['lancou_no_dia'] ?? false)) continue;
             $lista[$id] = [
                 'vendedor_id'   => $id,
                 'nome'          => $nome,
+                'ativo'         => $ativo,
                 'saldo_dia'     => self::deCentavos(self::centavos($vendas[$id]['dia'] ?? 0) - self::centavos($premios[$id]['dia'] ?? 0)),
                 'acertado_dia'  => self::deCentavos(self::centavos($acertado[$id]['dia'] ?? 0)),
                 'saldo_atual'   => self::deCentavos($saldo),
@@ -259,7 +286,7 @@ final class Coleta
     /**
      * Grava o lote (idempotente por `chave`). Chamar dentro de transação.
      *
-     * @param array<int,string> $pontos carteira do coletor
+     * @param array<int,string> $pontos `pontos()` do coletor
      * @return list<array<string,mixed>> recibos na ordem do lote
      */
     public static function lancar(PDO $conn, array $coletor, array $pontos, array $itens, string $agora): array
@@ -271,6 +298,9 @@ final class Coleta
         $operacoes = self::operacoes($conn);
         $data = substr($agora, 0, 10);
         $cid  = $coletor['coletor_id'];
+        $inicio = self::dataInicio($conn);
+        $doLote = array_intersect_key($pontos, array_flip(array_column($itens, 'vendedor_id')));
+        $carteira = self::saldos($conn, $doLote, $data, $inicio); // sem os inativos já quitados
 
         $insert = $conn->prepare(
             "INSERT INTO mov_caixa_lancamentos
@@ -308,7 +338,7 @@ final class Coleta
                 if ($excluida->fetchColumn() !== false) {
                     throw new BusinessException("O lançamento {$n} já foi registrado e depois excluído; confira em Lançamentos do dia");
                 }
-                if (!isset($pontos[$item['vendedor_id']])) {
+                if (!isset($carteira[$item['vendedor_id']])) {
                     throw new BusinessException("Ponto do lançamento {$n} não encontrado na sua carteira");
                 }
                 $insert->execute([
@@ -332,7 +362,7 @@ final class Coleta
 
         // Ponto que saiu da carteira: recibo com o nome, mas sem saldo (o coletor não vê mais o saldo dele).
         $nomes  = $pontos + self::nomesVendedores($conn, array_diff(array_column($itens, 'vendedor_id'), array_keys($pontos)));
-        $saldos = self::saldos($conn, array_intersect_key($pontos, array_flip(array_column($itens, 'vendedor_id'))), $data, self::dataInicio($conn));
+        $saldos = self::saldos($conn, $doLote, $data, $inicio);
         $recibos = [];
         foreach ($gravados as $g) {
             $vid = $g['item']['vendedor_id'];

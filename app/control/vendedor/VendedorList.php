@@ -354,6 +354,7 @@ class VendedorList extends TStandardList
         try
         {
             TTransaction::open('permission');
+            Vendedor::travar((int) $param['vendedor_id']);
             $vendedor = Vendedor::find($param['vendedor_id']);
             EscopoAcesso::exigirVendedor($param['vendedor_id'] ?? 0);
             if ($vendedor instanceof Vendedor) {
@@ -431,6 +432,12 @@ class VendedorList extends TStandardList
     public function onDelete($param)
     {
         new TMessage('error', 'Vendedor não é excluído; desative o vendedor.');
+    }
+
+    /** Edição inline herdada (chamável pela URL): gravaria sem as validações e o log do VendedorForm. */
+    public function onInlineEdit($param)
+    {
+        new TMessage('error', 'Edite o vendedor pelo cadastro.');
     }
 
     /** Exclusão herdada de TStandardList (chamável pela URL): bloqueada nesta tela. */

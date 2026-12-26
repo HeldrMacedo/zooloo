@@ -127,16 +127,6 @@ Não mudam sem resposta do negócio.
   depois do login). Adiado em 2026-11-30 até o negócio confirmar o uso: nem o `jb` nem o allsystem
   têm tabela de circular. Se voltar: `cad_circular` (título, mensagem, vigência, área opcional) +
   leitura por usuário, CRUD no painel e endpoints `pendentes`/`marcarLida`.
-- [ ] [B64](active/2026-12-22-dt-coleta.md) Coleta (`Coleta.php`): (a) `mov_caixa.anterior` é sempre 0 (trigger herdada do legado busca o
-      "último caixa" na mesma data; o saldo da Coleta não usa esse campo); (b) pontos inativos saem
-      da carteira mesmo com saldo a recolher; (c) `saldos` agrega `mov_jb` desde
-      `coleta_data_inicio` a cada chamada (usar saldo acumulado se ficar lento); (d) a data de início
-      é global (`cfg_parametros`): ponto que entrar depois com histórico próprio precisaria de saldo
-      inicial por ponto; (e) `coleta_data_inicio` vazia = todo o histórico (preencher no deploy).
-- [ ] [B65](active/2026-12-22-dt-coleta.md) Coleta sem consulta no painel web: saldo por coletor/ponto e lançamentos (`mov_coleta`) só
-      existem via `ColetaRestService` (app). O allsystem não tem coleta (veio do app legado
-      `Cobranca.svc`), então não há tela de referência; reaproveitar `Coleta::saldos`/`lancamentos`
-      numa listagem em `app/control/relatorio/`.
 - [ ] [B68](active/2026-12-22-dt-desempenho.md) **Vendas do mesmo vendedor entram em fila até o commit (B1/CR-01).** A trava
       `pg_advisory_xact_lock(70003, vendedor_id)` é pega depois do lock do fechamento e antes das
       validações (a releitura da chave e as regras valem para o estado já confirmado) e segurada até o
@@ -157,3 +147,5 @@ Não mudam sem resposta do negócio.
       `enableCSRFProtection`. Definir uma proteção única para o painel, não tela a tela.
 - [ ] B94 **Pagamento e reabertura não testados no aparelho** (2026-12-26). `AGUARDANDO ENCERRAMENTO` e o aviso de dia
       reaberto só têm teste Jest; o app não estava instalado no aparelho conectado. Conferir na próxima homologação.
+- [ ] B95 **Publicar a coleta com `coleta_data_inicio` preenchida** (era o item (e) do B64). Vazia, o saldo soma todo o
+      histórico de vendas (decisão mantida em 2026-12-26). Preencher em Parâmetros do Sistema antes de liberar o módulo.

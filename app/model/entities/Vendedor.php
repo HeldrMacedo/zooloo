@@ -1,6 +1,7 @@
 <?php
 
 use Adianti\Database\TRecord;
+use Adianti\Database\TTransaction;
 
 class Vendedor extends TRecord
 {
@@ -44,6 +45,17 @@ class Vendedor extends TRecord
         parent::addAttribute('pode_reimprimir_sort_pago_outro');
         parent::addAttribute('reimprimir_data');
         parent::addAttribute('reimprimir_qtde');
+        parent::addAttribute('coleta_data_inicio');
+        parent::addAttribute('coleta_saldo_inicial');
+    }
+
+    /**
+     * Trava a linha até o fim da transação. Chamar antes de carregar para gravar: `store()` regrava
+     * todas as colunas e desfaria, sem log, uma alteração concorrente (ex.: saldo inicial da coleta).
+     */
+    public static function travar(int $vendedor_id): void
+    {
+        TTransaction::get()->prepare('SELECT 1 FROM cad_vendedor WHERE vendedor_id = ? FOR UPDATE')->execute([$vendedor_id]);
     }
 
     public function get_area()

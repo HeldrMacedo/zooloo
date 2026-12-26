@@ -408,7 +408,7 @@ test('relatórios e operacional: todas as telas do gerente rodam a consulta com 
         $classes = [
             'ConsultaVendasList', 'VendasPorSorteioList', 'PremiacaoList', 'ApuracaoList', 'MapaApostasList',
             'BilheteList', 'DescarregoList', 'MovimentoExtracaoList', 'GeralCaixaJbList', 'GeralFinanceiroList',
-            'GeralComissaoList', 'MovimentoVendasModalidadeList', 'MovimentoVendasVendedorList', 'MovimentoVendasExtracaoList',
+            'ColetaList', 'GeralComissaoList', 'MovimentoVendasModalidadeList', 'MovimentoVendasVendedorList', 'MovimentoVendasExtracaoList',
         ];
         eg_como($f['usuarios'][0], function () use ($classes, $filtro) {
             foreach ($classes as $classe) {
@@ -446,7 +446,7 @@ test('relatórios: toda tela de dados do gerente aplica EscopoAcesso no código'
     $arquivos = [
         'relatorio/ConsultaVendasList', 'relatorio/VendasPorSorteioList', 'premiacao/PremiacaoList', 'relatorio/ApuracaoList',
         'relatorio/MapaApostasList', 'relatorio/BilheteList', 'descarrego/DescarregoList', 'relatorio/MovimentoExtracaoList',
-        'relatorio/GeralCaixaJbList', 'relatorio/GeralFinanceiroList', 'relatorio/GeralComissaoList',
+        'relatorio/GeralCaixaJbList', 'relatorio/GeralFinanceiroList', 'relatorio/ColetaList', 'relatorio/GeralComissaoList',
         'relatorio/MovimentoVendasModalidadeList', 'relatorio/MovimentoVendasVendedorList', 'relatorio/MovimentoVendasExtracaoList',
         'vendedor/VendedorList', 'vendedor/VendedorForm', 'terminal/TerminalList', 'terminal/TerminalForm',
         'gerente/GerenteList', 'gerente/GerenteForm',
