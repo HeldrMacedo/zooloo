@@ -158,6 +158,10 @@
                 <icon>fas:user-cog fa-fw</icon>
                 <action>ParametrosList</action>
             </menuitem>
+            <menuitem label="Meios de pagamento">
+                <icon>fas:money-bill fa-fw</icon>
+                <action>MeioPagamentoList</action>
+            </menuitem>
             <menuitem label="Usuários">
                 <icon>fas:users fa-fw</icon>
                 <action>UsuarioList</action>
@@ -178,6 +182,10 @@
             <menuitem label="Movimento Geral Caixa">
                 <icon>fas:cash-register fa-fw</icon>
                 <action>GeralFinanceiroList</action>
+            </menuitem>
+            <menuitem label="Cobranças Pix">
+                <icon>fas:qrcode fa-fw</icon>
+                <action>CobrancaPixList</action>
             </menuitem>
             <menuitem label="Coleta">
                 <icon>fas:hand-holding-usd fa-fw</icon>

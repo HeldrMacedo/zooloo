@@ -54,6 +54,7 @@ final class CancelamentoPainel
             $agora = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d H:i:s');
             $conn->prepare("UPDATE mov_jb SET cancelado = 'S', cancelado_motivo = ?, data_cancelamento = ? WHERE jb_id = ?")
                 ->execute([$motivo, $agora, $jbId]);
+            CobrancaPix::estornarBilhete($conn, $jbId);
             self::registrarLog($jbId, $motivo);
             TTransaction::close();
         } catch (Exception $e) {

@@ -73,6 +73,8 @@ class FechamentoDiaRestService
                 throw new BusinessException('O dia mudou desde que a tela foi aberta. Confira e tente de novo.');
             }
 
+            CobrancaPix::reprocessar(null, (int) $usuario_id); // Pix pago sem bilhete entra antes do retrato
+
             TTransaction::open('permission');
             $vendedor    = self::getVendedor($usuario_id);
             $vendedor_id = (int) $vendedor->vendedor_id;
@@ -82,6 +84,10 @@ class FechamentoDiaRestService
             FechamentoDia::travarFechamento($conn, $vendedor_id);
 
             $fechou = FechamentoDia::inserir($conn, $vendedor_id, $hoje, date('Y-m-d H:i:s'));
+            if ($fechou && CobrancaPix::emAberto($conn, $vendedor_id))
+            {
+                throw new BusinessException('Há um Pix aguardando pagamento. Espere pagar, expirar ou cancele antes de fechar o dia.');
+            }
             $fechamento = FechamentoDia::buscar($conn, $vendedor_id, $hoje);
             $resumo = $fechamento['resumo'] ?? null;
 

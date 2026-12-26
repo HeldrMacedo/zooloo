@@ -66,6 +66,8 @@ class GeralCaixaJbList extends TPage
         $col_area     = new TDataGridColumn('area', 'Área', 'left', '12%');
         $col_vendedor = new TDataGridColumn('vendedor', 'Vendedor', 'left', '15%');
         $col_apurado  = new TDataGridColumn('apurado', 'Apurado', 'right', '10%');
+        $col_dinheiro = new TDataGridColumn('dinheiro', 'Dinheiro', 'right', '10%');
+        $col_pix      = new TDataGridColumn('pix', 'Pix', 'right', '10%');
         $col_comissao = new TDataGridColumn('comissao', 'Comissão', 'right', '10%');
         $col_total    = new TDataGridColumn('total', 'Total', 'right', '10%');
         $col_premio   = new TDataGridColumn('premio', 'Valor Prêmio', 'right', '11%');
@@ -74,12 +76,12 @@ class GeralCaixaJbList extends TPage
         $col_diff     = new TDataGridColumn('diferenca', 'Diferença', 'right', '10%');
 
         $fmt_brl = fn($v) => Dinheiro::de($v)->formatar();
-        foreach ([$col_apurado,$col_comissao,$col_total,$col_premio,$col_tgeral,$col_ppago,$col_diff] as $c) {
+        foreach ([$col_apurado,$col_dinheiro,$col_pix,$col_comissao,$col_total,$col_premio,$col_tgeral,$col_ppago,$col_diff] as $c) {
             $c->setTransformer($fmt_brl);
             $c->setTotalFunction(fn() => $this->totais[$c->getName()] ?? '0');
         }
 
-        foreach ([$col_area,$col_vendedor,$col_apurado,$col_comissao,$col_total,$col_premio,$col_tgeral,$col_ppago,$col_diff] as $c) {
+        foreach ([$col_area,$col_vendedor,$col_apurado,$col_dinheiro,$col_pix,$col_comissao,$col_total,$col_premio,$col_tgeral,$col_ppago,$col_diff] as $c) {
             $this->datagrid->addColumn($c);
         }
         $this->datagrid->createModel();
@@ -168,6 +170,8 @@ class GeralCaixaJbList extends TPage
                     a.descricao AS area,
                     COALESCE(v.nome, 'BANCA') AS vendedor,
                     SUM(x.apurado) AS apurado,
+                    SUM(x.apurado - x.pix) AS dinheiro,
+                    SUM(x.pix) AS pix,
                     SUM(x.comissao) AS comissao,
                     SUM(x.apurado - x.comissao) AS total,
                     SUM(x.premio) AS premio,
@@ -175,12 +179,13 @@ class GeralCaixaJbList extends TPage
                     SUM(x.premio_pago) AS premio_pago,
                     SUM(x.premio) - SUM(x.premio_pago) AS diferenca
                 FROM (
-                    SELECT jb.area_id, jb.vendedor_id, js.total_sorteio AS apurado, js.comissao_sorteio AS comissao,
+                    SELECT jb.area_id, jb.vendedor_id, js.total_sorteio AS apurado,
+                           CASE WHEN jb.meio_pagamento = 'PIX' THEN js.total_sorteio ELSE 0 END AS pix, js.comissao_sorteio AS comissao,
                            js.sorteado_valor AS premio, 0 AS premio_pago
                     {$deVendas}
                     WHERE jb.cancelado = 'N'" . $filtros('jb.data_hora', '') . "
                     UNION ALL
-                    SELECT jb.area_id, pag.vendedor_id, 0, 0, 0, js.sorteado_valor_pago
+                    SELECT jb.area_id, pag.vendedor_id, 0, 0, 0, 0, js.sorteado_valor_pago
                     {$deVendas}
                     " . PagamentoPremio::SQL_PAGADOR . "
                     WHERE js.sorteado_pago = 'S'" . $filtros($dataPremio, '2') . "
@@ -194,6 +199,8 @@ class GeralCaixaJbList extends TPage
             $result = RelatorioPaginacaoHelper::fetchPaginated($conn, $sql, $params, $pag['limit'], $pag['offset']);
             $this->totais = RelatorioPaginacaoHelper::fetchTotais($conn, $sql, $params, [
                 'apurado'     => 'apurado',
+                'dinheiro'    => 'dinheiro',
+                'pix'         => 'pix',
                 'comissao'    => 'comissao',
                 'total'       => 'total',
                 'premio'      => 'premio',

@@ -31,6 +31,12 @@ return [
     'app/service/jb/ResultadoGravacao.php',
     'app/service/jb/FechamentoReabertura.php',
     'app/service/jb/ResultadoCorrecao.php',
+    'app/service/jb/MeioPagamento.php',
+    'app/service/jb/CobrancaPix.php',
+    'app/service/jb/InfinitePay.php',
+    'app/service/rest/PagamentoRestService.php',
+    'app/control/pagamento/MeioPagamentoList.php',
+    'app/control/pagamento/CobrancaPixList.php',
 
     // Lote de 2026-12-23 (B43): telas e serviços que já passavam de 90% com as suítes.
     'app/control/ExtracaoDescarga/ExtracaoDescargaList.php',

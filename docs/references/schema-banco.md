@@ -57,7 +57,9 @@
 
 **Movimento:**
 - `mov_sorteio` — sorteios (situacao: A=Aberto, F=Fechado; numeros_sorteados)
-- `mov_jb` — bilhetes de Jogo do Bicho
+- `mov_jb` — bilhetes de Jogo do Bicho (`meio_pagamento`: `DINHEIRO` ou `PIX`)
+- `mov_pix_cobranca` — vendas no Pix, da criação do link ao bilhete ou estorno (ADR-003)
+- `cfg_meio_pagamento_bloqueio` — meio bloqueado por banca (sem área nem vendedor), área ou vendedor
 - `mov_jb_sorteio` / `mov_jb_sort_palpite` — detalhe do JB por sorteio
 - `mov_bilhetinho` / `mov_bilhetinho_sorteio` — bilhetinho
 - `mov_caixa` / `mov_caixa_lancamentos` — caixa do vendedor
@@ -382,6 +384,11 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   coleta depois do início global. B65: programa `ColetaList` para Master, Administrador e Gerente. Idempotente;
   aplicada em `applications` e `teste` em 2026-12-26. **Rodar na publicação antes do código**, senão a coleta falha
   (coluna inexistente). Quem está logado precisa entrar de novo para ver a tela.
+- `app/migrations/2026-12-26_meio_pagamento_pix.sql` — meio de pagamento na venda: `mov_jb.meio_pagamento` (bilhete anterior
+  = `DINHEIRO`), `cfg_meio_pagamento_bloqueio` (criada com o Pix bloqueado na banca inteira), `mov_pix_cobranca` e os
+  programas `MeioPagamentoList` e `CobrancaPixList` para Master e Administrador. Idempotente; aplicada em
+  `applications` e `teste` em 2026-12-26. **Rodar na publicação antes do código**, senão toda venda falha (coluna
+  inexistente). Quem está logado precisa entrar de novo para ver as telas.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

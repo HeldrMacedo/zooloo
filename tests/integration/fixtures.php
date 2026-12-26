@@ -148,14 +148,14 @@ function fx_travar_suite(PDO $pdo): bool
 /** Tabelas com linha do próprio banco que algum teste altera e devolve no `finally`. Tabela => chave. */
 const FX_ORIGINAIS = [
     'cad_coletor' => 'coletor_id', 'cad_vendedor' => 'vendedor_id', 'cad_modalidade' => 'modalidade_id',
-    'cfg_coletor_area' => 'coletor_area_id', 'cfg_parametros' => 'parametros_id',
+    'cfg_coletor_area' => 'coletor_area_id', 'cfg_parametros' => 'parametros_id', 'cfg_meio_pagamento_bloqueio' => 'bloqueio_id',
 ];
 
 /** Tabelas em que a linha criada pelos testes não tem nome que a identifique: sai o que não estava na cópia. */
 const FX_SEM_NOME = [
     'cfg_coletor_area' => 'coletor_area_id', 'cfg_parametros' => 'parametros_id', 'mov_jb' => 'jb_id', 'mov_jb_descarte' => 'vendedor_id, chave_idempotencia',
     'mov_caixa_lancamentos' => 'lancamento_id', 'mov_caixa' => 'caixa_id', 'mov_fechamento_dia' => 'fechamento_id',
-    'mov_coleta_chave_excluida' => 'coletor_id, chave_idempotencia',
+    'mov_coleta_chave_excluida' => 'coletor_id, chave_idempotencia', 'mov_pix_cobranca' => 'cobranca_id', 'cfg_meio_pagamento_bloqueio' => 'bloqueio_id',
 ];
 
 /** Copia essas tabelas no início da suíte. A cópia some no fim; se ficou, a execução foi interrompida. */

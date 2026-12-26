@@ -28,6 +28,7 @@ class BilheteRestService
      *     "terminal_id": 1,
      *     "chave_idempotencia": "uuid",  // opcional: gerada pelo app por tentativa de venda
      *     "vendedor_esperado": 7,        // opcional: dono da venda no app; outro vendedor autenticado = 409
+     *     "meio_pagamento": "DINHEIRO", // opcional: DINHEIRO (padrão) ou PIX
      *     "nome_cliente": "João",       // opcional
      *     "fone_cliente": "11999999999", // opcional
      *     "jogos": [
@@ -48,9 +49,94 @@ class BilheteRestService
      * }
      *
      * Resposta: o `detalhe` do bilhete + `reenvio` (true quando a chave já tinha bilhete gravado e
-     * nada novo foi criado).
+     * nada novo foi criado). No PIX ainda não há bilhete: `{ aguardando_pagamento: true, cobranca }`.
      */
     public static function registrar($param)
+    {
+        return MeioPagamento::ler($param['data']['meio_pagamento'] ?? null) === MeioPagamento::PIX
+            ? self::cobrarPix($param)
+            : self::gravar($param);
+    }
+
+    /** Emite o bilhete de uma cobrança Pix paga, com as mesmas regras de uma venda feita agora. */
+    public static function registrarPago(array $cobranca): void
+    {
+        self::gravar([
+            '_auth' => ['id' => (int) $cobranca['usuario_id']],
+            'data'  => json_decode($cobranca['pedido'], true, 512, JSON_THROW_ON_ERROR),
+        ], $cobranca);
+    }
+
+    /** Valida a venda e cria a cobrança; o bilhete nasce em `registrarPago`. A mesma chave devolve a mesma cobrança. */
+    private static function cobrarPix($param): array
+    {
+        try
+        {
+            $usuario_id = $param['_auth']['id'] ?? null;
+            $data       = $param['data'] ?? [];
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
+            self::exigirCampos($data);
+            // O que não cabe em mov_jb só falharia na emissão, com o Pix já pago.
+            foreach (['nome_cliente' => 60, 'fone_cliente' => 30] as $campo => $maximo)
+            {
+                $valor = $data[$campo] ?? '';
+                if (!is_string($valor) || mb_strlen($valor) > $maximo) throw new BusinessException("{$campo} inválido: use até {$maximo} caracteres.");
+            }
+            $chave = self::lerChave($data['chave_idempotencia'] ?? null);
+            if ($chave === null) throw new BusinessException('Venda no Pix precisa da chave_idempotencia.');
+            $esperado = self::lerVendedorEsperado($data['vendedor_esperado'] ?? null);
+
+            TTransaction::open('permission');
+            $conn        = TTransaction::get();
+            $vendedor_id = (int) self::vendedorConferido($usuario_id, $esperado)->vendedor_id;
+            // Mesmas travas da venda: o fechamento do dia vê a cobrança, e a chave repetida não cria outra.
+            FechamentoDia::travarVenda($conn, $vendedor_id);
+            self::travarVendasDoVendedor($vendedor_id);
+            $vendedor = self::vendedorConferido($usuario_id, $esperado ?? $vendedor_id);
+
+            $nova     = false;
+            $cobranca = null;
+            $jb_id    = self::bilhetePorChave($vendedor_id, $chave);
+            if (!$jb_id)
+            {
+                if (self::chaveDescartada($vendedor_id, $chave))
+                {
+                    throw new BusinessException('Esta venda foi descartada e não pode mais ser gravada. Monte a aposta de novo.');
+                }
+                $cobranca = CobrancaPix::porChave($conn, $vendedor_id, $chave);
+                if (!$cobranca)
+                {
+                    MeioPagamento::exigir($conn, MeioPagamento::PIX, $vendedor);
+                    $validacao = self::validarPedido($param, $vendedor);
+                    if (!$validacao['valido'])
+                    {
+                        throw new BusinessException($validacao['erro_geral'] ?? $validacao['erros'][0]['mensagem']);
+                    }
+                    $total  = Dinheiro::de($validacao['total_bilhete']);
+                    $minimo = Dinheiro::de(CobrancaPix::VALOR_MINIMO);
+                    if ($minimo->maiorQue($total)) throw new BusinessException("O valor mínimo no Pix é {$minimo->formatar()}.");
+
+                    $pedido   = array_intersect_key($data, array_flip(['terminal_id', 'nome_cliente', 'fone_cliente', 'jogos']))
+                        + ['chave_idempotencia' => $chave, 'vendedor_esperado' => $vendedor_id];
+                    $cobranca = CobrancaPix::inserir($conn, $vendedor_id, (int) $usuario_id, $chave, $pedido, $total);
+                    $nova     = true;
+                }
+            }
+            TTransaction::close();
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            throw $e;
+        }
+
+        if ($jb_id) return self::respostaRegistro($param, $jb_id, true, $esperado);
+        if ($nova) $cobranca = CobrancaPix::gerarLink($cobranca);
+        return ['aguardando_pagamento' => true, 'cobranca' => CobrancaPix::resposta($cobranca)];
+    }
+
+    /** Grava o bilhete. `$cobranca` = Pix já pago que o originou; sem ela, venda em dinheiro. */
+    private static function gravar($param, ?array $cobranca = null)
     {
         $chave = null;
         $esperado = null;
@@ -106,6 +192,15 @@ class BilheteRestService
                 throw new BusinessException('Esta venda foi descartada e não pode mais ser gravada. Monte a aposta de novo.');
             }
 
+            if ($cobranca)
+            {
+                CobrancaPix::travarPaga(TTransaction::get(), (int) $cobranca['cobranca_id']);
+            }
+            elseif ($chave !== null && CobrancaPix::porChave(TTransaction::get(), (int) $vendedor->vendedor_id, $chave))
+            {
+                throw new BusinessException('Esta venda já tem um Pix gerado. Cancele-o antes de receber de outra forma.');
+            }
+
             // Últimas esperas da venda nova, antes de qualquer validação e até o commit. Ordem única das
             // travas: fechamento, vendas do vendedor, cartelas, sorteios, vendedor.
             self::travarCartelas($jogos);
@@ -127,7 +222,12 @@ class BilheteRestService
 
             // Só venda nova: o reenvio acima já devolveu o bilhete gravado, mesmo que a versão mínima
             // tenha subido depois. APK abaixo da mínima do painel não vende (o app só antecipa para a UX).
-            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
+            // No Pix pago, versão e bloqueio do meio já foram conferidos na cobrança.
+            if (!$cobranca)
+            {
+                AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
+                MeioPagamento::exigir(TTransaction::get(), MeioPagamento::DINHEIRO, $vendedor);
+            }
 
             if (FechamentoDia::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id, $dia))
             {
@@ -170,6 +270,10 @@ class BilheteRestService
                 throw new BusinessException('Bilhete instantâneo precisa da chave_idempotencia.');
             }
             self::validarLimiteVenda($vendedor, $totalBilhete);
+            if ($cobranca && $totalBilhete->comparar(Dinheiro::de($cobranca['valor'])) !== 0)
+            {
+                throw new BusinessException('O valor da aposta mudou depois da cobrança.');
+            }
 
             if ($instantaneos)
             {
@@ -206,6 +310,7 @@ class BilheteRestService
             $jb->cancelado          = 'N';
             $jb->reimpressao        = 0;
             $jb->chave_idempotencia = $chave;
+            $jb->meio_pagamento     = $cobranca ? MeioPagamento::PIX : MeioPagamento::DINHEIRO;
             $jb->store();
 
             $jb_id = (int) $jb->jb_id;
@@ -260,6 +365,8 @@ class BilheteRestService
                       WHERE mov_jb.jb_id = :jb2"
                 )->execute([':jb' => $jb_id, ':jb2' => $jb_id]);
             }
+
+            if ($cobranca) CobrancaPix::concluir(TTransaction::get(), (int) $cobranca['cobranca_id'], $jb_id);
 
             TTransaction::close();
 
@@ -322,94 +429,104 @@ class BilheteRestService
     {
         try
         {
-            $usuario_id  = $param['_auth']['id'] ?? null;
-            $data        = $param['data'] ?? [];
-            $terminal_id = (int) ($data['terminal_id'] ?? 0);
-            $jogos       = $data['jogos'] ?? [];
-
-            if (!$usuario_id)                throw new BusinessException('Usuário não autenticado');
-            if (!$terminal_id)               throw new BusinessException('terminal_id é obrigatório');
-            if (!is_array($jogos) || empty($jogos)) throw new BusinessException('Nenhum jogo informado');
+            $usuario_id = $param['_auth']['id'] ?? null;
+            if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
+            self::exigirCampos((array) ($param['data'] ?? []));
 
             TTransaction::open('permission');
-
-            $vendedor = self::getVendedor($usuario_id);
-            AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
-
-            $erro_geral = null;
-            if (FechamentoDia::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id))
-            {
-                $erro_geral = 'Dia fechado. Novas vendas só a partir do próximo dia.';
-            }
-            else
-            {
-                try
-                {
-                    self::validarTerminal($terminal_id, $vendedor->vendedor_id);
-                }
-                catch (Exception $e)
-                {
-                    $erro_geral = self::mensagemValidacao($e);
-                }
-            }
-
-            $erros = [];
-            $total = Dinheiro::zero();
-            $tipos = ['instantaneo' => false, 'outro' => false];
-            foreach (array_values($jogos) as $indice => $jogo)
-            {
-                $jogo = is_array($jogo) ? $jogo : [];
-                try
-                {
-                    $partes = self::expandirRateio($jogo);
-                }
-                catch (BusinessException $e)
-                {
-                    $erros[] = self::erroDoJogo($indice, $jogo, $e);
-                    continue;
-                }
-                foreach ($partes as $parte)
-                {
-                    try
-                    {
-                        $preparado = self::prepararJogo($parte, $vendedor);
-                        $total = $total->somar(Dinheiro::de($preparado['total_jogo']));
-                        $tipos[$preparado['instantaneo'] ? 'instantaneo' : 'outro'] = true;
-                    }
-                    catch (Exception $e)
-                    {
-                        $erros[] = self::erroDoJogo($indice, $parte, $e);
-                    }
-                }
-            }
-
-            if ($erro_geral === null)
-            {
-                try
-                {
-                    self::exigirCarrinhoSeparado($tipos['instantaneo'], $tipos['outro']);
-                    self::validarLimiteVenda($vendedor, $total);
-                }
-                catch (Exception $e)
-                {
-                    $erro_geral = self::mensagemValidacao($e);
-                }
-            }
-
+            $resposta = self::validarPedido($param, self::getVendedor($usuario_id));
             TTransaction::close();
-
-            return [
-                'valido'        => $erro_geral === null && empty($erros),
-                'total_bilhete' => $total->paraFloat(),
-                'erro_geral'    => $erro_geral,
-                'erros'         => $erros,
-            ];
+            return $resposta;
         }
         catch (Exception $e)
         {
             TTransaction::rollback();
             throw $e;
         }
+    }
+
+    private static function exigirCampos(array $data): void
+    {
+        $jogos = $data['jogos'] ?? [];
+        if (!(int) ($data['terminal_id'] ?? 0)) throw new BusinessException('terminal_id é obrigatório');
+        if (!is_array($jogos) || empty($jogos)) throw new BusinessException('Nenhum jogo informado');
+    }
+
+    /** Corpo do `validar`, na transação aberta por quem chama e com os campos já exigidos. */
+    private static function validarPedido($param, $vendedor): array
+    {
+        $data        = $param['data'] ?? [];
+        $terminal_id = (int) ($data['terminal_id'] ?? 0);
+        $jogos       = $data['jogos'];
+
+        AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
+
+        $erro_geral = null;
+        if (FechamentoDia::diaFechado(TTransaction::get(), (int) $vendedor->vendedor_id))
+        {
+            $erro_geral = 'Dia fechado. Novas vendas só a partir do próximo dia.';
+        }
+        else
+        {
+            try
+            {
+                self::validarTerminal($terminal_id, $vendedor->vendedor_id);
+            }
+            catch (Exception $e)
+            {
+                $erro_geral = self::mensagemValidacao($e);
+            }
+        }
+
+        $erros = [];
+        $total = Dinheiro::zero();
+        $tipos = ['instantaneo' => false, 'outro' => false];
+        foreach (array_values($jogos) as $indice => $jogo)
+        {
+            $jogo = is_array($jogo) ? $jogo : [];
+            try
+            {
+                $partes = self::expandirRateio($jogo);
+            }
+            catch (BusinessException $e)
+            {
+                $erros[] = self::erroDoJogo($indice, $jogo, $e);
+                continue;
+            }
+            foreach ($partes as $parte)
+            {
+                try
+                {
+                    $preparado = self::prepararJogo($parte, $vendedor);
+                    $total = $total->somar(Dinheiro::de($preparado['total_jogo']));
+                    $tipos[$preparado['instantaneo'] ? 'instantaneo' : 'outro'] = true;
+                }
+                catch (Exception $e)
+                {
+                    $erros[] = self::erroDoJogo($indice, $parte, $e);
+                }
+            }
+        }
+
+        if ($erro_geral === null)
+        {
+            try
+            {
+                self::exigirCarrinhoSeparado($tipos['instantaneo'], $tipos['outro']);
+                self::validarLimiteVenda($vendedor, $total);
+            }
+            catch (Exception $e)
+            {
+                $erro_geral = self::mensagemValidacao($e);
+            }
+        }
+
+        return [
+            'valido'        => $erro_geral === null && empty($erros),
+            'total_bilhete' => $total->paraFloat(),
+            'erro_geral'    => $erro_geral,
+            'erros'         => $erros,
+        ];
     }
 
     private static function erroDoJogo(int $indice, array $jogo, Exception $e): array
@@ -489,6 +606,7 @@ class BilheteRestService
             $jb_id = self::bilhetePorChave($vendedor_id, $chave);
             if (!$jb_id)
             {
+                CobrancaPix::cancelar(TTransaction::get(), $vendedor_id, $chave);
                 TTransaction::get()->prepare(
                     'INSERT INTO mov_jb_descarte (vendedor_id, chave_idempotencia) VALUES (:vid, :chave)
                      ON CONFLICT DO NOTHING'
@@ -640,6 +758,7 @@ class BilheteRestService
             $conn->prepare(
                 "UPDATE mov_jb SET cancelado = 'S', cancelado_motivo = :motivo, data_cancelamento = :data WHERE jb_id = :id"
             )->execute([':motivo' => $motivo, ':data' => $data_cancelamento, ':id' => $jb_id]);
+            CobrancaPix::estornarBilhete($conn, $jb_id);
 
             TTransaction::close();
 
@@ -731,6 +850,7 @@ class BilheteRestService
                 'fone_cliente'       => $jb->fone_cliente,
                 'total_bilhete'      => Dinheiro::de($jb->total_bilhete)->paraFloat(),
                 'cancelado'          => $jb->cancelado,
+                'meio_pagamento'     => $jb->meio_pagamento,
                 'reimpressao'        => (int) $jb->reimpressao,
                 'vendedor_nome'      => $vendedor->nome,
                 'area_descricao'     => $area ? $area->descricao : '',
@@ -1147,7 +1267,7 @@ class BilheteRestService
     }
 
     /** Vendedor que o app gravou como dono da venda. Ausente = app antigo, sem conferência. */
-    private static function lerVendedorEsperado($valor): ?int
+    public static function lerVendedorEsperado($valor): ?int
     {
         if ($valor === null) return null;
         $id = is_int($valor) || is_string($valor)
@@ -1161,7 +1281,7 @@ class BilheteRestService
      * Vendedor autenticado, conferido com o dono da venda. O 409 é só deste conflito e não diz nada
      * sobre a venda (o app mantém a pendência); a mensagem não identifica nenhum dos dois.
      */
-    private static function vendedorConferido($usuario_id, ?int $esperado)
+    public static function vendedorConferido($usuario_id, ?int $esperado)
     {
         $vendedor = self::getVendedor($usuario_id);
         if ($esperado !== null && (int) $vendedor->vendedor_id !== $esperado)
@@ -1327,6 +1447,8 @@ class BilheteRestService
                 self::validarSemCotacaoZero($modalidade_id, $jogo_info['abreviacao'], $palpites);
             }
         }
+
+        if (strlen(implode(',', $palpites)) > 2000) throw new BusinessException('Palpites demais nesta aposta. Divida em duas.');
 
         if ($cartela)
         {

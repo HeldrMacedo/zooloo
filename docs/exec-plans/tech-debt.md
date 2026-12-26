@@ -149,3 +149,10 @@ Não mudam sem resposta do negócio.
       reaberto só têm teste Jest; o app não estava instalado no aparelho conectado. Conferir na próxima homologação.
 - [ ] B95 **Publicar a coleta com `coleta_data_inicio` preenchida** (era o item (e) do B64). Vazia, o saldo soma todo o
       histórico de vendas (decisão mantida em 2026-12-26). Preencher em Parâmetros do Sistema antes de liberar o módulo.
+- [ ] B96 **Pix InfinitePay sem teste real** (2026-12-26). A integração só foi testada com a InfinitePay simulada: faltam
+      conta, chave e endereço HTTPS. Antes de desbloquear o Pix: fazer uma venda de R$ 1,00 com estorno, conferir o nome do
+      campo da URL em `/links` (hoje `InfinitePay::criarLink` pega a primeira URL `infinitepay.io` da resposta), o formato
+      do webhook e se a emissão responde em menos de 1 s, e confirmar com a InfinitePay se os termos aceitam apostas.
+- [ ] B97 **Pagamento sem aviso não é descoberto** (2026-12-26). O `payment_check` exige dados que só chegam no webhook ou
+      na volta do checkout. Se os dois falharem, o Pix pago fica como "Aguardando ou expirada" em Cobranças Pix, e a
+      conferência é manual, no app da InfinitePay.
