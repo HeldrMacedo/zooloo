@@ -209,3 +209,215 @@ test('bilhete repetir/detalhe: bilhete inexistente e de outro vendedor respondem
         bvl_recusa($pdo, fn () => BilheteRestService::$metodo(['_auth' => fd_auth(), 'bilhete_id' => 999999999]), 'não pertence');
     }
 });
+
+/** `repetir` no formato 2: a aposta como foi digitada (B25). */
+function br_repetir2(int $jbId): array
+{
+    return BilheteRestService::repetir(['_auth' => fd_auth(), 'bilhete_id' => $jbId, 'formato' => 2]);
+}
+
+/** Vende de novo os itens do formato 2 e devolve o bilhete. */
+function br_revender(PDO $pdo, array $r, array $sorteios): array
+{
+    $jogos = [];
+    foreach ($r['itens'] as $item) {
+        if ($r['ratear_extracoes']) $jogos[] = dpv_rateio($sorteios, $item['modalidade_id'], $item['palpites'],
+            $item['colocacao_inicial'], $item['colocacao_final'], $item['valor_palpite'], $item['rateado']);
+        else foreach ($sorteios as $id) $jogos[] = br_jogo($id, $item);
+    }
+    return br_registrar($pdo, $jogos);
+}
+
+function br_valores(array $bilhete): array
+{
+    $itens = array_map(fn ($s) => [$s['sorteio_id'], $s['total_sorteio'], $s['valor_palpites']], $bilhete['sorteios']);
+    sort($itens);
+    return [$bilhete['total_bilhete'], $itens];
+}
+
+test('bilhete repetir formato 2: por cada e por todos voltam como digitados e cobram o mesmo', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        $ids = dpv_sorteios($pdo, $sorteio, 2);
+        foreach ([[1, 5, 2.00, false], [1, 5, 0.33, false], [1, 1, 2.00, false], [1, 5, 10.00, true], [2, 4, 0.10, true], [1, 1, 10 / 3, true]] as [$ini, $fim, $valor, $rateado]) {
+            $jogo = fn (int $s) => bm_jogo($s, $mod['M'], ['1234', '5678', '9012'], $ini, $fim, $valor, $rateado);
+            $original = br_registrar($pdo, array_map($jogo, $ids));
+            $r = br_repetir2($original['jb_id']);
+            $caso = json_encode([$ini, $fim, $valor, $rateado]);
+            assertSameValue([1, 0, [], false], [count($r['itens']), $r['ignorados'], $r['avisos'], $r['ratear_extracoes']], $caso);
+            assertSameValue([$rateado, null], [$r['itens'][0]['rateado'], $r['itens'][0]['valor_por_extracao']], $caso);
+            assertSameValue(round($valor, 10), $r['itens'][0]['valor_palpite'], $caso);
+            assertSameValue(br_valores($original), br_valores(br_revender($pdo, $r, $ids)), $caso);
+        }
+    });
+});
+
+test('bilhete repetir formato 2: dividido entre extrações volta com o valor digitado e o mesmo centavo residual', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        $ids = dpv_sorteios($pdo, $sorteio, 3);
+        // Dois jogos iguais e independentes não se fundem.
+        $jogo = dpv_rateio($ids, $mod['M'], ['1234'], 1, 1, 10.00, true);
+        $porCada = dpv_rateio($ids, $mod['M'], ['4321'], 1, 5, 1.00, false);
+        $original = br_registrar($pdo, [$jogo, $jogo, $porCada]);
+        $r = br_repetir2($original['jb_id']);
+        assertSameValue([true, []], [$r['ratear_extracoes'], $r['avisos']]);
+        assertSameValue([10.0, 10.0, 1.0], array_column($r['itens'], 'valor_palpite'));
+        assertSameValue([true, true, false], array_column($r['itens'], 'rateado'));
+        // R$ 5,00 em 3 = 1,67 + 1,67 + 1,66: vale a menor parte, como na conversão antiga.
+        assertSameValue([3.33, 3.33, 1.66], array_column($r['itens'], 'valor_por_extracao'));
+        assertSameValue(br_valores($original), br_valores(br_revender($pdo, $r, $ids)));
+
+        // Cliente antigo, mesmo bilhete: resposta de sempre.
+        $antigo = br_repetir($original['jb_id']);
+        assertSameValue(['jb_id', 'itens', 'ignorados', 'avisos'], array_keys($antigo));
+        assertSameValue([3.33, 3.33, 1.66], array_column($antigo['itens'], 'valor_palpite'));
+        assertSameValue([true, true, true], array_column($antigo['itens'], 'rateado'));
+        assertTrue(!array_key_exists('valor_por_extracao', $antigo['itens'][0]));
+    });
+});
+
+test('bilhete repetir formato 2: bilhete misto ou com extrações diferentes volta pelo valor de uma extração, com aviso', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        $ids = dpv_sorteios($pdo, $sorteio, 3);
+        $dividido = dpv_rateio($ids, $mod['M'], ['1234'], 1, 1, 10.00, true);
+
+        $r = br_repetir2(br_registrar($pdo, array_merge([$dividido], array_map(
+            fn (int $s) => bm_jogo($s, $mod['M'], ['4321'], 1, 5, 2.00, false), $ids
+        )))['jb_id']);
+        assertSameValue(false, $r['ratear_extracoes']);
+        $valores = array_column($r['itens'], 'valor_palpite', 'colocacao_final');
+        ksort($valores);
+        assertSameValue([1 => 3.33, 5 => 2.0], $valores);
+        assertSameValue([null, null], array_column($r['itens'], 'valor_por_extracao'));
+        assertSameValue(1, count($r['avisos']));
+        assertContainsText('valor de uma extração', $r['avisos'][0]);
+
+        $r = br_repetir2(br_registrar($pdo, [$dividido, dpv_rateio([$ids[0], $ids[1]], $mod['M'], ['4321'], 1, 1, 4.00, true)])['jb_id']);
+        assertSameValue([false, [3.33, 2.0]], [$r['ratear_extracoes'], array_column($r['itens'], 'valor_palpite')]);
+        assertSameValue(2, count($r['avisos']));
+    });
+});
+
+test('bilhete repetir formato 2: itens iguais independentes não se fundem e diferença entre extrações avisa', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        [$a, $b] = dpv_sorteios($pdo, $sorteio, 2);
+        $jogo = fn (int $s) => bm_jogo($s, $mod['M'], ['1234'], 1, 5, 2.00, false);
+        $r = br_repetir2(br_registrar($pdo, [$jogo($a), $jogo($a), $jogo($b), $jogo($b)])['jb_id']);
+        assertSameValue([2, []], [count($r['itens']), $r['avisos']]);
+
+        $r = br_repetir2(br_registrar($pdo, [$jogo($a), $jogo($a), $jogo($b)])['jb_id']);
+        assertSameValue([2, 1], [count($r['itens']), count($r['avisos'])]);
+        assertContainsText('não eram iguais em todas as extrações', $r['avisos'][0]);
+    });
+});
+
+test('bilhete repetir formato 2: bilhete sem os dados originais mantém a conversão, com aviso', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        $original = br_registrar($pdo, [bm_jogo($sorteio, $mod['M'], ['1234'], 1, 5, 2.00, false)]);
+        $pdo->exec("UPDATE mov_jb_sorteio SET rateado = NULL, valor_digitado = NULL WHERE jb_id = {$original['jb_id']}");
+        $r = br_repetir2($original['jb_id']);
+        assertSameValue([10.0, true, null], [$r['itens'][0]['valor_palpite'], $r['itens'][0]['rateado'], $r['itens'][0]['valor_por_extracao']]);
+        assertSameValue([false, 1], [$r['ratear_extracoes'], count($r['avisos'])]);
+        assertContainsText('Bilhete antigo', $r['avisos'][0]);
+        assertSameValue([], br_repetir($original['jb_id'])['avisos']);
+    });
+});
+
+test('bilhete repetir formato 2: limite atual vale sobre o valor digitado e, no rateio, por extração', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        $ids = dpv_sorteios($pdo, $sorteio, 3);
+        $porCada = br_registrar($pdo, [bm_jogo($sorteio, $mod['M'], ['1234'], 1, 5, 2.00, false)])['jb_id'];
+        $dividido = br_registrar($pdo, [dpv_rateio($ids, $mod['M'], ['1234'], 1, 1, 10.00, true)])['jb_id'];
+        $anterior = $pdo->query("SELECT limite_palpite FROM cad_modalidade WHERE modalidade_id = {$mod['M']}")->fetchColumn();
+        $limite = $pdo->prepare('UPDATE cad_modalidade SET limite_palpite = ? WHERE modalidade_id = ?');
+        try {
+            foreach ([['5.00', 0, 0], ['3.00', 0, 1], ['1.00', 1, 1]] as [$valor, $avisosPorCada, $avisosDividido]) {
+                $limite->execute([$valor, $mod['M']]);
+                assertSameValue([$avisosPorCada, $avisosDividido],
+                    [count(br_repetir2($porCada)['avisos']), count(br_repetir2($dividido)['avisos'])], $valor);
+            }
+        } finally {
+            $limite->execute([$anterior, $mod['M']]);
+        }
+    });
+});
+
+test('bilhete repetir formato 2: modalidade inativa sai uma vez por aposta e base que não se repete avisa', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        $ids = dpv_sorteios($pdo, $sorteio, 3);
+        $jb = br_registrar($pdo, [dpv_rateio($ids, $mod['M'], ['1234'], 1, 1, 10.00, true)])['jb_id'];
+        $pdo->exec("UPDATE cad_modalidade SET ativo = 'N' WHERE modalidade_id = {$mod['M']}");
+        try {
+            $r = br_repetir2($jb);
+            assertSameValue([[], 1, false, []], [$r['itens'], $r['ignorados'], $r['ratear_extracoes'], $r['avisos']]);
+        } finally {
+            $pdo->exec("UPDATE cad_modalidade SET ativo = 'S' WHERE modalidade_id = {$mod['M']}");
+        }
+        $pdo->exec("UPDATE mov_jb_sorteio SET valor_palpites = 1 WHERE jb_id = {$jb}");
+        assertContainsText('base do prêmio', br_repetir2($jb)['avisos'][0]);
+    });
+});
+
+test('bilhete repetir formato 2: cartela volta uma vez com o valor da cartela', function () {
+    bd_com_sorteio(2, function (PDO $pdo, int $sorteioId) {
+        $mod = (int) bd_modalidade($pdo, 25, 13)['modalidade_id'];
+        $original = bd_registrar($sorteioId, $mod, BD_CARTELA_13, 3.00);
+        $r = br_repetir2($original['jb_id']);
+        assertSameValue([[], false, 3.0, true], [$r['avisos'], $r['ratear_extracoes'], $r['itens'][0]['valor_palpite'], $r['itens'][0]['rateado']]);
+        assertSameValue(br_valores($original), br_valores(br_revender($pdo, $r, [$sorteioId])));
+    });
+});
+
+test('bilhete repetir: formato desconhecido é recusado', function () {
+    foreach ([0, 3, 'x', [2]] as $formato) {
+        assertThrows(fn () => BilheteRestService::repetir(['_auth' => fd_auth(), 'bilhete_id' => 1, 'formato' => $formato]), 'formato inválido');
+    }
+});
+
+test('bilhete repetir formato 2: jogos iguais divididos entre extrações diferentes voltam os dois', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        $ids = dpv_sorteios($pdo, $sorteio, 4);
+        $jogo = fn (array $em) => dpv_rateio($em, $mod['M'], ['1234'], 1, 1, 10.00, true);
+        $r = br_repetir2(br_registrar($pdo, [$jogo([$ids[0], $ids[1]]), $jogo([$ids[2], $ids[3]])])['jb_id']);
+        assertSameValue([false, [5.0, 5.0]], [$r['ratear_extracoes'], array_column($r['itens'], 'valor_palpite')]);
+    });
+});
+
+test('bilhete repetir formato 2: ordem das extrações no rateio não vira aviso de valor diferente', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        [$a, $b] = dpv_sorteios($pdo, $sorteio, 2);
+        $jogo = fn (array $em) => dpv_rateio($em, $mod['M'], ['1234'], 1, 1, 10.01, true);
+        $r = br_repetir2(br_registrar($pdo, [$jogo([$a, $b]), $jogo([$b, $a])])['jb_id']);
+        assertSameValue([true, [10.01, 10.01], []], [$r['ratear_extracoes'], array_column($r['itens'], 'valor_palpite'), $r['avisos']]);
+    });
+});
+
+test('bilhete repetir formato 2: limite do valor de uma extração vem à parte, para o carrinho sem a divisão', function () {
+    rn_com_sorteio(['M'], function (PDO $pdo, int $sorteio, array $mod) {
+        $jb = br_registrar($pdo, [dpv_rateio(dpv_sorteios($pdo, $sorteio, 2), $mod['M'], ['1234'], 1, 5, 2.00, false)])['jb_id'];
+        $anterior = $pdo->query("SELECT limite_palpite FROM cad_modalidade WHERE modalidade_id = {$mod['M']}")->fetchColumn();
+        $limite = $pdo->prepare('UPDATE cad_modalidade SET limite_palpite = ? WHERE modalidade_id = ?');
+        try {
+            foreach (['3.00' => 1, '5.00' => 0] as $valor => $esperado) {
+                $limite->execute([$valor, $mod['M']]);
+                $r = br_repetir2($jb);
+                assertSameValue([[], $esperado], [$r['avisos'], count($r['avisos_sem_divisao'])], (string) $valor);
+            }
+        } finally {
+            $limite->execute([$anterior, $mod['M']]);
+        }
+    });
+});
+
+test('bilhete repetir formato 2: bilhete misto continua misto quando a aposta não dividida ficou inativa', function () {
+    rn_com_sorteio(['M', 'C'], function (PDO $pdo, int $sorteio, array $mod) {
+        $ids = dpv_sorteios($pdo, $sorteio, 2);
+        $jb = br_registrar($pdo, [dpv_rateio($ids, $mod['M'], ['1234'], 1, 1, 10.00, true), bm_jogo($ids[0], $mod['C'], ['123'], 1, 1, 1.00, true)])['jb_id'];
+        $pdo->exec("UPDATE cad_modalidade SET ativo = 'N' WHERE modalidade_id = {$mod['C']}");
+        try {
+            $r = br_repetir2($jb);
+            assertSameValue([false, [5.0], 1], [$r['ratear_extracoes'], array_column($r['itens'], 'valor_palpite'), $r['ignorados']]);
+        } finally {
+            $pdo->exec("UPDATE cad_modalidade SET ativo = 'S' WHERE modalidade_id = {$mod['C']}");
+        }
+    });
+});

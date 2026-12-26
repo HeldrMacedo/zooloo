@@ -64,7 +64,8 @@ class BilheteRestService
             if (!$usuario_id)                throw new BusinessException('Usuário não autenticado');
             if (!$terminal_id)               throw new BusinessException('terminal_id é obrigatório');
             if (!is_array($jogos) || empty($jogos)) throw new BusinessException('Nenhum jogo informado');
-            $jogos = array_merge(...array_map([self::class, 'expandirRateio'], array_values($jogos)));
+            $jogos = array_values($jogos);
+            $jogos = array_merge(...array_map([self::class, 'expandirRateio'], $jogos, array_keys($jogos)));
             $chave = self::lerChave($data['chave_idempotencia'] ?? null);
             $esperado = self::lerVendedorEsperado($data['vendedor_esperado'] ?? null);
 
@@ -234,6 +235,11 @@ class BilheteRestService
                     $jbSorteio->sorteado_pago      = 'N';
                     $jbSorteio->previsao_premio    = 0;
                     $jbSorteio->sorteado_valor_pago = 0;
+                    // A aposta como foi digitada, só para `repetir`: nenhum cálculo oficial lê estes campos.
+                    $jbSorteio->rateado            = $mod['rateado'] ? 't' : 'f';
+                    $jbSorteio->valor_digitado     = $mod['valor_digitado'];
+                    $jbSorteio->rateio_grupo       = $mod['rateio_grupo'];
+                    $jbSorteio->rateio_extracoes   = $mod['rateio_extracoes'];
                     $jbSorteio->store();
 
                     // A trigger trg_mv_jb_sorteio (func_trg_mv_jb_sorteio_atualiza_palpites)
@@ -771,14 +777,17 @@ class BilheteRestService
     /**
      * Itens de um bilhete do vendedor prontos para voltar ao carrinho do app ("Repetir").
      *
-     * O bilhete não guarda o valor digitado nem a opção rateado/por cada; o item volta como
-     * `rateado` com `valor_palpite` = total_sorteio / palpites_quantidade (10 casas), que cobra o
-     * mesmo valor e grava o mesmo valor_palpites. A cópia do mesmo item em outra extração não
-     * conta: cada item volta tantas vezes quantas aparece na extração em que mais aparece (os
-     * instantâneos, um sorteio cada, voltam todos). Modalidade inativa fica de fora e conta em
-     * `ignorados`. `avisos` lista o que o app deve mostrar antes de vender de novo.
+     * `formato` 2: a aposta como foi digitada (`repetirDigitado`). Sem ele, a conversão que todo APK
+     * entende (`repetirConvertido`): o app antigo estima errado o total de um item "por cada".
+     * Bilhete sem os dados originais é sempre convertido.
      *
-     * Body: `{ bilhete_id }`. Resposta: `{ jb_id, itens: [...], ignorados, avisos: [...] }`.
+     * A cópia do mesmo item em outra extração não conta: cada item volta tantas vezes quantas aparece
+     * na extração em que mais aparece (os instantâneos, um sorteio cada, voltam todos). Modalidade
+     * inativa fica de fora e conta em `ignorados`. `avisos` lista o que o app deve mostrar antes de
+     * vender de novo.
+     *
+     * Body: `{ bilhete_id, formato? }`. Resposta: `{ jb_id, itens: [...], ignorados, avisos: [...] }`
+     * e, no formato 2, `ratear_extracoes` e `avisos_sem_divisao`.
      */
     public static function repetir($param)
     {
@@ -786,9 +795,11 @@ class BilheteRestService
         {
             $usuario_id = $param['_auth']['id'] ?? null;
             $jb_id      = (int) ($param['bilhete_id'] ?? 0);
+            $formato    = filter_var($param['formato'] ?? 1, FILTER_VALIDATE_INT);
 
             if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
             if (!$jb_id)      throw new BusinessException('bilhete_id é obrigatório');
+            if (!in_array($formato, [1, 2], true)) throw new BusinessException('formato inválido');
 
             TTransaction::open('permission');
 
@@ -801,8 +812,9 @@ class BilheteRestService
             }
 
             $stmt = TTransaction::get()->prepare(
-                "SELECT js.sorteio_id, js.modalidade_id, js.palpites, js.palpites_quantidade,
+                "SELECT js.jb_sorteio_id, js.sorteio_id, js.modalidade_id, js.palpites, js.palpites_quantidade,
                         js.colocao_inicial, js.colocao_final, js.total_sorteio,
+                        js.rateado, js.valor_digitado, js.rateio_grupo, js.rateio_extracoes,
                         js.valor_palpites, j.filtro_banca, j.ativo AS jogo_ativo, m.ativo AS modalidade_ativa,
                         trim(j.abreviacao) AS sigla, COALESCE(j.qtd_colocacao_premio, 1) AS qtd_colocacao_premio
                  FROM mov_jb_sorteio js
@@ -812,99 +824,232 @@ class BilheteRestService
                  ORDER BY js.jb_sorteio_id"
             );
             $stmt->execute([':jb_id' => $jb_id]);
-            $linhas = array_filter(
+            $linhas = array_values(array_filter(
                 $stmt->fetchAll(\PDO::FETCH_ASSOC),
                 fn ($l) => !MilharBrinde::ehBrinde($l['sigla'], $l['total_sorteio'])
-            );
+            ));
 
-            $copias     = []; // item => extração => quantas vezes
-            $totais     = []; // item => centavos cobrados por extração
-            $itensPorId = [];
-            $ignorados  = [];
-            $extracoes  = [];
-            $avisos     = [];
-            foreach ($linhas as $l)
-            {
-                $valor = Dinheiro::de($l['total_sorteio'])->fracaoPorParte(max(1, (int) $l['palpites_quantidade']));
-                $item  = [
-                    'modalidade_id'     => (int) $l['modalidade_id'],
-                    'filtro_banca'      => (int) $l['filtro_banca'],
-                    'palpites'          => explode(',', $l['palpites']),
-                    'colocacao_inicial' => (int) $l['colocao_inicial'],
-                    'colocacao_final'   => (int) $l['colocao_final'],
-                    'valor_palpite'     => $valor,
-                    'rateado'           => true,
-                ];
-                $id = json_encode($item);
-                // O instantâneo tem um sorteio por item: todos contam como uma extração só.
-                $extracao = JogoInstantaneo::eh($l['sigla']) ? 'instantanea' : (int) $l['sorteio_id'];
-                $itensPorId[$id] = $item;
-                $totais[$id] = Dinheiro::de($l['total_sorteio'])->centavos();
-                $copias[$id][$extracao] = ($copias[$id][$extracao] ?? 0) + 1;
-                $extracoes[$extracao] = true;
-                if (trim((string) $l['modalidade_ativa']) !== 'S' || trim((string) $l['jogo_ativo']) !== 'S')
-                {
-                    $ignorados[$id] = true;
-                    continue;
-                }
-
-                // Registro antigo pode ter outra regra de divisão: confere o que a nova venda gravaria.
-                $novo = ApostaValorCalculator::calcular(
-                    $l['sigla'], (int) $l['qtd_colocacao_premio'], $item['palpites'],
-                    $item['colocacao_inicial'], $item['colocacao_final'], $valor, true
-                );
-                foreach (['total_sorteio', 'valor_palpites'] as $campo)
-                {
-                    if (Dinheiro::de($novo[$campo])->centavos() !== Dinheiro::de($l[$campo])->centavos())
-                    {
-                        $avisos[] = 'Palpite ' . $l['palpites'] . ': o total ou a base do prêmio da venda original não se repete. Confira antes de vender.';
-                    }
-                }
-            }
-
-            if (self::juntarRateio($itensPorId, $copias, $totais))
-            {
-                $avisos[] = 'O valor foi dividido entre as extrações e o centavo que sobrou não se repete. Confira o total.';
-            }
-
-            $itens         = [];
-            $qtdIgnorados  = 0;
-            foreach ($itensPorId as $id => $item)
-            {
-                if (isset($ignorados[$id]))
-                {
-                    $qtdIgnorados += max($copias[$id]);
-                    continue;
-                }
-                if (count($copias[$id]) !== count($extracoes) || min($copias[$id]) !== max($copias[$id]))
-                {
-                    $avisos[] = 'As apostas não eram iguais em todas as extrações; o carrinho repetido vale inteiro para cada extração escolhida. Confira o total.';
-                }
-                try
-                {
-                    self::validarLimitePalpite(0, $item['modalidade_id'], $vendedor->area_id, $item['valor_palpite']);
-                }
-                catch (BusinessException $e)
-                {
-                    $avisos[] = $e->getMessage() . '. Ajuste o valor antes de vender.';
-                }
-                array_push($itens, ...array_fill(0, max($copias[$id]), $item));
-            }
+            $semOriginal = in_array(null, array_column($linhas, 'valor_digitado'), true);
+            $r = $formato === 2 && !$semOriginal
+                ? self::repetirDigitado($linhas, (int) $vendedor->area_id)
+                : self::repetirConvertido($linhas, (int) $vendedor->area_id);
 
             TTransaction::close();
 
-            return [
-                'jb_id'     => $jb_id,
-                'itens'     => $itens,
-                'ignorados' => $qtdIgnorados,
-                'avisos'    => array_values(array_unique($avisos)),
-            ];
+            if ($formato === 2 && $semOriginal)
+            {
+                $r['ratear_extracoes'] = false;
+                $r['avisos_sem_divisao'] = [];
+                $r['itens'] = array_map(fn ($i) => $i + ['valor_por_extracao' => null], $r['itens']);
+                array_unshift($r['avisos'], 'Bilhete antigo: não dá para saber se era Por Cada. Confira o valor e o total.');
+            }
+            return ['jb_id' => $jb_id] + $r;
         }
         catch (Exception $e)
         {
             TTransaction::rollback();
             throw $e;
         }
+    }
+
+    /**
+     * Itens sem o valor digitado nem a opção rateado/por cada: voltam como `rateado` com
+     * `valor_palpite` = total_sorteio / palpites_quantidade (10 casas), que cobra o mesmo valor e grava
+     * o mesmo valor_palpites.
+     */
+    private static function repetirConvertido(array $linhas, int $area_id): array
+    {
+        $copias     = []; // item => extração => quantas vezes
+        $totais     = []; // item => centavos cobrados por extração
+        $itensPorId = [];
+        $ignorados  = [];
+        $avisos     = [];
+        foreach ($linhas as $l)
+        {
+            $valor = Dinheiro::de($l['total_sorteio'])->fracaoPorParte(max(1, (int) $l['palpites_quantidade']));
+            $item  = self::itemRepetido($l, $valor, true);
+            $id    = json_encode($item);
+            $extracao = self::extracaoRepetida($l);
+            $itensPorId[$id] = $item;
+            $totais[$id] = Dinheiro::de($l['total_sorteio'])->centavos();
+            $copias[$id][$extracao] = ($copias[$id][$extracao] ?? 0) + 1;
+            if (!self::linhaAtiva($l))
+            {
+                $ignorados[$id] = true;
+                continue;
+            }
+            // Registro antigo pode ter outra regra de divisão: confere o que a nova venda gravaria.
+            $novo = self::valoresRepetidos($l, $item);
+            array_push($avisos, ...self::avisoValorMudou($l, $novo));
+        }
+
+        if (self::juntarRateio($itensPorId, $copias, $totais))
+        {
+            $avisos[] = 'O valor foi dividido entre as extrações e o centavo que sobrou não se repete. Confira o total.';
+        }
+        return self::montarRepeticao($itensPorId, $copias, $ignorados, $avisos, $linhas, $area_id);
+    }
+
+    /**
+     * Itens como o vendedor digitou. As partes de um jogo dividido entre extrações viram um item só.
+     *
+     * `ratear_extracoes` = todos os itens foram divididos entre as mesmas extrações: `valor_palpite` é o
+     * valor a dividir de novo, e `valor_por_extracao` serve ao carrinho em que a divisão não cabe (com
+     * `rateado` true). Bilhete misto já volta com o valor de uma extração, porque a divisão vale para o
+     * carrinho inteiro.
+     */
+    private static function repetirDigitado(array $linhas, int $area_id): array
+    {
+        $jogos = [];
+        foreach ($linhas as $l)
+        {
+            $jogos[$l['rateio_grupo'] !== null ? "rateio{$l['rateio_grupo']}" : "item{$l['jb_sorteio_id']}"][] = $l;
+        }
+        // A maior parte primeiro: é a da posição 0 do rateio, qualquer que seja a ordem da gravação.
+        foreach ($jogos as &$partes)
+        {
+            usort($partes, fn ($a, $b) => Dinheiro::de($b['total_sorteio'])->centavos() <=> Dinheiro::de($a['total_sorteio'])->centavos());
+        }
+        unset($partes);
+
+        $divisoes = [];
+        foreach ($jogos as $partes)
+        {
+            $sorteios = array_column($partes, 'sorteio_id');
+            sort($sorteios);
+            $divisoes[$partes[0]['rateio_grupo'] === null ? '' : implode(',', $sorteios)] = true;
+        }
+        $ratear = count($divisoes) === 1 && !isset($divisoes['']);
+
+        $copias     = [];
+        $itensPorId = [];
+        $ignorados  = [];
+        $avisos     = [];
+        foreach ($jogos as $partes)
+        {
+            $l        = $partes[0];
+            $dividido = $l['rateio_grupo'] !== null;
+            $item     = self::itemRepetido($l, Dinheiro::unitarioParaFloat($l['valor_digitado']), $l['rateado'] === true) + ['valor_por_extracao' => null];
+            $novo     = self::valoresRepetidos($l, $item);
+            if ($dividido)
+            {
+                $novo = ApostaValorCalculator::parteDaExtracao($novo, 0, (int) $l['rateio_extracoes']);
+                $porExtracao = Dinheiro::de(end($partes)['total_sorteio'])->fracaoPorParte(max(1, (int) $l['palpites_quantidade']));
+                $item = $ratear
+                    ? ['valor_por_extracao' => $porExtracao] + $item
+                    : ['valor_palpite' => $porExtracao, 'rateado' => true] + $item;
+            }
+            // Grupos do rateio são jogos independentes; sem grupo, item igual em outra extração é cópia.
+            $id = json_encode($item) . $l['rateio_grupo'];
+            $itensPorId[$id] = $item;
+            foreach ($partes as $p)
+            {
+                $extracao = self::extracaoRepetida($p);
+                $copias[$id][$extracao] = ($copias[$id][$extracao] ?? 0) + 1;
+            }
+            if (!self::linhaAtiva($l))
+            {
+                $ignorados[$id] = true;
+                continue;
+            }
+            array_push($avisos, ...self::avisoValorMudou($l, $novo));
+            if ($dividido && !$ratear)
+            {
+                $avisos[] = 'Parte das apostas foi dividida entre extrações: cada uma voltou com o valor de uma extração. Confira o total.';
+            }
+        }
+
+        $r = self::montarRepeticao(
+            $itensPorId, $copias, $ignorados, $avisos, $linhas, $area_id, $ratear ? count(explode(',', (string) array_key_first($divisoes))) : 1
+        );
+        // Limite de hoje para o carrinho em que a divisão não cabe e o item entra por `valor_por_extracao`.
+        $semDivisao = [];
+        foreach ($ratear ? $r['itens'] : [] as $item)
+        {
+            $semDivisao[] = self::avisoLimite($item, $area_id, $item['valor_por_extracao'], 1);
+        }
+        return $r + [
+            'ratear_extracoes'   => $ratear && $r['itens'],
+            'avisos_sem_divisao' => array_values(array_unique(array_filter($semDivisao))),
+        ];
+    }
+
+    private static function itemRepetido(array $l, float $valor, bool $rateado): array
+    {
+        return [
+            'modalidade_id'     => (int) $l['modalidade_id'],
+            'filtro_banca'      => (int) $l['filtro_banca'],
+            'palpites'          => explode(',', $l['palpites']),
+            'colocacao_inicial' => (int) $l['colocao_inicial'],
+            'colocacao_final'   => (int) $l['colocao_final'],
+            'valor_palpite'     => $valor,
+            'rateado'           => $rateado,
+        ];
+    }
+
+    /** O instantâneo tem um sorteio por item: todos contam como uma extração só. */
+    private static function extracaoRepetida(array $l)
+    {
+        return JogoInstantaneo::eh($l['sigla']) ? 'instantanea' : (int) $l['sorteio_id'];
+    }
+
+    private static function linhaAtiva(array $l): bool
+    {
+        return trim((string) $l['modalidade_ativa']) === 'S' && trim((string) $l['jogo_ativo']) === 'S';
+    }
+
+    /** O que uma nova venda do item gravaria com as regras de hoje. */
+    private static function valoresRepetidos(array $l, array $item): array
+    {
+        return ApostaValorCalculator::calcular(
+            $l['sigla'], (int) $l['qtd_colocacao_premio'], $item['palpites'],
+            $item['colocacao_inicial'], $item['colocacao_final'], $item['valor_palpite'], $item['rateado']
+        );
+    }
+
+    private static function avisoValorMudou(array $l, array $novo): array
+    {
+        $igual = Dinheiro::de($novo['total_sorteio'])->centavos() === Dinheiro::de($l['total_sorteio'])->centavos()
+            && Dinheiro::de($novo['valor_palpites'])->centavos() === Dinheiro::de($l['valor_palpites'])->centavos();
+        return $igual ? [] : ['Palpite ' . $l['palpites'] . ': o total ou a base do prêmio da venda original não se repete. Confira antes de vender.'];
+    }
+
+    private static function avisoLimite(array $item, int $area_id, $valor, int $partes): ?string
+    {
+        try
+        {
+            self::validarLimitePalpite(0, $item['modalidade_id'], $area_id, $valor, $partes);
+            return null;
+        }
+        catch (BusinessException $e)
+        {
+            return $e->getMessage() . '. Ajuste o valor antes de vender.';
+        }
+    }
+
+    /** Conta as ocorrências, confere os limites de hoje e monta `itens`, `ignorados` e `avisos`. */
+    private static function montarRepeticao(array $itensPorId, array $copias, array $ignorados, array $avisos,
+                                            array $linhas, int $area_id, int $partes = 1): array
+    {
+        $extracoes    = count(array_unique(array_map([self::class, 'extracaoRepetida'], $linhas)));
+        $itens        = [];
+        $qtdIgnorados = 0;
+        foreach ($itensPorId as $id => $item)
+        {
+            if (isset($ignorados[$id]))
+            {
+                $qtdIgnorados += max($copias[$id]);
+                continue;
+            }
+            if (count($copias[$id]) !== $extracoes || min($copias[$id]) !== max($copias[$id]))
+            {
+                $avisos[] = 'As apostas não eram iguais em todas as extrações; o carrinho repetido vale inteiro para cada extração escolhida. Confira o total.';
+            }
+            $limite = self::avisoLimite($item, $area_id, $item['valor_palpite'], $partes);
+            if ($limite !== null) $avisos[] = $limite;
+            array_push($itens, ...array_fill(0, max($copias[$id]), $item));
+        }
+        return ['itens' => $itens, 'ignorados' => $qtdIgnorados, 'avisos' => array_values(array_unique($avisos))];
     }
 
     /**
@@ -1030,8 +1175,9 @@ class BilheteRestService
     /**
      * Jogo com `ratear_sorteios` vira um jogo por sorteio, cada um com a sua parte (`_rateio`) do valor
      * digitado. Sem o campo, o jogo volta sozinho. `_rateio` enviado pelo cliente é descartado.
+     * `$grupo` é a posição do jogo no pedido: liga as partes do mesmo jogo.
      */
-    private static function expandirRateio($jogo): array
+    private static function expandirRateio($jogo, int $grupo = 0): array
     {
         $jogo = is_array($jogo) ? $jogo : [];
         unset($jogo['_rateio']);
@@ -1048,7 +1194,7 @@ class BilheteRestService
         $partes = [];
         foreach (array_values($ids) as $posicao => $id)
         {
-            $partes[] = ['sorteio_id' => (int) $id, '_rateio' => [$posicao, count($ids)]] + $jogo;
+            $partes[] = ['sorteio_id' => (int) $id, '_rateio' => [$posicao, count($ids), $grupo]] + $jogo;
         }
         return $partes;
     }
@@ -1121,7 +1267,7 @@ class BilheteRestService
         $jogo_info   = self::getJogoDaModalidade($modalidade_id);
         $instantaneo = JogoInstantaneo::eh($jogo_info['abreviacao']);
         $cartela     = CartelaDezenas::eh($jogo_info['abreviacao']);
-        [$parte, $partes] = $jogo['_rateio'] ?? [0, 1];
+        [$parte, $partes, $grupo] = $jogo['_rateio'] ?? [0, 1, 0];
         if (isset($jogo['_rateio']) && ($instantaneo || $cartela))
         {
             throw new BusinessException('Esta aposta não pode ser dividida entre extrações.');
@@ -1238,6 +1384,10 @@ class BilheteRestService
             'colocao_final'    => $col_fim,
             'valor_palpites'   => $valores['valor_palpites'],
             'total_jogo'       => $total_jogo,
+            'rateado'          => $cartela || $rateado, // a cartela é cobrada uma vez: a opção não existe
+            'valor_digitado'   => $valor_palpite,
+            'rateio_grupo'     => $partes > 1 ? $grupo : null,
+            'rateio_extracoes' => $partes > 1 ? $partes : null,
         ];
     }
 

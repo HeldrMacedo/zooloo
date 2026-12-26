@@ -489,8 +489,9 @@ fechamento. Resposta:
 
 ### `BilheteRestService::repetir`
 
-Botão "Repetir aposta" do app (detalhe do bilhete e pule). Body: `{ bilhete_id }`, de um bilhete
-do vendedor autenticado (pode estar cancelado). Resposta:
+Botão "Repetir aposta" do app (detalhe do bilhete e pule). Body: `{ bilhete_id, formato? }`, de um
+bilhete do vendedor autenticado (pode estar cancelado). Sem `formato` (ou `1`), a resposta é a que todo APK
+entende:
 
 ```json
 {
@@ -504,7 +505,7 @@ do vendedor autenticado (pode estar cancelado). Resposta:
 
 - Cada item vem no formato de jogo do `registrar`, sem `sorteio_id`: o vendedor escolhe data e
   extrações de novo.
-- `mov_jb_sorteio` não guarda se o item era rateado nem o valor digitado. Por isso o item volta
+- O item volta sempre convertido, porque o APK antigo estima errado o total de um item "por cada":
   `rateado: true` com `valor_palpite = total_sorteio / palpites_quantidade`, com até 10 casas
   (fração de centavo: R$ 10,00 em 3 palpites = `3.3333333333`), que cobra o mesmo total e grava o
   mesmo `valor_palpites` da venda original. O cliente não arredonda antes de reenviar.
@@ -519,7 +520,33 @@ do vendedor autenticado (pode estar cancelado). Resposta:
 - `ignorados` conta as apostas que ficaram de fora pela mesma regra de ocorrências dos itens.
 - Item de modalidade ou jogo inativo fica de fora e conta em `ignorados`.
 
-Erros: 422 `bilhete_id é obrigatório`, `Bilhete não pertence a este vendedor`.
+**`formato: 2`** (desde 2026-12-25): a aposta como foi digitada. Só para o cliente que estima "por cada"
+(valor × colocações) e sabe ligar a divisão entre extrações.
+
+```json
+{
+  "jb_id": 123,
+  "ratear_extracoes": true,
+  "itens": [{ "modalidade_id": 2, "filtro_banca": 1, "palpites": ["1234"], "colocacao_inicial": 1,
+              "colocacao_final": 1, "valor_palpite": 10.00, "rateado": true, "valor_por_extracao": 3.33 }],
+  "ignorados": 0,
+  "avisos": [],
+  "avisos_sem_divisao": []
+}
+```
+
+- `valor_palpite` e `rateado` são os enviados no `registrar`. Itens iguais e independentes não se fundem.
+- `ratear_extracoes: true`: todos os itens foram divididos entre as mesmas extrações. `valor_palpite` é o valor
+  a dividir; o cliente envia `ratear_sorteios` de novo e o centavo residual se repete. Se a divisão não couber
+  no carrinho (já há outros itens), o cliente usa `valor_por_extracao` como `valor_palpite`, com `rateado: true`,
+  e mostra também `avisos_sem_divisao` (limite de hoje sobre esse valor).
+- `ratear_extracoes: false`: `valor_por_extracao` é `null`. Bilhete que mistura itens divididos e não divididos,
+  ou divididos entre extrações diferentes, já volta com o valor de uma extração, com aviso.
+- O limite por palpite é conferido sobre o valor digitado; na divisão, pela parte de cada extração.
+- Bilhete anterior a 2026-12-25 não tem os dados: volta como no formato 1, com o aviso "Bilhete antigo: não dá
+  para saber se era Por Cada. Confira o valor e o total.".
+
+Erros: 422 `bilhete_id é obrigatório`, `formato inválido`, `Bilhete não pertence a este vendedor`.
 
 ### `BilheteRestService::porChave`
 

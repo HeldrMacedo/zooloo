@@ -4,8 +4,8 @@
 
 \restrict zooloo
 
--- Dumped from database version 15.20 (Debian 15.20-1.pgdg13+1)
--- Dumped by pg_dump version 15.20 (Debian 15.20-1.pgdg13+1)
+-- Dumped from database version 15.18 (Debian 15.18-1.pgdg13+1)
+-- Dumped by pg_dump version 15.18 (Debian 15.18-1.pgdg13+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -3885,7 +3885,11 @@ CREATE TABLE public.mov_jb_sorteio (
     sorteado_valor_pago numeric(15,2) DEFAULT 0,
     pago_em timestamp without time zone,
     pago_usuario_id integer,
-    pagamento_chave character varying(64)
+    pagamento_chave character varying(64),
+    rateado boolean,
+    valor_digitado numeric(20,10),
+    rateio_grupo integer,
+    rateio_extracoes integer
 );
 
 

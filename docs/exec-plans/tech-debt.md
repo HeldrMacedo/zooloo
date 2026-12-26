@@ -28,9 +28,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       Uma aposta que quase sempre ganha acima da trava (ex.: 99 dezenas do 1º ao 5º) esgota as 100
       tentativas e segura o lock por ~10 s; a cobertura total já é recusada no PHP.
 
-- [ ] [B25](active/2026-12-22-dt-repeticao.md) **Repetir não recupera "por cada" nem o valor digitado (CR-09/10).** `mov_jb_sorteio` não guarda
-      a opção; o item volta rateado com o total das colocações (avisa só se passar do limite por palpite).
-      Guardar `rateado` exige o app estimar "por cada" no carrinho (`utils/repeticao.ts`) antes.
 - [ ] B84 **`vendedor_esperado` ainda é opcional (B27, 2026-12-23).** O servidor confere o campo e o app o
       envia desde 2026-12-23 (A15, sem APK publicado). Nos APKs anteriores, usuário transferido ainda pode
       descartar em outro vendedor uma chave já vendida. Quando o APK do A15 (`../app-zooloo`) for publicado, subir `cfg_parametros.app_versao_minima` para ele. Isso

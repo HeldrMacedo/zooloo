@@ -90,6 +90,12 @@ final class Dinheiro
         return (float) bcdiv((string) $this->centavos, (string) (100 * $partes), self::ESCALA);
     }
 
+    /** Valor unitário gravado, que pode ter fração de centavo (não arredonda): só para resposta. */
+    public static function unitarioParaFloat($reais): float
+    {
+        return (float) self::decimal($reais);
+    }
+
     public function centavos(): int
     {
         return $this->centavos;

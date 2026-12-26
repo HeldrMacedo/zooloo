@@ -368,3 +368,9 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   decide a 2ª e a 3ª faixa por `mov_jb_sort_palpite.premio_colocacao_02/03 > 0` (gravado na venda), não por
   `cad_modalidade.multiplicador_colocacao_02/03`. Sem conversão de dados. Idempotente; aplicada em
   `applications` e `teste` em 2026-12-24.
+- `app/migrations/2026-12-25_mov_jb_sorteio_aposta_original.sql` — B25: a aposta como foi digitada, em
+  `mov_jb_sorteio`: `rateado`, `valor_digitado numeric(20,10)`, `rateio_grupo` (posição do jogo no pedido) e
+  `rateio_extracoes` (os dois só no item dividido entre extrações). Nulo = bilhete anterior ou milhar brinde.
+  Só `BilheteRestService::repetir` lê; os valores oficiais continuam em `valor_palpites` e `total_sorteio`.
+  Idempotente; aplicada em `applications` e `teste` em 2026-12-25. **Rodar na publicação antes do código**,
+  senão toda venda falha (coluna inexistente).
