@@ -149,10 +149,13 @@ Não mudam sem resposta do negócio.
       reaberto só têm teste Jest; o app não estava instalado no aparelho conectado. Conferir na próxima homologação.
 - [ ] B95 **Publicar a coleta com `coleta_data_inicio` preenchida** (era o item (e) do B64). Vazia, o saldo soma todo o
       histórico de vendas (decisão mantida em 2026-12-26). Preencher em Parâmetros do Sistema antes de liberar o módulo.
-- [ ] B96 **Pix InfinitePay sem teste real** (2026-12-26). A integração só foi testada com a InfinitePay simulada: faltam
-      conta, chave e endereço HTTPS. Antes de desbloquear o Pix: fazer uma venda de R$ 1,00 com estorno, conferir o nome do
-      campo da URL em `/links` (hoje `InfinitePay::criarLink` pega a primeira URL `infinitepay.io` da resposta), o formato
-      do webhook e se a emissão responde em menos de 1 s, e confirmar com a InfinitePay se os termos aceitam apostas.
+- [ ] B96 **Pix InfinitePay sem venda real** (2026-12-26). Em 2026-12-26 um link real de R$ 1,00 foi criado só com o handle:
+      `/links` devolve o campo `url`, o checkout abre e `payment_check` nega transação inventada. O link leva nome e
+      telefone do vendedor e e-mail da banca, e o checkout já abre nas formas de pagamento. Mas, ao pedir o Pix, a InfinitePay
+      mandou um **código por WhatsApp ao telefone informado** (visto no aparelho, na primeira venda): conferir se pede a cada
+      venda, porque o vendedor precisaria digitá-lo todas as vezes. Antes de desbloquear o Pix: configurar o endereço HTTPS deste backend, fazer
+      uma venda de R$ 1,00 com estorno, conferir o formato do webhook, se webhook e volta do checkout trazem o mesmo
+      `transaction_nsu` (se não, a venda gera um falso "Pago de novo") e se a emissão responde em menos de 1 s. Confirmar com a InfinitePay se os termos aceitam apostas.
 - [ ] B97 **Pagamento sem aviso não é descoberto** (2026-12-26). O `payment_check` exige dados que só chegam no webhook ou
       na volta do checkout. Se os dois falharem, o Pix pago fica como "Aguardando ou expirada" em Cobranças Pix, e a
       conferência é manual, no app da InfinitePay.

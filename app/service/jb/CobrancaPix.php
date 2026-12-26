@@ -56,7 +56,9 @@ final class CobrancaPix
     {
         try
         {
-            $cobranca['url'] = InfinitePay::criarLink($cobranca['order_nsu'], Dinheiro::de($cobranca['valor']), $cobranca['expira_em']);
+            $cobranca['url'] = InfinitePay::criarLink(
+                $cobranca['order_nsu'], Dinheiro::de($cobranca['valor']), $cobranca['expira_em'], self::comprador((int) $cobranca['vendedor_id'])
+            );
         }
         catch (Exception $e)
         {
@@ -69,6 +71,23 @@ final class CobrancaPix
         }
         self::executar('UPDATE mov_pix_cobranca SET url = ? WHERE cobranca_id = ?', [$cobranca['url'], $cobranca['cobranca_id']]);
         return $cobranca;
+    }
+
+    /**
+     * O checkout exige contato antes do pagamento: vai o do vendedor, com o e-mail da banca. O que faltar no cadastro
+     * fica para digitar no checkout.
+     *
+     * @return array<string,string>
+     */
+    private static function comprador(int $vendedor_id): array
+    {
+        $v = self::linha('SELECT nome, telefone, (SELECT email FROM cfg_parametros ORDER BY parametros_id LIMIT 1) AS email
+                            FROM cad_vendedor WHERE vendedor_id = ?', [$vendedor_id]) ?? [];
+        return array_filter([
+            'name'         => trim((string) ($v['nome'] ?? '')),
+            'email'        => (string) filter_var(trim((string) ($v['email'] ?? '')), FILTER_VALIDATE_EMAIL),
+            'phone_number' => empty($v['telefone']) ? '' : "+55{$v['telefone']}",
+        ]);
     }
 
     /** Situação para o app. `segundos_restantes` vem do servidor: o relógio do aparelho não conta. */
@@ -94,7 +113,7 @@ final class CobrancaPix
 
     /**
      * Aviso de pagamento (webhook ou volta do checkout). O conteúdo não é confiável: só serve para
-     * perguntar à InfinitePay. Devolve o código HTTP; fora de 2xx a InfinitePay reenvia.
+     * perguntar à InfinitePay. Devolve o código HTTP; com 400 a InfinitePay reenvia.
      */
     public static function receberAviso(array $dados): int
     {
@@ -110,7 +129,7 @@ final class CobrancaPix
         catch (Throwable $e)
         {
             error_log('[pix] aviso: ' . $e->getMessage());
-            return 500;
+            return 400; // a InfinitePay só documenta reenvio para 400
         }
     }
 
@@ -120,7 +139,7 @@ final class CobrancaPix
         $cobranca = self::linha('SELECT * FROM mov_pix_cobranca WHERE order_nsu = ?', [$order_nsu]);
         if (!$cobranca) return false;
 
-        if (in_array($cobranca['status'], ['PENDENTE', 'CANCELADA'], true))
+        if ($cobranca['transaction_nsu'] !== $transaction_nsu)
         {
             $pagamento = InfinitePay::consultar($order_nsu, $transaction_nsu, $slug);
             if ($pagamento === null) return false;
@@ -130,7 +149,7 @@ final class CobrancaPix
             elseif (Dinheiro::de($cobranca['valor'])->maiorQue($pagamento['valor'])) $recusa = 'Pago valor menor que o cobrado';
 
             // Um UPDATE só: o cancelamento do vendedor ou entra antes (e vira estorno) ou não acha mais a PENDENTE.
-            self::executar(
+            $mudou = self::executar(
                 "UPDATE mov_pix_cobranca
                     SET motivo = CASE WHEN status = 'CANCELADA' THEN 'Pago depois de cancelada' ELSE CAST(:recusa AS varchar) END,
                         status = CASE WHEN status = 'CANCELADA' OR CAST(:recusa2 AS varchar) IS NOT NULL THEN 'ESTORNAR' ELSE 'CONFIRMANDO' END,
@@ -142,9 +161,34 @@ final class CobrancaPix
                     ':agora' => date('Y-m-d H:i:s'), ':id' => $cobranca['cobranca_id'],
                 ]
             );
+            if ($mudou === 0) self::registrarRepetido((int) $cobranca['cobranca_id'], $transaction_nsu, $slug, $pagamento);
         }
         self::emitir((int) $cobranca['cobranca_id']);
         return true;
+    }
+
+    /**
+     * Outro pagamento do mesmo link (sem chave de API ele não é de pagamento único). Vira uma linha própria em
+     * ESTORNAR; o UNIQUE da chave segura o aviso repetido.
+     *
+     * @param array{capture_method:string, valor:Dinheiro} $pagamento
+     */
+    private static function registrarRepetido(int $cobranca_id, string $transaction_nsu, string $slug, array $pagamento): void
+    {
+        $chave = 'repetido-' . substr(hash('sha256', "{$cobranca_id}|{$transaction_nsu}"), 0, 40);
+        $agora = date('Y-m-d H:i:s');
+        self::executar(
+            "INSERT INTO mov_pix_cobranca (order_nsu, vendedor_id, usuario_id, chave_idempotencia, pedido, valor, status, criado_em,
+                                           expira_em, transaction_nsu, slug, capture_method, valor_pago, pago_em, motivo)
+             SELECT ?, vendedor_id, usuario_id, ?, pedido, valor, 'ESTORNAR', ?, ?, ?, ?, ?, ?, ?, ?
+               FROM mov_pix_cobranca WHERE cobranca_id = ? AND transaction_nsu <> ?
+             ON CONFLICT DO NOTHING",
+            [
+                $chave, $chave, $agora, $agora, $transaction_nsu, $slug, substr($pagamento['capture_method'], 0, 30),
+                $pagamento['valor']->paraBanco(), $agora, "Pago de novo (cobrança {$cobranca_id}). Confira na InfinitePay antes de estornar",
+                $cobranca_id, $transaction_nsu,
+            ]
+        );
     }
 
     /**

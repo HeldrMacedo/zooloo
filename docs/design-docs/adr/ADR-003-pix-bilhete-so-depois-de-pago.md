@@ -4,8 +4,8 @@
 
 ## Contexto
 
-O apostador pode pagar a venda em dinheiro ou no Pix, pelo Checkout Integrado da InfinitePay. O link vale 5
-minutos. A InfinitePay não assina o webhook, não cancela link, não estorna pela API e não deixa desligar o
+O apostador pode pagar a venda em dinheiro ou no Pix, pelo Checkout Integrado da InfinitePay. A cobrança vale 5
+minutos. O link só expira e só aceita um pagamento quando há chave de API; com o handle apenas, não. A InfinitePay não assina o webhook, não cancela link, não estorna pela API e não deixa desligar o
 cartão. Também não há como procurar um pagamento só pelo nosso `order_nsu`: o `payment_check` exige o
 `transaction_nsu` e o `slug`, que só chegam no webhook ou na volta do checkout.
 
@@ -22,6 +22,7 @@ acumulado por sorteio ou palpite, só limite por aposta e por bilhete: não há 
   cancela e vai para estorno.
 - `order_nsu` é um identificador aleatório nosso. A chave de idempotência do app garante uma cobrança por venda.
 - Webhook e volta do checkout servem só para saber o que perguntar à InfinitePay. Nada do conteúdo é aceito.
+- O segundo pagamento confirmado do mesmo link (pela ordem dos avisos) não mexe no bilhete: vira outra linha em "Pago — estornar".
 - O estorno é manual, no app da InfinitePay. A tela Cobranças Pix lista o que falta e registra quem marcou.
 - O dia não fecha com Pix em aberto.
 - Pix conta como venda e gera comissão, mas não entra no valor a recolher do vendedor: caiu na conta da banca.

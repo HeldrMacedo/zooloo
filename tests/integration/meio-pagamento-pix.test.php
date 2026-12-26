@@ -155,7 +155,7 @@ test('pix: aviso forjado, malformado ou de cobrança desconhecida não emite', f
         assertSameValue(0, bi_qtde_com_chave($pdo, $chave));
 
         $ip->check = fn () => throw new RuntimeException('fora do ar');
-        assertSameValue(500, px_avisar($pdo, $chave), 'a InfinitePay reenvia');
+        assertSameValue(400, px_avisar($pdo, $chave), 'a InfinitePay reenvia');
         assertSameValue('PENDENTE', px_cobranca($pdo, $chave)['status']);
     });
 });
@@ -216,7 +216,7 @@ test('pix: paga sem bilhete por erro técnico não pode ser descartada e sai no 
         $pdo->exec("CREATE FUNCTION tst_pix_falha() RETURNS trigger LANGUAGE plpgsql AS \$f\$ BEGIN RAISE EXCEPTION 'falha tecnica'; END \$f\$");
         $pdo->exec('CREATE TRIGGER tst_pix_falha BEFORE INSERT ON mov_jb FOR EACH ROW EXECUTE FUNCTION tst_pix_falha()');
         try {
-            assertSameValue(500, px_avisar($pdo, $chave), 'a InfinitePay reenvia');
+            assertSameValue(400, px_avisar($pdo, $chave), 'a InfinitePay reenvia');
             assertSameValue('confirmando', px_status($chave)['situacao'], 'a consulta do app não falha');
             CobrancaPix::reprocessar();
             assertSameValue('CONFIRMANDO', px_cobranca($pdo, $chave)['status']);
@@ -266,7 +266,9 @@ test('meios: bloqueio por banca, área e vendedor; o mais restritivo vence e o r
         assertThrows(fn () => MeioPagamento::bloquear($pdo, 'PIX', 1, 1), 'não os dois');
         assertThrows(fn () => MeioPagamento::bloquear($pdo, 'CHEQUE', null, null), 'Escolha o meio');
         putenv('INFINITEPAY_API_KEY');
-        assertSameValue(['DINHEIRO'], $codigos(), 'sem credencial não há Pix');
+        assertSameValue(['DINHEIRO', 'PIX'], $codigos(), 'a chave é opcional');
+        putenv('INFINITEPAY_HANDLE');
+        assertSameValue(['DINHEIRO'], $codigos(), 'sem handle não há Pix');
     });
 });
 
@@ -285,7 +287,8 @@ test('registrar: sem meio é dinheiro; meio inválido, sem chave, aposta ruim e 
 
 test('pix: falha ao criar o link cancela a cobrança e só aceita URL da InfinitePay', function () {
     px_com_pix(function (PDO $pdo, int $sorteio, object $ip) {
-        foreach ([fn () => throw new RuntimeException('HTTP 500'), fn () => ['ok' => true], fn () => ['url' => 'https://infinitepay.io.golpe.com/x']] as $links) {
+        foreach ([fn () => throw new RuntimeException('HTTP 500'), fn () => ['ok' => true], fn () => ['url' => 'https://infinitepay.io.golpe.com/x'],
+                  fn () => ['receipt_url' => 'https://recibo.infinitepay.io/x'], fn () => ['url' => ['https://checkout.infinitepay.io/x']]] as $links) {
             $ip->links = $links;
             $chave = bi_chave();
             assertThrows(fn () => px_vender($pdo, $sorteio, $chave), 'Não foi possível gerar o Pix');
@@ -383,9 +386,9 @@ test('painel: bloqueio pela tela, lista de estorno e baixa só por Master e Admi
                 assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM cfg_meio_pagamento_bloqueio')->fetchColumn());
                 $_POST = ['meio' => '', 'area_id' => '', 'vendedor_id' => ''];
                 assertContainsText('Escolha o meio', eg_saida(fn () => (new MeioPagamentoList())->onSave([])));
-                putenv('INFINITEPAY_API_KEY');
+                putenv('INFINITEPAY_HANDLE');
                 $html = tl_tela('MeioPagamentoList', ['meio' => 'DINHEIRO', 'area_id' => '', 'vendedor_id' => (string) fx_vendedor($pdo)['vendedor_id']], fn ($p) => $p->onSave([]));
-                putenv('INFINITEPAY_API_KEY=inchk_teste');
+                putenv('INFINITEPAY_HANDLE=loja-teste');
                 assertContainsText('Pix indisponível', $html);
                 assertContainsText('Vendedor: ', $html);
                 assertContainsText('Liberar este meio', eg_saida(fn () => MeioPagamentoList::onLiberar(['bloqueio_id' => 1])));
@@ -422,7 +425,7 @@ test('pix: jogo instantâneo só sorteia depois de pago', function () {
     });
 });
 
-test('pix: chamada HTTP manda a chave no cabeçalho e recusa resposta de erro', function () {
+test('pix: chamada HTTP manda a chave no cabeçalho só quando existe e recusa resposta de erro', function () {
     $porta = random_int(20000, 40000);
     $dir = sys_get_temp_dir() . '/pix-http-' . $porta;
     mkdir($dir);
@@ -431,7 +434,7 @@ test('pix: chamada HTTP manda a chave no cabeçalho e recusa resposta de erro', 
         $corpo = json_decode(file_get_contents('php://input'), true);
         if ($corpo['order_nsu'] === 'erro') { http_response_code(500); echo '{}'; return; }
         if ($corpo['order_nsu'] === 'html') { echo '<html>'; return; }
-        file_put_contents(__DIR__ . '/pedido.json', json_encode([$_SERVER['REQUEST_URI'], $_SERVER['HTTP_X_API_KEY'] ?? '', $corpo]));
+        file_put_contents(__DIR__ . '/pedido.json', json_encode([$_SERVER['REQUEST_URI'], $_SERVER['HTTP_X_API_KEY'] ?? null, $corpo]));
         echo json_encode(['url' => 'https://checkout.infinitepay.io/x']);
         PHP);
     $servidor = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$porta}", "{$dir}/r.php"], [2 => ['file', '/dev/null', 'w']], $canos);
@@ -445,6 +448,12 @@ test('pix: chamada HTTP manda a chave no cabeçalho e recusa resposta de erro', 
         assertSameValue('https://checkout.infinitepay.io/x', InfinitePay::criarLink('ok', Dinheiro::deCentavos(150), $prazo));
         [$uri, $chave, $corpo] = json_decode(file_get_contents("{$dir}/pedido.json"), true);
         assertSameValue(['/links', 'inchk_teste', 150], [$uri, $chave, $corpo['items'][0]['price']]);
+        assertTrue(isset($corpo['options']['valid_until']));
+
+        putenv('INFINITEPAY_API_KEY');
+        assertSameValue('https://checkout.infinitepay.io/x', InfinitePay::criarLink('ok', Dinheiro::deCentavos(150), $prazo));
+        [, $chave, $corpo] = json_decode(file_get_contents("{$dir}/pedido.json"), true);
+        assertSameValue([null, false], [$chave, isset($corpo['options'])], 'só com o handle não há cabeçalho nem opções');
         foreach (['erro', 'html'] as $nsu) {
             try {
                 InfinitePay::criarLink($nsu, Dinheiro::deCentavos(150), $prazo);
@@ -462,6 +471,64 @@ test('pix: chamada HTTP manda a chave no cabeçalho e recusa resposta de erro', 
         array_map('unlink', glob("{$dir}/*"));
         rmdir($dir);
     }
+});
+
+test('pix: segundo pagamento do mesmo link vira outra linha a estornar, uma vez só, sem mexer no bilhete', function () {
+    px_com_pix(function (PDO $pdo, int $sorteio, object $ip) {
+        $chave = bi_chave();
+        px_vender($pdo, $sorteio, $chave);
+        assertSameValue(200, px_avisar($pdo, $chave));
+        $c = px_cobranca($pdo, $chave);
+        $aviso = ['order_nsu' => $c['order_nsu'], 'transaction_nsu' => 'tx-2-' . $chave, 'invoice_slug' => 'abc'];
+        $repetidas = function () use ($pdo, $c) {
+            $stmt = $pdo->prepare("SELECT * FROM mov_pix_cobranca WHERE motivo LIKE ?");
+            $stmt->execute(["Pago de novo (cobrança {$c['cobranca_id']})%"]);
+            return $stmt->fetchAll();
+        };
+        try {
+            $ip->check = fn () => ['success' => true, 'paid' => false];
+            assertSameValue(400, CobrancaPix::receberAviso($aviso), 'aviso forjado');
+            assertSameValue(0, count($repetidas()));
+
+            $ip->check = fn () => ['success' => true, 'paid' => true, 'paid_amount' => 120, 'capture_method' => 'credit_card'];
+            assertSameValue([200, 200], [CobrancaPix::receberAviso($aviso), CobrancaPix::receberAviso($aviso)]);
+            $r = $repetidas();
+            assertSameValue(1, count($r), 'aviso repetido não duplica');
+            assertSameValue(['ESTORNAR', '1.20', 'credit_card', $aviso['transaction_nsu'], null],
+                [$r[0]['status'], $r[0]['valor_pago'], $r[0]['capture_method'], $r[0]['transaction_nsu'], $r[0]['jb_id']]);
+            assertSameValue($c, px_cobranca($pdo, $chave), 'a cobrança paga não muda');
+            assertSameValue(1, bi_qtde_com_chave($pdo, $chave));
+        } finally {
+            $pdo->exec("DELETE FROM mov_pix_cobranca WHERE chave_idempotencia LIKE 'repetido-%'");
+        }
+    });
+});
+
+test('pix: o link leva nome e telefone do vendedor e e-mail da banca; o que falta ou é inválido não vai', function () {
+    px_com_pix(function (PDO $pdo, int $sorteio, object $ip) {
+        $v = fx_vendedor($pdo);
+        [$nome, $antes] = $pdo->query("SELECT nome, telefone FROM cad_vendedor WHERE vendedor_id = {$v['vendedor_id']}")->fetch(PDO::FETCH_NUM);
+        $emails = $pdo->query('SELECT parametros_id, email FROM cfg_parametros')->fetchAll();
+        $telefone = $pdo->prepare('UPDATE cad_vendedor SET telefone = ? WHERE vendedor_id = ?');
+        $email = $pdo->prepare('UPDATE cfg_parametros SET email = ?');
+        $enviado = function () use ($pdo, $sorteio, $ip) {
+            px_vender($pdo, $sorteio, bi_chave());
+            return end($ip->chamadas)[1]['customer'];
+        };
+        try {
+            $telefone->execute(['84999990000', $v['vendedor_id']]);
+            if (!$emails) $pdo->exec("INSERT INTO cfg_parametros (nome_banca) VALUES ('teste-pix')");
+            $email->execute(['banca@exemplo.com']);
+            assertSameValue(['name' => $nome, 'email' => 'banca@exemplo.com', 'phone_number' => '+5584999990000'], $enviado());
+            $telefone->execute([null, $v['vendedor_id']]);
+            $email->execute(['sem arroba']);
+            assertSameValue(['name' => $nome], $enviado());
+        } finally {
+            $telefone->execute([$antes, $v['vendedor_id']]);
+            $pdo->exec("DELETE FROM cfg_parametros WHERE nome_banca = 'teste-pix'");
+            foreach ($emails as $e) $pdo->prepare('UPDATE cfg_parametros SET email = ? WHERE parametros_id = ?')->execute([$e['email'], $e['parametros_id']]);
+        }
+    });
 });
 
 test('pix: cliente que não cabe no bilhete é recusado antes de cobrar', function () {

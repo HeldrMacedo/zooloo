@@ -2787,6 +2787,7 @@ CREATE TABLE public.cad_vendedor (
     reimprimir_qtde smallint DEFAULT 0,
     coleta_data_inicio date,
     coleta_saldo_inicial numeric(15,2),
+    telefone character varying(11),
     CONSTRAINT cad_vendedor_coleta_saldo_inicial_check CHECK (((coleta_saldo_inicial IS NULL) OR (coleta_data_inicio IS NOT NULL)))
 );
 

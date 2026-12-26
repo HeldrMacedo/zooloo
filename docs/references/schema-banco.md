@@ -389,6 +389,8 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   programas `MeioPagamentoList` e `CobrancaPixList` para Master e Administrador. Idempotente; aplicada em
   `applications` e `teste` em 2026-12-26. **Rodar na publicação antes do código**, senão toda venda falha (coluna
   inexistente). Quem está logado precisa entrar de novo para ver as telas.
+- `app/migrations/2026-12-26_vendedor_telefone.sql` — `cad_vendedor.telefone` (DDD + número, só dígitos, opcional): contato
+  enviado ao checkout do Pix. Idempotente; aplicada em `applications` e `teste` em 2026-12-26.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

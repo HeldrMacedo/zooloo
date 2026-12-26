@@ -15,6 +15,7 @@ class Vendedor extends TRecord
         parent::addAttribute('area_id');
         parent::addAttribute('coletor_id');
         parent::addAttribute('nome');
+        parent::addAttribute('telefone');
         parent::addAttribute('cep');
         parent::addAttribute('rua');
         parent::addAttribute('numero');

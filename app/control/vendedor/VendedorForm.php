@@ -40,6 +40,7 @@ class VendedorForm extends TPage
         // Campos básicos
         $id                 = new TEntry('vendedor_id');
         $nome               = new TEntry('nome');
+        $telefone           = new TEntry('telefone');
         $login              = new TEntry('login');
         $senha              = new TPassword('password');
         $confirmar_senha    = new TPassword('repassword');
@@ -127,6 +128,8 @@ class VendedorForm extends TPage
         $id->setEditable(false);
         $id->setSize('50%');
         $nome->setSize('100%');
+        $telefone->setSize('100%');
+        $telefone->setTip('Com DDD. Vai preenchido no checkout do Pix.');
         $login->setSize('100%');
         $senha->setSize('100%');
         $confirmar_senha->setSize('100%');
@@ -155,7 +158,7 @@ class VendedorForm extends TPage
         
         // Seção: Dados Pessoais
         $this->form->addContent(['<h5>Dados Pessoais</h5><hr>']);
-        $this->form->addFields([new TLabel('Nome')], [$nome]);
+        $this->form->addFields([new TLabel('Nome')], [$nome], [new TLabel('Telefone')], [$telefone]);
         
         // Seção: Endereço
         $this->form->addContent(['<h5>Endereço</h5><hr>']);
@@ -262,6 +265,13 @@ class VendedorForm extends TPage
                 throw new Exception('O campo Área é obrigatório.');
             }
 
+            $telefone = trim((string) $data->telefone);
+            $data->telefone = $telefone === '' ? null : preg_replace('/\D/', '', $telefone);
+            if ($data->telefone !== null && !preg_match('/^[1-9]{2}\d{8,9}$/', $data->telefone))
+            {
+                throw new Exception('Telefone inválido: informe DDD e número.');
+            }
+
             // Escopo: gerente só grava vendedor das áreas dele, e só para áreas dele.
             if (!empty($data->vendedor_id))
             {
@@ -337,6 +347,10 @@ class VendedorForm extends TPage
             if (!isset($param['coleta_data_inicio'], $param['coleta_saldo_inicial']))
             {
                 unset($data->coleta_data_inicio, $data->coleta_saldo_inicial);
+            }
+            if (!isset($param['telefone']))
+            {
+                unset($data->telefone);
             }
             $coletaAntes = [$object->coleta_data_inicio, $object->coleta_saldo_inicial];
             $object->fromArray((array) $data);

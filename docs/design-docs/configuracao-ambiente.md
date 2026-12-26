@@ -9,8 +9,8 @@
 | `APP_SEED` | sim | Chave HMAC (`general.seed`). Sem ela o sistema não inicia |
 | `REST_KEY` | sim | Basic auth legado do `rest.php` (`general.rest_key`). Sem ela o sistema não inicia |
 | `CORS_ALLOWED_ORIGINS` | não | Origens web separadas por vírgula. Em produção, vazio = nenhuma e `*` é ignorado |
-| `INFINITEPAY_HANDLE` | não | InfiniteTag da banca, sem `$`. Faltando qualquer uma das três, o Pix não aparece no app |
-| `INFINITEPAY_API_KEY` | não | Chave `inchk_...` da InfinitePay. **Segredo**: só no servidor |
+| `INFINITEPAY_HANDLE` | não | InfiniteTag da banca, sem `$`. Sem ela, ou sem a URL pública, o Pix não aparece no app |
+| `INFINITEPAY_API_KEY` | não | Opcional. Chave `inchk_...` da InfinitePay. **Segredo**: só no servidor. Sem ela o link é criado só com o handle, mas não expira na InfinitePay nem é de pagamento único |
 | `INFINITEPAY_URL_PUBLICA` | não | Endereço HTTPS deste backend, sem `pix.php`. A InfinitePay avisa em `<url>/pix.php` |
 
 | | Produção | `development` / `test` |
