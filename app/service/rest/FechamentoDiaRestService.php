@@ -9,7 +9,7 @@ use Adianti\Database\TFilter;
  * Fechamento manual do dia do vendedor autenticado.
  *
  * Fechar o dia bloqueia novas vendas (`BilheteRestService::registrar`) até o dia seguinte.
- * A trava é por data (America/Sao_Paulo): não há "reabrir" pela API. Regras de concorrência
+ * A trava é por data (America/Sao_Paulo): não há "reabrir" pela API (só no painel, `FechamentoReabertura`). Regras de concorrência
  * em `FechamentoDia`.
  */
 class FechamentoDiaRestService

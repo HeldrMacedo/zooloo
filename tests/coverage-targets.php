@@ -29,6 +29,7 @@ return [
     'app/lib/util/Dinheiro.php',
     'app/lib/util/ResultadoLancamento.php',
     'app/service/jb/ResultadoGravacao.php',
+    'app/service/jb/FechamentoReabertura.php',
     'app/service/jb/ResultadoCorrecao.php',
 
     // Lote de 2026-12-23 (B43): telas e serviços que já passavam de 90% com as suítes.

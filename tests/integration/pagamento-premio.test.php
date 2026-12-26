@@ -23,6 +23,9 @@ function pp_vender2(PDO $pdo, int $sorteioId): array
 
 function pp_premiar(PDO $pdo, int $jbSorteioId, float $valor): void
 {
+    // Prêmio só é pago com o sorteio encerrado. Sem mexer nos números, para não reapurar.
+    $pdo->prepare("UPDATE mov_sorteio SET situacao = 'F' WHERE sorteio_id = (SELECT sorteio_id FROM mov_jb_sorteio WHERE jb_sorteio_id = ?)")
+        ->execute([$jbSorteioId]);
     $pdo->prepare("UPDATE mov_jb_sorteio SET sorteado = 'S', sorteado_valor = ?, sorteado_colocacao = '1' WHERE jb_sorteio_id = ?")
         ->execute([$valor, $jbSorteioId]);
 }

@@ -11,8 +11,9 @@
  * - `saldo_liquido`  = `total_liquido` - `total_premios_pagos`
  *   (a comissão **não** é descontada do saldo; vem à parte em `total_comissao`)
  * - `total_comissao` ignora bilhetes cancelados.
- * - `total_premios_pagos` conta pela data do pagamento (`mov_jb_sorteio.pago_em`); pagamentos
- *   antigos, sem data, pela data da venda do bilhete.
+ * - `total_premios_pagos` é o que o próprio vendedor pagou (`PagamentoPremio::SQL_PAGADOR`), pela data
+ *   do pagamento (`mov_jb_sorteio.pago_em`; sem data, pela da venda). O que a banca pagou pelo painel,
+ *   ou o histórico sem pagador, não sai do caixa dele.
  * - `por_extracao` e `por_modalidade` só contam bilhetes ativos.
  */
 final class CaixaResumo
@@ -101,16 +102,17 @@ final class CaixaResumo
         $vendas = $stmtVendas->fetch(PDO::FETCH_ASSOC);
 
         // Prêmio conta no dia em que foi pago (`pago_em`): é quando o dinheiro sai do caixa.
-        // Pagamentos antigos, sem data, contam pela data da venda.
+        // Pagamentos antigos, sem data, contam pela data da venda. O filtro por usuário é só para o índice.
         $stmtPremios = $conn->prepare(
-            "SELECT COALESCE(SUM(jsp.sorteado_valor_pago), 0) AS total_premios_pagos
-             FROM mov_jb_sorteio jsp
-             JOIN mov_jb jb ON jb.jb_id = jsp.jb_id
-             WHERE jb.vendedor_id = :vid
-               AND jsp.sorteado_pago = 'S'
-               AND jb.data_hora < :df
-               AND COALESCE(jsp.pago_em, jb.data_hora) >= :di
-               AND COALESCE(jsp.pago_em, jb.data_hora) < :df"
+            "SELECT COALESCE(SUM(js.sorteado_valor_pago), 0) AS total_premios_pagos
+             FROM mov_jb_sorteio js
+             JOIN mov_jb jb ON jb.jb_id = js.jb_id
+             " . PagamentoPremio::SQL_PAGADOR . "
+             WHERE js.pago_usuario_id = (SELECT usuario_id FROM cad_vendedor WHERE vendedor_id = :vid)
+               AND pag.vendedor_id = :vid
+               AND js.sorteado_pago = 'S'
+               AND COALESCE(js.pago_em, jb.data_hora) >= :di
+               AND COALESCE(js.pago_em, jb.data_hora) < :df"
         );
         $stmtPremios->execute($periodo);
         $premios = $stmtPremios->fetch(PDO::FETCH_ASSOC);

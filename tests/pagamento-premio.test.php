@@ -62,3 +62,10 @@ test('PagamentoPremio: sem permissão de pagar vem antes de qualquer outro motiv
     assertSameValue('Vendedor sem permissão para pagar prêmios', PagamentoPremio::motivo('S', [], false));
     assertSameValue(null, PagamentoPremio::motivo('N', [pp_item()], true));
 });
+
+test('pagamento de prêmio: item de sorteio aberto não é pagável e dá motivo próprio', function () {
+    $aguarda = pp_item(['aguarda_encerramento' => true]);
+    assertSameValue(PagamentoPremio::AGUARDA_ENCERRAMENTO, PagamentoPremio::motivo('N', [$aguarda]));
+    assertSameValue(PagamentoPremio::AGUARDA_ENCERRAMENTO, PagamentoPremio::motivo('N', [$aguarda, pp_item(['pago' => 'S']), pp_item(['expirado' => true])]));
+    assertSameValue(null, PagamentoPremio::motivo('N', [$aguarda, pp_item()]));
+});

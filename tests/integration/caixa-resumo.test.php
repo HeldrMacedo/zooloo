@@ -72,11 +72,11 @@ test('rest caixa: por_modalidade agrupa vendas ativas com sigla e apresentação
     });
 });
 
-/** Marca o prêmio do bilhete como pago (valor em reais). */
+/** Marca o prêmio do bilhete como pago pelo próprio vendedor (valor em reais). */
 function cx_pagar_premio(PDO $pdo, int $jbId, float $valor): void
 {
-    $pdo->prepare("UPDATE mov_jb_sorteio SET sorteado_pago = 'S', sorteado_valor_pago = ? WHERE jb_id = ?")
-        ->execute([$valor, $jbId]);
+    $pdo->prepare("UPDATE mov_jb_sorteio SET sorteado_pago = 'S', sorteado_valor_pago = ?, pago_usuario_id = ? WHERE jb_id = ?")
+        ->execute([$valor, fx_vendedor($pdo)['usuario_id'], $jbId]);
 }
 
 test('rest caixa: totais de cancelado, prêmios, líquido e saldo seguem as fórmulas documentadas', function () {

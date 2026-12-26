@@ -539,11 +539,13 @@ test('CR-12: pagamento sem data, de outro dia, de terceiro e de bilhete cancelad
 
                 $conn = $pdo;
                 $vend = (object) ['vendedor_id' => $f['vendedores'][0], 'nome' => $nomeA, 'exibe_comissao' => 'S'];
-                assertSameValue(88.0, CaixaResumo::calcular($conn, $vend, $hoje, $hoje)['total_premios_pagos'], 'caixa = painel (57 + 20 + 11)');
-                assertSameValue(5.0, CaixaResumo::calcular($conn, $vend, $ontem, $ontem)['total_premios_pagos']);
-                // Fixture: total_bilhete 0 e comissão 11 (trigger) nos ativos de hoje → saldo do dia = -11 - 88.
+                $vendB = (object) ['vendedor_id' => $f['vendedores'][1], 'nome' => $nomeB, 'exibe_comissao' => 'S'];
+                assertSameValue(57.0, CaixaResumo::calcular($conn, $vend, $hoje, $hoje)['total_premios_pagos'], 'caixa = linha de A no painel');
+                assertSameValue(20.0, CaixaResumo::calcular($conn, $vendB, $hoje, $hoje)['total_premios_pagos'], 'caixa = linha de B no painel');
+                assertSameValue(0.0, CaixaResumo::calcular($conn, $vend, $ontem, $ontem)['total_premios_pagos'], 'o que a banca pagou não sai do caixa do vendedor');
+                // Fixture: total_bilhete 0 e comissão 11 (trigger) nos ativos de hoje → saldo do dia = -11 - 57.
                 $c = Coleta::saldos($conn, [$f['vendedores'][0] => $nomeA], $hoje);
-                assertSameValue(-99.0, (float) $c[$f['vendedores'][0]]['saldo_dia'], 'coleta = caixa = painel ' . json_encode($c));
+                assertSameValue(-68.0, (float) $c[$f['vendedores'][0]]['saldo_dia'], 'coleta = caixa = painel ' . json_encode($c));
             } finally {
                 rpt_limpar_vendas($pdo, $f);
                 $pdo->exec('UPDATE cad_vendedor SET usuario_id = NULL WHERE vendedor_id IN (' . implode(',', array_map('intval', $f['vendedores'])) . ')');

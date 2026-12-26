@@ -286,6 +286,12 @@ class PremiacaoList extends TPage
                 return;
             }
 
+            $aguardam = array_column(array_filter($situacao['itens'], fn ($i) => $i['aguarda_encerramento']), 'jb_sorteio_id');
+            if (in_array($jb_sorteio_id, $aguardam, true)) {
+                new TMessage('warning', PagamentoPremio::AGUARDA_ENCERRAMENTO);
+                return;
+            }
+
             if (!$situacao['pode_pagar']) {
                 new TMessage('warning', $situacao['motivo']);
                 return;
@@ -295,7 +301,8 @@ class PremiacaoList extends TPage
             $action->setParameter('jb_sorteio_id', $jb_sorteio_id);
             $action->setParameter('versao_pagamento', $situacao['versao_pagamento']);
             new TQuestion('Deseja pagar todos os prêmios deste bilhete? Total a pagar: '
-                . Dinheiro::de($situacao['total_a_pagar'])->formatar(), $action);
+                . Dinheiro::de($situacao['total_a_pagar'])->formatar()
+                . ($aguardam ? '. Fica de fora o prêmio de sorteio ainda aberto.' : ''), $action);
 
         } catch (Exception $e) {
             TTransaction::rollback();

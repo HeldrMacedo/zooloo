@@ -83,6 +83,15 @@ final class FechamentoDia
         return $stmt->rowCount() === 1;
     }
 
+    /** Apaga o fechamento e o devolve (formato de `buscar`); null se não havia. Chamar com `travarFechamento`. */
+    public static function remover(PDO $conn, int $vendedor_id, string $data): ?array
+    {
+        $anterior = self::buscar($conn, $vendedor_id, $data);
+        $conn->prepare('DELETE FROM mov_fechamento_dia WHERE vendedor_id = :vid AND data_referencia = :data')
+             ->execute([':vid' => $vendedor_id, ':data' => $data]);
+        return $anterior;
+    }
+
     public static function gravarResumo(PDO $conn, int $vendedor_id, string $data, array $resumo): void
     {
         $stmt = $conn->prepare(

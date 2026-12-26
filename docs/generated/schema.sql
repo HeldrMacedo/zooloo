@@ -5777,6 +5777,13 @@ CREATE INDEX idx_mob_auth_token_user ON public.mob_auth_token USING btree (user_
 
 
 --
+-- Name: idx_mov_jb_sorteio_pagador; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_mov_jb_sorteio_pagador ON public.mov_jb_sorteio USING btree (pago_usuario_id, pago_em) WHERE (sorteado_pago = 'S'::bpchar);
+
+
+--
 -- Name: idx_mov_jb_sorteio_pagamento_chave; Type: INDEX; Schema: public; Owner: -
 --
 
