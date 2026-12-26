@@ -80,6 +80,7 @@ class ParametrosSistemaForm extends TPage
 
         // Só faz sentido com o instantâneo ligado: o combo some quando ativo_instantaneo = N.
         $modo_resultado = new TCombo('modo_resultado_instantaneo');
+        $modo_resultado->setDefaultOption(false); // sem opção vazia: escondido, travaria o salvar
         $modo_resultado->addItems(self::MODOS_RESULTADO);
         $modo_resultado->setSize('100%');
         $modo_resultado->addValidation('Resultado do instantâneo', new TRequiredValidator);

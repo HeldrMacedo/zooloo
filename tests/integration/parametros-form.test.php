@@ -318,3 +318,19 @@ test('parâmetros: onEdit esconde o modo quando o instantâneo está desligado',
         assertContainsText("tform_hide_field('form_parametros_sistema', 'modo_resultado_instantaneo'", $saida);
     });
 });
+
+test('parâmetros: combo do modo não tem opção vazia (escondido, ela travaria o salvar)', function () {
+    pf_com_tabela_vazia(function () {
+        pf_salvar('ParametrosForm', pf_post_banca());
+        $form = new ParametrosSistemaForm();
+        ob_start();
+        try {
+            $form->onEdit([]);
+            $form->show();
+        } finally {
+            $html = (string) ob_get_clean();
+        }
+        assertSameValue(1, preg_match('/<select[^>]*name="modo_resultado_instantaneo".*?<\/select>/s', $html, $select));
+        assertSameValue(3, preg_match_all('/<option\b/', $select[0]));
+    });
+});
