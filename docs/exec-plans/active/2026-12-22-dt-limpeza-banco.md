@@ -41,3 +41,5 @@ Após dt-schema. Exigir inventário de dependências, confirmação em produçã
 ## Log de progresso
 
 - 2026-12-22 — Escopo e critérios definidos a partir da dívida técnica. Execução pendente.
+- 2026-12-26 — B08, lado do app: nenhuma versão lê `outras_areas`, e o login sem o campo está coberto por teste
+  (`../app-zooloo/docs/exec-plans/completed/2026-12-22-dt-coleta.md`). O backend pode retirar o campo.
