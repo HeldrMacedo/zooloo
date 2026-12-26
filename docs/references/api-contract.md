@@ -137,9 +137,10 @@ Fórmulas (`app/service/jb/CaixaResumo.php`): `total_liquido = total_vendido - t
 `saldo_liquido = total_liquido - total_premios_pagos` — a comissão **não** é descontada do saldo,
 vem à parte em `total_comissao`.
 
-Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma prêmios **pagos** no período
-(`mov_jb_sorteio.pago_em`; pagamentos antigos, sem data, pela data da venda — mesma regra da Coleta e do
-Geral Financeiro do painel; conta mesmo se o bilhete foi cancelado depois); `por_extracao` e
+Regras: `total_comissao` ignora bilhetes cancelados; `total_premios_pagos` soma os prêmios que **o próprio vendedor
+pagou** no período (`mov_jb_sorteio.pago_usuario_id` e `pago_em`; sem data, pela data da venda — mesma regra da
+Coleta e dos relatórios Geral Financeiro e Geral Caixa JB do painel; conta mesmo se o bilhete foi cancelado
+depois). Desde 2026-12-26 o prêmio que a banca pagou pelo painel, ou o histórico sem pagador, não entra; `por_extracao` e
 `por_modalidade` só contam bilhetes ativos.
 
 ### `ColetaRestService`
@@ -179,7 +180,8 @@ lançamento já usada com outros dados`. Chave de lançamento excluído responde
 foi registrado e depois excluído; confira em Lançamentos do dia`. Lançamentos e exclusões no mesmo
 ponto são serializados (`pg_advisory_xact_lock`).
 
-Saldo (por ponto): `a recolher = Σ(total do bilhete - comissão)` dos bilhetes ativos `- prêmios pagos`;
+Saldo (por ponto): `a recolher = Σ(total do bilhete - comissão)` dos bilhetes ativos `- prêmios que o ponto pagou`
+(o que a banca pagou pelo painel não entra, desde 2026-12-26);
 `saldo_atual = a recolher - (coletas - pagamentos)` de `saldo_desde` (inclusive; `null` = todo o
 histórico) até o **fim da `data` pedida** (consultar um dia passado mostra o saldo daquele dia);
 `saldo_dia`/`acertado_dia` só da data. Prêmio conta pela data do pagamento (`pago_em`; sem data, pela venda). Somas em centavos. Positivo = o ponto deve ao coletor (sugere coleta); negativo = o coletor deve ao ponto
@@ -205,7 +207,8 @@ O dia é sempre hoje em America/Sao_Paulo (data do servidor).
 
 Efeito: com o dia fechado, `BilheteRestService::registrar` responde 422 `Dia fechado. Novas vendas
 só a partir do próximo dia.` A trava é por vendedor e por data: o dia seguinte abre sozinho e não há
-"reabrir" pela API. O cancelamento de bilhete do dia fechado também é recusado (ver `BilheteRestService::cancelar`).
+"reabrir" pela API. No painel, Master e Administrador reabrem o dia de hoje com motivo (`FechamentoReabertura`, desde
+2026-12-26): `situacao` volta a `fechado: false` e um novo `fechar` grava outro `resumo`. O cancelamento de bilhete do dia fechado também é recusado (ver `BilheteRestService::cancelar`).
 
 Concorrência (`app/service/jb/FechamentoDia.php`): venda e fechamento do mesmo vendedor são
 serializados por advisory lock de transação (venda compartilhado, fechamento exclusivo). Uma venda
@@ -657,7 +660,9 @@ Pagamento de bilhete premiado, só pelo vendedor que vendeu. Regra em
 - `situacao` — `{ bilhete_id }`. Resposta `{ jb_id, bilhete_numero, string_autorizacao, cancelado,
   itens[], total_a_pagar, pode_pagar, motivo, versao_pagamento }`. Item: `{ jb_sorteio_id, data_sorteio,
   extracao_descricao, modalidade_apresentacao, palpites[], sorteado_colocacao, sorteado_valor, pago
-  ('S'|'N'), pago_em ('AAAA-MM-DD HH:MM:SS' ou null), prazo_ate ('AAAA-MM-DD'), expirado }`.
+  ('S'|'N'), pago_em ('AAAA-MM-DD HH:MM:SS' ou null), prazo_ate ('AAAA-MM-DD'), expirado,
+  aguarda_encerramento }`. `aguarda_encerramento` (bool, desde 2026-12-26): premiado cujo sorteio ainda não foi
+  encerrado; fica fora de `total_a_pagar` e é pago numa consulta posterior. Instantâneo nunca aguarda.
   `motivo` é `null` quando há o que pagar; senão a mesma mensagem que `pagar` devolveria.
   `versao_pagamento` é um hash opaco (64 hex) do que seria pago agora (vendedor, bilhete, IDs dos
   itens a pagar e valores exatos); `null` quando `pode_pagar` é `false`. O app a devolve em `pagar`
@@ -665,11 +670,12 @@ Pagamento de bilhete premiado, só pelo vendedor que vendeu. Regra em
   `motivo: "Vendedor sem permissão para pagar prêmios"`, antes de qualquer outro motivo. No `pagar`
   a permissão vale para pagamento novo: o reenvio de uma chave já paga devolve o comprovante.
 - `pagar` — `{ bilhete_id, chave_idempotencia, versao_pagamento }` (8–64 caracteres, letras, dígitos e `-`; gerada
-  pelo app por tentativa). Paga todos os itens premiados, não pagos e no prazo
+  pelo app por tentativa). Paga todos os itens premiados, não pagos, de sorteio encerrado e no prazo
   (`cfg_parametros.dias_prazo_premio`, padrão 6, contado da data do sorteio). Resposta
   `{ jb_id, bilhete_numero, string_autorizacao, vendedor_nome, itens[], total_pago, pago_em,
-  reenvio }`; item sem `pago`/`pago_em`/`prazo_ate`/`expirado`. Reenvio com a mesma chave devolve o
-  mesmo comprovante com `reenvio: true`.
+  reenvio }`; item sem `pago`/`pago_em`/`prazo_ate`/`expirado`/`aguarda_encerramento`. Reenvio com a mesma chave devolve o
+  mesmo comprovante com `reenvio: true`. Valor e data são os do pagamento; `vendedor_nome` e
+  `extracao_descricao` vêm do cadastro atual (decisão de 2026-12-26, B66).
 
 **Versão de pagamento (CR-04).** `pagar` só liquida se `versao_pagamento` ainda for a atual,
 conferida sob as mesmas travas e antes do `UPDATE` (depois de permissão, dia fechado e prazo). Se
@@ -706,12 +712,13 @@ nesse meio-tempo recusa o pagamento novo; o reenvio de um pagamento já feito de
 Erros 422: `bilhete_id é obrigatório`, `chave_idempotencia é obrigatória`,
 `chave_idempotencia inválida`, `Vendedor sem permissão para pagar prêmios`, `Bilhete não encontrado` (inclui bilhete de outro vendedor),
 `Bilhete cancelado`, `Bilhete não premiado`, `Prazo de pagamento expirado em DD/MM/AAAA`,
+`Prêmio só pode ser pago depois do encerramento do sorteio` (só há item premiado de sorteio ainda aberto),
 `Prêmio já pago em DD/MM/AAAA HH:MM` (ou `Prêmio já pago` em pagamentos antigos sem data),
 `Prêmio alterado, consulte novamente` (a `versao_pagamento` enviada não é mais a atual, ou o
 `UPDATE` não encontrou todos os itens elegíveis; o app deve chamar `situacao` de novo e reconfirmar),
 `versao_pagamento inválida` (valor que não é texto, como `false` ou número: nunca é tratado como
 ausente), `versao_pagamento é obrigatória. Atualize o aplicativo e consulte o bilhete novamente`, `Dia fechado. Pagamentos só a partir do próximo dia.` (o vendedor já fechou o dia e o
-pagamento entraria no caixa de hoje; reenvio com a mesma chave continua devolvendo o comprovante).
+pagamento entraria no caixa de hoje; no painel vale também o dia fechado do vendedor do usuário que paga; reenvio com a mesma chave continua devolvendo o comprovante).
 
 Prêmio vencido não é pago, mas o bilhete **não** é cancelado (`cancelado` continua `N`): cancelar
 tiraria a venda do caixa. O prêmio pago entra no caixa e na coleta do dia do pagamento (`pago_em`).

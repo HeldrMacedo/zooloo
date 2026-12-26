@@ -168,7 +168,9 @@ prêmio pago e log). Quem apura os ganhadores são as triggers de `mov_sorteio`.
   obrigatório. Mudar os números reapura os ganhadores; o sorteio continua encerrado.
 - **Prêmio pago trava os números:** com algum prêmio do sorteio já pago
   (`mov_jb_sorteio.sorteado_pago = 'S'`), trocar, limpar e corrigir são recusados, com o sorteio aberto
-  ou encerrado. O pagamento é possível antes de encerrar.
+  ou encerrado. Prêmio só é pago com o sorteio encerrado (ver
+  "Caixa e prêmio pago"), então aberto com prêmio pago é só histórico. Não há estorno: resultado errado
+  descoberto depois do pagamento exige intervenção no banco (Helder Macedo, 2026-12-26, B56).
 - **Log:** lançar, limpar, encerrar e corrigir gravam em `system_change_log` (`operation` =
   `Resultado`, `columnname` = a ação, `pkvalue` = `sorteio_id`, números em `oldvalue`/`newvalue`; na
   correção o motivo vai no `newvalue`).
@@ -295,6 +297,28 @@ aplicam ao app. Regra em `app/service/jb/PosVenda.php` e `PagamentoPremio.php`.
   `limite_venda` ou tirar `pode_pagar` atinge também a venda que ainda espera sua vez e o pagamento que
   ainda espera o bilhete. Passada essa espera, o cadastro fica travado e quem o salva aguarda a venda ou o
   pagamento terminar.
+
+## Caixa e prêmio pago
+
+Decisões de Helder Macedo em 2026-12-26 (B34, B41, B13, B56, B66). Valem para `CaixaResumo`, `Coleta`,
+`GeralFinanceiroList` e `GeralCaixaJbList`, que usam a mesma regra de pagador (`PagamentoPremio::SQL_PAGADOR`).
+
+- **Quem pagou:** o prêmio sai do caixa do vendedor do usuário que pagou (`pago_usuario_id`). Pago pelo painel
+  por quem não é vendedor, ou sem pagador (histórico), é da `BANCA` e **não** reduz o caixa nem o saldo de coleta
+  do vendedor do bilhete.
+- **Quando:** na data do pagamento (`pago_em`); sem data, na da venda. Bilhete cancelado depois também conta: o
+  dinheiro saiu.
+- **`GeralCaixaJbList`:** "Prêmio pago por" escolhe a data do pagamento (padrão) ou a da venda (o que já foi pago
+  dos bilhetes vendidos no período). Vendas e "Valor Prêmio" são sempre pela data da venda e na linha de quem
+  vendeu; por isso "Diferença" (prêmio − pago) pode ser negativa numa linha.
+- **Diferenças que sobram:** os relatórios do painel têm a linha `BANCA`, que não existe no caixa nem na coleta;
+  com filtro de área, o painel usa a área do bilhete, e o caixa soma tudo que o vendedor pagou. O saldo do
+  `CaixaResumo` não desconta comissão; o da Coleta desconta.
+- **Sorteio encerrado:** prêmio só é pago depois do encerramento, no app e no painel; instantâneo é exceção.
+- **Dia fechado:** recusa o pagamento se o vendedor do bilhete ou o de quem paga fechou o dia. Master e
+  Administrador reabrem o dia de hoje em Vendedores › Reabrir dia, com motivo; o resumo anterior fica em
+  `system_change_log` (`tablename` = `mov_fechamento_dia`). Dias passados não reabrem.
+- **Comprovante:** no reenvio, valor e data são os do pagamento; nome do vendedor e extração seguem o cadastro atual.
 
 ## Venda antecipada
 

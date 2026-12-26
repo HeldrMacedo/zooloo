@@ -15,12 +15,15 @@ use Adianti\Widget\Datagrid\TDataGrid;
 use Adianti\Widget\Datagrid\TDataGridAction;
 use Adianti\Widget\Datagrid\TDataGridColumn;
 use Adianti\Widget\Datagrid\TPageNavigation;
+use Adianti\Widget\Dialog\TInputDialog;
 use Adianti\Widget\Dialog\TMessage;
 use Adianti\Widget\Form\TButton;
 use Adianti\Widget\Form\TCombo;
 use Adianti\Widget\Form\TEntry;
 use Adianti\Widget\Form\TForm;
+use Adianti\Widget\Form\THidden;
 use Adianti\Widget\Form\TLabel;
+use Adianti\Widget\Form\TText;
 use Adianti\Widget\Util\TDropDown;
 use Adianti\Widget\Util\TXMLBreadCrumb;
 use Adianti\Widget\Wrapper\TDBCombo;
@@ -222,6 +225,17 @@ class VendedorList extends TStandardList
         $action_onoff->setField('vendedor_id');
         $this->datagrid->addAction($action_onoff);
 
+        if (FechamentoReabertura::permitida()) {
+            $fechados = FechamentoReabertura::fechadosHoje();
+            $action_reabrir = new TDataGridAction([$this, 'onReabrirDia']);
+            $action_reabrir->setButtonClass('btn btn-default');
+            $action_reabrir->setLabel('Reabrir dia');
+            $action_reabrir->setImage('fa:lock-open green');
+            $action_reabrir->setField('vendedor_id');
+            $action_reabrir->setDisplayCondition(fn ($v) => in_array((int) $v->vendedor_id, $fechados, true));
+            $this->datagrid->addAction($action_reabrir);
+        }
+
         $this->datagrid->createModel();
 
         $this->pageNavigation = new TPageNavigation;
@@ -364,6 +378,52 @@ class VendedorList extends TStandardList
         {
             new TMessage('error', $e->getMessage());
             TTransaction::rollback();
+        }
+    }
+
+    /** Pede o motivo; a regra está em FechamentoReabertura. */
+    public static function onReabrirDia($param)
+    {
+        try
+        {
+            FechamentoReabertura::exigirPermissao();
+            TTransaction::open('permission');
+            $id = (int) ($param['vendedor_id'] ?? 0);
+            $fechamento = FechamentoDia::buscar(TTransaction::get(), $id, date('Y-m-d'));
+            TTransaction::close();
+            if ($fechamento === null) throw new BusinessException('O dia de hoje não está fechado para este vendedor.');
+
+            $vendedor_id = new THidden('vendedor_id');
+            $vendedor_id->setValue($id);
+            $fechado_em = new THidden('fechado_em');
+            $fechado_em->setValue($fechamento['fechado_em']);
+            $motivo = new TText('motivo');
+            $motivo->setSize('100%', 60);
+
+            $form = new BootstrapFormBuilder('form_reabrir_dia');
+            $form->addFields([$vendedor_id, $fechado_em]);
+            $form->addFields([new TLabel('Motivo:')], [$motivo]);
+            $form->addAction('Reabrir', new TAction([__CLASS__, 'onConfirmReabrirDia']), 'fa:lock-open green');
+            new TInputDialog('Reabrir o dia de hoje', $form);
+        }
+        catch (Exception $e)
+        {
+            TTransaction::rollback();
+            new TMessage('error', $e->getMessage());
+        }
+    }
+
+    public static function onConfirmReabrirDia($param)
+    {
+        try
+        {
+            FechamentoReabertura::reabrir((int) ($param['vendedor_id'] ?? 0), $param['motivo'] ?? null, $param['fechado_em'] ?? null);
+            new TMessage('info', 'Dia reaberto. O vendedor já pode vender e pagar prêmios.');
+            AdiantiCoreApplication::loadPage(__CLASS__, 'onReload');
+        }
+        catch (Exception $e)
+        {
+            new TMessage('error', $e->getMessage());
         }
     }
 

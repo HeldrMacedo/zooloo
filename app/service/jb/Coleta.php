@@ -115,16 +115,17 @@ final class Coleta
         $vendas = self::porVendedor($stmtVendas->fetchAll(PDO::FETCH_ASSOC));
 
         // Prêmio conta no dia em que foi pago (`pago_em`); pagamentos antigos, sem data, pela data
-        // da venda. Mesmo critério do CaixaResumo.
+        // da venda. Só o que o próprio ponto pagou. Mesmo critério do CaixaResumo.
         $stmtPremios = $conn->prepare(
-            "SELECT jb.vendedor_id,
-                    COALESCE(SUM(jsp.sorteado_valor_pago), 0) AS total,
-                    COALESCE(SUM(jsp.sorteado_valor_pago) FILTER (WHERE COALESCE(jsp.pago_em, jb.data_hora) >= :di), 0) AS dia
-             FROM mov_jb_sorteio jsp JOIN mov_jb jb ON jb.jb_id = jsp.jb_id
-             WHERE jb.vendedor_id = ANY(:ids::int[]) AND jsp.sorteado_pago = 'S'
-               AND jb.data_hora < :df
-               AND COALESCE(jsp.pago_em, jb.data_hora) >= :ini AND COALESCE(jsp.pago_em, jb.data_hora) < :df
-             GROUP BY jb.vendedor_id"
+            "SELECT pag.vendedor_id,
+                    COALESCE(SUM(js.sorteado_valor_pago), 0) AS total,
+                    COALESCE(SUM(js.sorteado_valor_pago) FILTER (WHERE COALESCE(js.pago_em, jb.data_hora) >= :di), 0) AS dia
+             FROM mov_jb_sorteio js JOIN mov_jb jb ON jb.jb_id = js.jb_id
+             " . PagamentoPremio::SQL_PAGADOR . "
+             WHERE js.pago_usuario_id IN (SELECT usuario_id FROM cad_vendedor WHERE vendedor_id = ANY(:ids::int[]))
+               AND pag.vendedor_id = ANY(:ids::int[]) AND js.sorteado_pago = 'S'
+               AND COALESCE(js.pago_em, jb.data_hora) >= :ini AND COALESCE(js.pago_em, jb.data_hora) < :df
+             GROUP BY pag.vendedor_id"
         );
         $stmtPremios->execute($periodo);
         $premios = self::porVendedor($stmtPremios->fetchAll(PDO::FETCH_ASSOC));

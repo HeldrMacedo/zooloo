@@ -35,9 +35,8 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
 
-Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento, integridade do resultado e identidade do vendedor concluídos em 23/12. P0 encerrados no backend; seguir pelos P1. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
+Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento, integridade do resultado e identidade do vendedor concluídos em 23/12. P0 e P1 encerrados no backend; seguir pelos P2. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
 
-- **P1** [Caixa, prêmios pagos e fechamento](active/2026-12-22-dt-financeiro.md) — B34, B41, B13, B56, B66
 - **P2** [Saldos de coleta e consulta no painel](active/2026-12-22-dt-coleta.md) — B64, B65
 - **P2** [Contenção de vendas e geração de IDs](active/2026-12-22-dt-desempenho.md) — B19, B68, B69
 - **P2** [Retirada segura de estruturas sem uso](active/2026-12-22-dt-limpeza-banco.md) — B08, B09, B10, B11, B52
@@ -50,6 +49,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-financeiro](completed/2026-12-22-dt-financeiro.md) — B34/B41: prêmio pago sai do caixa de quem pagou, nos quatro
+  cálculos; B13: reabrir o dia no painel; B56: prêmio só com sorteio encerrado, sem estorno; B66: comprovante segue o
+  cadastro (migration `mov_jb_sorteio_pagador_idx`)
 - [2026-12-22-dt-painel](completed/2026-12-22-dt-painel.md) — B06: ação "Avançado" do vendedor retirada; B07: filtro
   de área do gerente testado com duas áreas; B17: extração exige cálculo cadastrado, padrão 1; B60: versão do app
   de 1 a 2147483647, com espaços ignorados

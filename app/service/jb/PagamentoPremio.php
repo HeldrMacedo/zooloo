@@ -14,6 +14,19 @@ class PagamentoPremio
     public const SEM_PERMISSAO = 'Vendedor sem permissão para pagar prêmios';
     public const NAO_PREMIADO = 'Bilhete não premiado';
     public const PREMIO_ALTERADO = 'Prêmio alterado, consulte novamente';
+    public const AGUARDA_ENCERRAMENTO = 'Prêmio só pode ser pago depois do encerramento do sorteio';
+
+    /**
+     * Quem pagou o item (`pag.vendedor_id`, `pag.nome`); NULL = a banca (painel ou histórico sem
+     * pagador). Fragmento único dos quatro cálculos de caixa: espera `js` (mov_jb_sorteio) e `jb`
+     * (mov_jb). usuario_id não é único em cad_vendedor: um pagador só por pagamento (o dono do bilhete, se
+     * o usuário for dele; senão o menor id), para o valor nunca contar em dois vendedores.
+     */
+    public const SQL_PAGADOR = "LEFT JOIN LATERAL (
+                        SELECT p.vendedor_id, p.nome FROM cad_vendedor p WHERE p.usuario_id = js.pago_usuario_id
+                        ORDER BY (p.vendedor_id = jb.vendedor_id) DESC, p.vendedor_id LIMIT 1
+                    ) pag ON TRUE";
+
     public const VERSAO_OBRIGATORIA = 'versao_pagamento é obrigatória. Atualize o aplicativo e consulte o bilhete novamente';
 
     public static function validarChave($valor): string
@@ -53,8 +66,8 @@ class PagamentoPremio
         if ($cancelado === 'S') return 'Bilhete cancelado';
         if (empty($itens)) return self::NAO_PREMIADO;
 
-        $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
-        if (!empty($a_pagar)) return null;
+        if (!empty(self::aPagar($itens))) return null;
+        if (array_filter($itens, fn ($i) => !empty($i['aguarda_encerramento']))) return self::AGUARDA_ENCERRAMENTO;
 
         $vencidos = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && $i['expirado']);
         if (!empty($vencidos))
@@ -66,6 +79,12 @@ class PagamentoPremio
         $datas = array_filter(array_column($itens, 'pago_em'));
         if (empty($datas)) return 'Prêmio já pago';
         return 'Prêmio já pago em ' . (new DateTimeImmutable(max($datas)))->format('d/m/Y H:i');
+    }
+
+    /** Não pagos, no prazo e de sorteio já encerrado. */
+    private static function aPagar(array $itens): array
+    {
+        return array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado'] && empty($i['aguarda_encerramento']));
     }
 
     /**
@@ -105,7 +124,7 @@ class PagamentoPremio
         $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), $hoje);
         $motivo = self::motivo($jb['cancelado'], $itens, $pode_pagar);
         if ($motivo === null && FechamentoDia::diaFechado($conn, $vendedor_id, $hoje)) $motivo = self::DIA_FECHADO;
-        $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
+        $a_pagar = self::aPagar($itens);
 
         return [
             'jb_id'              => (int) $jb['jb_id'],
@@ -154,12 +173,18 @@ class PagamentoPremio
         $versao = self::validarVersao($versao);
         if ($exigir_permissao) self::exigirPermissao($conn, $vendedor_id, $usuario_id);
 
-        // O pagamento entra no caixa do dia (`pago_em`): mesmo lock e mesma trava da venda, para não
-        // mudar um dia já fechado. Ver FechamentoDia.
-        FechamentoDia::travarVenda($conn, $vendedor_id);
-        if (FechamentoDia::diaFechado($conn, $vendedor_id, substr($agora, 0, 10)))
+        // O pagamento entra no caixa do dia (`pago_em`) de quem paga: mesmo lock e mesma trava da venda,
+        // para não mudar um dia já fechado. Ver FechamentoDia. Em ordem de id, para dois pagamentos
+        // cruzados não se travarem com um fechamento no meio.
+        $caixas = array_unique([$vendedor_id, self::vendedorPagador($conn, $vendedor_id, $usuario_id) ?? $vendedor_id]);
+        sort($caixas);
+        foreach ($caixas as $caixa) FechamentoDia::travarVenda($conn, $caixa);
+        foreach ($caixas as $caixa)
         {
-            throw new BusinessException(self::DIA_FECHADO);
+            if (FechamentoDia::diaFechado($conn, $caixa, substr($agora, 0, 10)))
+            {
+                throw new BusinessException(self::DIA_FECHADO);
+            }
         }
 
         // Espera uma correção de resultado em andamento antes de ler os ganhadores. Mesma ordem de
@@ -173,7 +198,7 @@ class PagamentoPremio
         if ($motivo === self::NAO_PREMIADO && $versao !== null) $motivo = self::PREMIO_ALTERADO;
         if ($motivo !== null) throw new BusinessException($motivo);
 
-        $a_pagar = array_filter($itens, fn ($i) => $i['pago'] !== 'S' && !$i['expirado']);
+        $a_pagar = self::aPagar($itens);
         if ($versao === null)
         {
             if ($exigir ?? self::exigeVersao()) throw new BusinessException(self::VERSAO_OBRIGATORIA);
@@ -203,6 +228,18 @@ class PagamentoPremio
         }
 
         return self::comprovante($conn, $jb, $chave, false);
+    }
+
+    /** Vendedor em cujo caixa o pagamento cai (mesma regra do SQL_PAGADOR); null = banca. */
+    private static function vendedorPagador(PDO $conn, int $vendedor_id, int $usuario_id): ?int
+    {
+        $stmt = $conn->prepare(
+            'SELECT vendedor_id FROM cad_vendedor WHERE usuario_id = :usuario
+              ORDER BY (vendedor_id = :vid) DESC, vendedor_id LIMIT 1'
+        );
+        $stmt->execute([':usuario' => $usuario_id, ':vid' => $vendedor_id]);
+        $id = $stmt->fetchColumn();
+        return $id === false ? null : (int) $id;
     }
 
     /** `FOR SHARE`: uma revogação ou vale para este pagamento ou espera o commit dele. */
@@ -238,12 +275,15 @@ class PagamentoPremio
         );
         return array_map(function ($i) use ($dias, $hoje) {
             $prazo_ate = self::prazoAte($i['data_sorteio'], $dias);
-            $i = array_diff_key($i, ['sorteado_valor_pago' => 0]);
+            $em_aberto = $i['sorteado_pago'] !== 'S' && !$i['encerrado'];
+            $i = array_diff_key($i, ['sorteado_valor_pago' => 0, 'encerrado' => 0]);
+            $expirado = $i['sorteado_pago'] !== 'S' && $hoje > $prazo_ate;
             return $i + [
                 'pago'      => $i['sorteado_pago'],
                 'pago_em'   => $i['pago_em'],
                 'prazo_ate' => $prazo_ate,
-                'expirado'  => $i['sorteado_pago'] !== 'S' && $hoje > $prazo_ate,
+                'expirado'  => $expirado,
+                'aguarda_encerramento' => $em_aberto && !$expirado,
             ];
         }, $itens);
     }
@@ -259,7 +299,7 @@ class PagamentoPremio
         $pago_em = $itens[0]['pago_em'] ?? null;
         $itens = array_map(function ($i) {
             $i['sorteado_valor'] = $i['sorteado_valor_pago'] ?? $i['sorteado_valor'];
-            return array_diff_key($i, ['sorteado_pago' => 0, 'pago_em' => 0, 'sorteado_valor_pago' => 0]);
+            return array_diff_key($i, ['sorteado_pago' => 0, 'pago_em' => 0, 'sorteado_valor_pago' => 0, 'encerrado' => 0]);
         }, $itens);
 
         return [
@@ -281,6 +321,7 @@ class PagamentoPremio
                     COALESCE(e.descricao_mobile, e.descricao) AS extracao_descricao,
                     m.apresentacao AS modalidade_apresentacao, js.palpites, js.sorteado_colocacao,
                     js.sorteado_valor, js.sorteado_valor_pago, js.sorteado_pago,
+                    (ms.situacao = 'F' OR e.extracao_instantanea = 'S') AS encerrado,
                     to_char(js.pago_em, 'YYYY-MM-DD HH24:MI:SS') AS pago_em
                FROM mov_jb_sorteio js
                JOIN mov_sorteio ms ON ms.sorteio_id = js.sorteio_id
@@ -301,6 +342,7 @@ class PagamentoPremio
             'sorteado_valor_pago'     => $i['sorteado_valor_pago'] === null ? null : Dinheiro::de($i['sorteado_valor_pago'])->paraFloat(),
             'sorteado_pago'           => $i['sorteado_pago'],
             'pago_em'                 => $i['pago_em'],
+            'encerrado'               => (bool) $i['encerrado'],
         ], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 

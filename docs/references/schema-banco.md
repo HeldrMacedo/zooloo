@@ -374,3 +374,6 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   Só `BilheteRestService::repetir` lê; os valores oficiais continuam em `valor_palpites` e `total_sorteio`.
   Idempotente; aplicada em `applications` e `teste` em 2026-12-25. **Rodar na publicação antes do código**,
   senão toda venda falha (coluna inexistente).
+- `app/migrations/2026-12-26_mov_jb_sorteio_pagador_idx.sql` — B41: índice parcial `idx_mov_jb_sorteio_pagador`
+  (`pago_usuario_id, pago_em`, só pagos), porque caixa e coleta passaram a filtrar por quem pagou. `CONCURRENTLY`: rodar
+  fora de transação. Idempotente; aplicada em `applications` e `teste` em 2026-12-26.

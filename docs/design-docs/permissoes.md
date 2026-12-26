@@ -75,6 +75,8 @@ O Adianti não sabe de quem é cada registro. O escopo do Gerente é:
   perde só o grupo Gerente.
 - **Vendedor não é excluído**, nem pelo Administrador: o histórico alimenta os relatórios.
   `VendedorList` bloqueia `onDelete` e os `Delete` herdados; para tirar o acesso, desativar.
+- **Reabrir o dia** (`VendedorList` › Reabrir dia, `FechamentoReabertura`): só Master e Administrador; o gerente
+  não vê a ação e a chamada direta é recusada.
 - Usuário no grupo Gerente sem `cad_coletor` ativo vê nada, nunca tudo.
 - Recalculado a cada requisição (cache só da requisição): mudar as áreas vale na hora, sem relogin.
 - A carteira da coleta no app (`Coleta::pontos`) usa a mesma regra.

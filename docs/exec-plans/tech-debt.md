@@ -17,11 +17,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   depois de conferir que também está vazia em produção. O seed `applications.sql` ainda traz os
   `system_program` 80 e 81 (`AreaComissaoModalidade*`); tirar no próximo dump.
 
-- [ ] [B13](active/2026-12-22-dt-financeiro.md) **Fechamento do dia (`mov_fechamento_dia`):** bloqueia venda e cancelamento de bilhete do dia
-      fechado (`PosVenda::motivoNaoCancela`), mas não há como reabrir o dia sem SQL. Decidir com o
-      negócio: tela no painel Adianti para reabrir? (o legado reabria por nova autenticação / primeiro
-      login do dia seguinte).
-
 - [ ] [B19](active/2026-12-22-dt-desempenho.md) **Lock global das vendas instantâneas** (`pg_advisory_xact_lock` em
       `func_sorteio_milhar_instanaea`) serializa todas as vendas instantâneas da banca para a
       soma diária da trava não correr. Revisar se o volume crescer (lock por jogo, por exemplo).
@@ -42,10 +37,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] B91 **Lista de modalidades de JB quebra com limite vazio** (visto em teste, 2026-12-24): `ModalidadeList` chama
   `number_format` sem tratar vazio em Limite Palpite e Limite Descarga, e o `ModalidadeForm` grava os dois como nulos
   se não forem preenchidos. Nenhuma linha assim no banco de dev. Mostrar `N/A`, como nas outras colunas.
-- [ ] [B34](active/2026-12-22-dt-financeiro.md) **`GeralCaixaJbList` ainda conta prêmio pago pela data da venda.** `CaixaResumo`,
-  `Coleta` (app) e `GeralFinanceiroList` já contam pela data do pagamento, mas
-  `GeralCaixaJbList` filtra pela venda. Com prazo de 6 dias a diferença é
-  pequena; alinhar quando esses relatórios forem revistos. Origem: plano 2026-12-04-pagamento-premio.
 
 - [ ] B72 **Rotacionar `APP_SEED` e `REST_KEY` no ambiente publicado** (B02, 2026-12-23). O código já exige
       as variáveis, mas os valores antigos estão no histórico do git. Seguir
@@ -103,12 +94,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] B83 **Recusas de corrida não conferidas no aparelho** (B70/B67/B71, 2026-12-23): o backend foi testado por
       REST e pelo painel. Falta conferir no app, com um vendedor do próprio terminal, que o sorteio com
       resultado lançado some da lista e que as recusas de venda e de pagamento aparecem legíveis.
-- [ ] [B41](active/2026-12-22-dt-financeiro.md) **Pagamento sem `pago_em` (histórico) conta no dia da venda (CR-12, 2026-12-21).** Vale para
-      `CaixaResumo`, `Coleta` e `GeralFinanceiroList` (que antes o omitia, como o legado). O legado
-      Java não conta esses pagamentos; sem pagador conhecido, o painel os mostra na linha `BANCA`.
-      Pagamento de bilhete cancelado depois também conta (o dinheiro saiu). `GeralCaixaJbList` segue
-      por data da venda e **exclui** bilhete cancelado (inclusive o prêmio já pago dele); por isso difere
-      do Geral Financeiro nos prêmios pagos de dias anteriores e nos de bilhete cancelado depois.
 
 ## Docs e código divergentes
 
@@ -142,10 +127,6 @@ Não mudam sem resposta do negócio.
   depois do login). Adiado em 2026-11-30 até o negócio confirmar o uso: nem o `jb` nem o allsystem
   têm tabela de circular. Se voltar: `cad_circular` (título, mensagem, vigência, área opcional) +
   leitura por usuário, CRUD no painel e endpoints `pendentes`/`marcarLida`.
-- [ ] [B56](active/2026-12-22-dt-financeiro.md) **Desfazer pagamento ao corrigir sorteio:** `ResultadoGravacao` recusa mudar o resultado com
-      prêmio já pago (decisão de 2026-12-07; vale também para sorteio aberto). Resultado errado
-      descoberto depois do primeiro pagamento ainda exige SQL. Falta definir com o negócio o estorno
-      (caixa do dia, coleta) e se o prêmio deveria ser pago só com o sorteio encerrado.
 - [ ] [B64](active/2026-12-22-dt-coleta.md) Coleta (`Coleta.php`): (a) `mov_caixa.anterior` é sempre 0 (trigger herdada do legado busca o
       "último caixa" na mesma data; o saldo da Coleta não usa esse campo); (b) pontos inativos saem
       da carteira mesmo com saldo a recolher; (c) `saldos` agrega `mov_jb` desde
@@ -156,10 +137,6 @@ Não mudam sem resposta do negócio.
       existem via `ColetaRestService` (app). O allsystem não tem coleta (veio do app legado
       `Cobranca.svc`), então não há tela de referência; reaproveitar `Coleta::saldos`/`lancamentos`
       numa listagem em `app/control/relatorio/`.
-- [ ] [B66](active/2026-12-22-dt-financeiro.md) **Comprovante do reenvio não é imutável (B2/CR-04):** o reenvio por chave devolve o valor pago
-      original, mas nome do vendedor e descrição da extração vêm do cadastro atual (mudam se
-      editados). Se o negócio exigir comprovante imutável, gravar os dados do comprovante no
-      pagamento.
 - [ ] [B68](active/2026-12-22-dt-desempenho.md) **Vendas do mesmo vendedor entram em fila até o commit (B1/CR-01).** A trava
       `pg_advisory_xact_lock(70003, vendedor_id)` é pega depois do lock do fechamento e antes das
       validações (a releitura da chave e as regras valem para o estado já confirmado) e segurada até o
@@ -175,3 +152,8 @@ Não mudam sem resposta do negócio.
       vendedor criado pelo painel reimprime bilhete premiado. `pode_reimprimir_outro` e as duas `_outro` também não
       têm campo (só vão no login do app). O legado edita `sort_pago`, `sort_pago_outro` e `outro` no diálogo
       "Avançado". Definir com o negócio quais entram em `VendedorForm` e quem pode mudá-las.
+- [ ] B93 **Ações do painel sem token CSRF** (2026-12-26, revisão da dt-financeiro). Pagar prêmio, reabrir dia, cancelar
+      e corrigir resultado aceitam qualquer requisição com a sessão do usuário; só os formulários de perfil usam
+      `enableCSRFProtection`. Definir uma proteção única para o painel, não tela a tela.
+- [ ] B94 **Pagamento e reabertura não testados no aparelho** (2026-12-26). `AGUARDANDO ENCERRAMENTO` e o aviso de dia
+      reaberto só têm teste Jest; o app não estava instalado no aparelho conectado. Conferir na próxima homologação.
