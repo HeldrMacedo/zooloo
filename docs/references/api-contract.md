@@ -112,6 +112,7 @@ e nesta tabela. O app guarda uma cópia do mapa e dos métodos `public static`
 | `ColetaRestService` | `saldos`, `lancamentos`, `lancar`, `excluir` | em desenvolvimento (app: menu → Coleta, só coletor) |
 | `PagamentoRestService` | `meios`, `status` | sim (venda) |
 | `VendedorRestService` | `me` | sim (menu → Conta → Meu perfil); sem vendedor ativo = 422; `comissao` é `null` quando `exibe_comissao <> 'S'` (mesmo campo no `vendedor` do login) |
+| `CircularRestService` | `pendentes`, `marcarLida` | sim (home, depois do login e ao voltar para o app) |
 | `TerminalRestService` | `registrar` | não |
 | `VendasJbRestService` | `relVendasJb`, `getNsu`, `pegarDetalhesVendas`, `consultaVendasJb`, `buscarNsu`, `buscarDetalhes` | não; **fora da allowlist** (404) |
 | `AppVersaoRestService` | `info` | sim (público, sem Bearer) |
@@ -810,6 +811,22 @@ Erros 422: `data inválida. Use AAAA-MM-DD`, `Data não pode ser posterior a hoj
 Até 2026-12-03 o método aceitava `dias` e devolvia uma lista solta. Nenhum cliente usava. O grupo
 da milhar terminada em `00` saía errado (1 em vez de 25), e a data vinha do `CURRENT_DATE` em UTC.
 
+### `CircularRestService::pendentes` e `marcarLida`
+
+Avisos da banca ao vendedor (desde 2026-12-27). Regra em `app/service/jb/Circular.php`; params planos.
+
+- `pendentes` (sem params) → `{ circulares: [{ circular_id, titulo, mensagem, inicio, versao }] }`, do início mais antigo ao
+  mais novo. Só avisos ativos, vigentes (horário de São Paulo), da área atual do vendedor ou sem área, que o usuário ainda
+  não leu. `mensagem` é texto simples com `\n`; `inicio` é `AAAA-MM-DD HH:MM:SS`. Usuário sem vendedor ativo (coletor)
+  recebe a lista vazia.
+- `marcarLida` com `circular_id` e `versao` (a recebida em `pendentes`) → `{ circular_id, lida: true }`. Repetir devolve o
+  mesmo e mantém a primeira leitura. A leitura vale para o usuário em qualquer aparelho. Aviso vencido ou desativado depois
+  de exibido ainda aceita a leitura.
+- Erros 422: `Aviso não encontrado.` (inexistente, futuro ou de outra área), `O aviso mudou. Leia de novo.` (`versao` de
+  texto anterior: consultar `pendentes` outra vez), `Vendedor não encontrado`, `Usuário não autenticado`.
+
+Falha nestes métodos não mexe na sessão nem na venda. Testes: `tests/integration/circulares.test.php`.
+
 Testes de contrato: `tests/rest-endpoints-contract.test.php`, `tests/rest-services-validation.test.php`.
 
-Última verificação contra o código: 2026-12-04.
+Última verificação contra o código: 2026-12-04 (avisos: 2026-12-27).

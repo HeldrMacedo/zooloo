@@ -366,3 +366,17 @@ e para registrar a venda (`SorteioDisponibilidade`). No painel, mover um sorteio
 que a extração já tem outro aberto é bloqueado. Detalhes técnicos:
 [schema-banco.md](../references/schema-banco.md),
 [api-contract.md](../references/api-contract.md).
+
+## Avisos ao vendedor (circulares)
+
+Decidido pelo dono do produto em 2026-12-27 (B54). Não existe no allsystem nem no `jb`.
+
+- **Quem cria:** Master e Administrador, em Configurações › Avisos ao vendedor. Texto simples: título até 100 e mensagem até
+  1.000 caracteres.
+- **Quem recebe:** vendedor ativo, pela área atual. Aviso sem área vale para todas. Coletor sem cadastro de vendedor não recebe.
+- **Vigência:** início obrigatório e fim opcional, no horário de São Paulo. Sem fim, vale até ser desativado.
+- **Leitura:** uma por usuário, no botão "Li". "Depois" fecha, e o aviso volta no próximo login ou abertura do app. Nunca
+  bloqueia a venda.
+- **Aviso já lido** não muda de título, mensagem, área ou início, nem é excluído: só o fim muda, ou ele é desativado. Para
+  corrigir, criar outro.
+- O painel mostra a quantidade de leituras, não os nomes.

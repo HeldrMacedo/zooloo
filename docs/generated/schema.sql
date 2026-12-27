@@ -2459,6 +2459,45 @@ ALTER SEQUENCE public.cad_area_area_id_seq OWNED BY public.cad_area.area_id;
 
 
 --
+-- Name: cad_circular; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.cad_circular (
+    circular_id integer NOT NULL,
+    titulo character varying(100) NOT NULL,
+    mensagem character varying(1000) NOT NULL,
+    area_id integer,
+    inicio timestamp without time zone NOT NULL,
+    fim timestamp without time zone,
+    ativo character(1) DEFAULT 'S'::bpchar NOT NULL,
+    usuario_id integer NOT NULL,
+    criado_em timestamp without time zone NOT NULL,
+    CONSTRAINT cad_circular_ativo_check CHECK ((ativo = ANY (ARRAY['S'::bpchar, 'N'::bpchar]))),
+    CONSTRAINT ck_circular_vigencia CHECK (((fim IS NULL) OR (fim > inicio)))
+);
+
+
+--
+-- Name: cad_circular_circular_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.cad_circular_circular_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: cad_circular_circular_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.cad_circular_circular_id_seq OWNED BY public.cad_circular.circular_id;
+
+
+--
 -- Name: cad_coletor; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3594,6 +3633,17 @@ CREATE SEQUENCE public.mov_caixa_operacao_operacao_id_seq
 --
 
 ALTER SEQUENCE public.mov_caixa_operacao_operacao_id_seq OWNED BY public.mov_caixa_operacao.operacao_id;
+
+
+--
+-- Name: mov_circular_leitura; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mov_circular_leitura (
+    circular_id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    lido_em timestamp without time zone NOT NULL
+);
 
 
 --
@@ -4797,6 +4847,13 @@ ALTER TABLE ONLY public.cad_area ALTER COLUMN area_id SET DEFAULT nextval('publi
 
 
 --
+-- Name: cad_circular circular_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cad_circular ALTER COLUMN circular_id SET DEFAULT nextval('public.cad_circular_circular_id_seq'::regclass);
+
+
+--
 -- Name: cad_coletor coletor_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5035,6 +5092,14 @@ ALTER TABLE ONLY public.mov_sorteio ALTER COLUMN sorteio_id SET DEFAULT nextval(
 
 
 --
+-- Name: cad_circular cad_circular_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cad_circular
+    ADD CONSTRAINT cad_circular_pkey PRIMARY KEY (circular_id);
+
+
+--
 -- Name: cad_pessoas cad_pessoas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5072,6 +5137,14 @@ ALTER TABLE ONLY public.int_calculo_sorteio
 
 ALTER TABLE ONLY public.mob_auth_token
     ADD CONSTRAINT mob_auth_token_pkey PRIMARY KEY (jti);
+
+
+--
+-- Name: mov_circular_leitura mov_circular_leitura_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_circular_leitura
+    ADD CONSTRAINT mov_circular_leitura_pkey PRIMARY KEY (circular_id, usuario_id);
 
 
 --
@@ -6650,6 +6723,14 @@ CREATE TRIGGER trg_mv_sorteio_verifica_ganhadores_qui_sen AFTER INSERT OR UPDATE
 
 
 --
+-- Name: cad_circular cad_circular_area_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cad_circular
+    ADD CONSTRAINT cad_circular_area_id_fkey FOREIGN KEY (area_id) REFERENCES public.cad_area(area_id);
+
+
+--
 -- Name: cad_extracao cad_extracao_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7095,6 +7176,14 @@ ALTER TABLE ONLY public.cad_vendedor
 
 ALTER TABLE ONLY public.mov_caixa_lancamentos
     ADD CONSTRAINT mov_caixa_lancamentos_coletor_id_fkey FOREIGN KEY (coletor_id) REFERENCES public.cad_coletor(coletor_id) ON UPDATE CASCADE;
+
+
+--
+-- Name: mov_circular_leitura mov_circular_leitura_circular_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mov_circular_leitura
+    ADD CONSTRAINT mov_circular_leitura_circular_id_fkey FOREIGN KEY (circular_id) REFERENCES public.cad_circular(circular_id);
 
 
 --

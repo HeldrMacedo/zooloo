@@ -70,6 +70,8 @@ test('REST allowlist: endpoints usados pelo app passam', function () {
         ['FechamentoDiaRestService', 'fechar'],
         ['ColetaRestService', 'lancar'],
         ['VendedorRestService', 'me'],
+        ['CircularRestService', 'pendentes'],
+        ['CircularRestService', 'marcarLida'],
         ['TerminalRestService', 'registrar'],
     ];
     foreach ($permitidos as [$classe, $metodo]) {

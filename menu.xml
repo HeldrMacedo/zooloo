@@ -162,6 +162,10 @@
                 <icon>fas:money-bill fa-fw</icon>
                 <action>MeioPagamentoList</action>
             </menuitem>
+            <menuitem label="Avisos ao vendedor">
+                <icon>fas:bullhorn fa-fw</icon>
+                <action>CircularList</action>
+            </menuitem>
             <menuitem label="Usuários">
                 <icon>fas:users fa-fw</icon>
                 <action>UsuarioList</action>

@@ -37,6 +37,9 @@ return [
     'app/service/rest/PagamentoRestService.php',
     'app/control/pagamento/MeioPagamentoList.php',
     'app/control/pagamento/CobrancaPixList.php',
+    'app/service/jb/Circular.php',
+    'app/service/rest/CircularRestService.php',
+    'app/control/circular/CircularList.php',
 
     // Lote de 2026-12-23 (B43): telas e serviços que já passavam de 90% com as suítes.
     'app/control/ExtracaoDescarga/ExtracaoDescargaList.php',

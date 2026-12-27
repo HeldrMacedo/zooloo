@@ -28,6 +28,7 @@ class RestEndpoints
         'FechamentoDiaRestService' => ['situacao', 'fechar'],
         'ColetaRestService'        => ['saldos', 'lancamentos', 'lancar', 'excluir'],
         'VendedorRestService'      => ['me'],
+        'CircularRestService'      => ['pendentes', 'marcarLida'],
         'TerminalRestService'      => ['registrar'],
     ];
 

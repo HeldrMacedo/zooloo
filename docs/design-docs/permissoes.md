@@ -38,7 +38,8 @@ Modalidade (`VendedorModComissaoList`/`Form`, grupos 1 e 6) em
 `2026-12-07_vendedor_mod_comissao.sql`. Comissão e cotação são só de Master e Administrador.
 Relatórios › Coleta (`ColetaList`, grupos 1, 4 e 6) entrou em `2026-12-26_coleta_ponto_e_painel.sql`.
 Meios de pagamento (`MeioPagamentoList`) e Cobranças Pix (`CobrancaPixList`), grupos 1 e 6, entraram em
-`2026-12-26_meio_pagamento_pix.sql`. Marcar estorno também confere o perfil no servidor (`CobrancaPix::podeEstornar`).
+`2026-12-26_meio_pagamento_pix.sql`. Avisos ao vendedor (`CircularList`), grupos 1 e 6, entrou em
+`2026-12-27_circulares.sql`. Marcar estorno também confere o perfil no servidor (`CobrancaPix::podeEstornar`).
 
 ## Camada 2: métodos (`EscopoAcesso::metodoLiberado`)
 

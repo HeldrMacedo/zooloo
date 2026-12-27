@@ -11,6 +11,10 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       Rodar depois do código. A migration para sozinha se achar dados sem destino. Reversão em
       [schema-banco.md](../references/schema-banco.md).
 
+- [ ] B100 **Publicar os avisos ao vendedor (B54)** (2026-12-27). Ordem: `2026-12-27_circulares.sql`, código do painel, APK. Só rodou
+      em `applications` e `teste`. Depois do commit do backend, rodar `npm run rest:exportar` em `../app-zooloo`: até lá o
+      `rest:check` do app acusa `CircularRestService`.
+
 - [ ] B98 **Aposta instantânea sem saída segura as vendas da banca** (medido em 2026-12-26). Uma aposta que quase sempre ganha
       acima da trava (99 dezenas do 1º ao 5º) gasta os 100 sorteios de `func_sorteio_milhar_instanaea` e é recusada depois de
       ~8,5 s; as outras vendas instantâneas esperam. A cobertura total já é recusada no PHP. Opções: `qtd_max_palpites` menor no
@@ -100,10 +104,9 @@ Não mudam sem resposta do negócio.
 
 ## TODOs de produto
 
-- [ ] [B54](active/2026-12-22-dt-circulares.md) **Circulares/avisos ao vendedor** (o legado `CircularActivity` mostrava `{titulo, mensagem}`
-  depois do login). Adiado em 2026-11-30 até o negócio confirmar o uso: nem o `jb` nem o allsystem
-  têm tabela de circular. Se voltar: `cad_circular` (título, mensagem, vigência, área opcional) +
-  leitura por usuário, CRUD no painel e endpoints `pendentes`/`marcarLida`.
+- [ ] B101 **Meios de pagamento não mostra o bloqueio recém-salvo** (achado do B54, 2026-12-27, por leitura do código).
+      `MeioPagamentoList::show` carrega a grade antes de `parent::show()`, que executa `onSave`; a linha só aparece ao reabrir a
+      tela. Recarregar a grade no fim de `onSave`, como em `CircularList`.
 
 - [ ] B92 **Permissões de reimprimir bilhete premiado sem campo no painel** (achado do B06). `PosVenda` exige
       `pode_reimprimir_sort_pago` e `pode_reimprimir_sort_naopg`, que nascem `'N'` e só mudam por SQL: nenhum

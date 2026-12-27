@@ -35,9 +35,7 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
 
-Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento, integridade do resultado e identidade do vendedor concluídos em 23/12. P0 a P3 encerrados no backend; resta a decisão do B54. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
-
-- **Decisão** [Avisos ao vendedor](active/2026-12-22-dt-circulares.md) — B54
+Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento, integridade do resultado e identidade do vendedor concluídos em 23/12. P0 a P3 e a decisão do B54 encerrados no backend. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
 
 ### Outras frentes
 
@@ -45,6 +43,8 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-circulares](completed/2026-12-22-dt-circulares.md) — B54: avisos da banca ao vendedor, por área e vigência,
+  com leitura por usuário (migration `circulares`). Falta publicar: B100
 - [2026-12-22-dt-repositorio](completed/2026-12-22-dt-repositorio.md) — B49 a B51: configs e bancos SQLite do template,
   scripts manuais e `.idea/` fora do repo; B45: `.agents/skills/` é a fonte e `.claude/skills/` a cópia conferida por teste.
   Ativar/desativar Palpite Cotado voltou a funcionar

@@ -58,6 +58,7 @@
 - `cfg_meio_pagamento_bloqueio` — meio bloqueado por banca (sem área nem vendedor), área ou vendedor
 - `mov_jb_sorteio` / `mov_jb_sort_palpite` — detalhe do JB por sorteio
 - `mov_bilhetinho` / `mov_bilhetinho_sorteio` — bilhetinho
+- `cad_circular` / `mov_circular_leitura` — avisos da banca ao vendedor (área vazia = todas) e a leitura de cada usuário
 - `mov_caixa` / `mov_caixa_lancamentos` — caixa do vendedor
 
 ## Triggers importantes
@@ -397,6 +398,9 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   permissões (`GRANT`) próprias em `vw_sorteio`, refazê-las.
   **Reverter** (ensaiado numa cópia): as tabelas voltam com `pg_restore -L` só com as entradas delas; as colunas, com
   `ALTER TABLE ... ADD COLUMN` e `CREATE OR REPLACE VIEW vw_sorteio` com `limite_palpite` no fim. Voltar o banco antes do código.
+- `app/migrations/2026-12-27_circulares.sql` — B54: `cad_circular`, `mov_circular_leitura` e o programa `CircularList` para
+  Master e Administrador. Idempotente; aplicada em `applications` e `teste` em 2026-12-27. **Rodar na publicação antes do
+  código.** Quem está logado precisa entrar de novo para ver a tela. Área com aviso não pode ser excluída.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela
