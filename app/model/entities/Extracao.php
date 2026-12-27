@@ -40,6 +40,13 @@ class Extracao extends TRecord
      */
     public function onBeforeStore($object)
     {
+        // Quininha, Seninha e Lotinha gravam 0: a premiação delas não usa este campo.
+        // Inativa não vende: um cadastro antigo fora da faixa ainda pode ser desativado.
+        if ((int) $object->filtro_banca === 1 && ($object->ativo === 'S' || empty($object->extracao_id))
+            && filter_var($object->premiacao_maxima, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10]]) === false)
+        {
+            throw new BusinessException('Prêmio Máximo deve ser de 1 a 10.');
+        }
         if (!empty($object->extracao_id)) {
             TTransaction::get()->prepare(
                 "SELECT 1 FROM mov_sorteio WHERE extracao_id = :id AND situacao = 'A' ORDER BY sorteio_id FOR NO KEY UPDATE"

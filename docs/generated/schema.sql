@@ -1094,7 +1094,27 @@ begin
             premio_colocacao_10 = premio_colocacao_10 * cfg_palpite_cotado.cotacao/100 
     from cfg_palpite_cotado  
     where cfg_palpite_cotado.ativo = 'S' and MOV_JB_SORT_PALPITE.jb_sorteio_id = new.jb_sorteio_id and 
-          MOV_JB_SORT_PALPITE.palpite = cfg_palpite_cotado.palpite and MOV_JB_SORT_PALPITE.modalidade_id = cfg_palpite_cotado.modalidade_id ; 
+          MOV_JB_SORT_PALPITE.palpite = cfg_palpite_cotado.palpite and MOV_JB_SORT_PALPITE.modalidade_id = cfg_palpite_cotado.modalidade_id ;
+
+    -- previsão do item com palpite cotado: o maior prêmio de um palpite, somando os componentes dele
+    if found then
+       update mov_jb_sorteio
+          set previsao_premio = (
+            with linhas as (
+               select modalidade_id, palpite, length(palpite) as tamanho, sum(premio_colocacao_01) as premio
+                 from mov_jb_sort_palpite where jb_sorteio_id = new.jb_sorteio_id
+                group by modalidade_id, palpite
+            )
+            select max(soma) from (
+               select sum(c.premio) as soma
+                 from linhas p
+                cross join (select distinct tamanho from linhas) t
+                 join linhas c on c.tamanho = t.tamanho and c.palpite = right(p.palpite, t.tamanho)
+                group by p.modalidade_id, p.palpite
+            ) somas)
+        where jb_sorteio_id = new.jb_sorteio_id;
+    end if;
+ 
 
    if (public.func_jogo_instantaneo(jogo_abrev)) then 
       -- simula um sorteio caso seja um milhar instantanea

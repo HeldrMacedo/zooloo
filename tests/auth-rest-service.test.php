@@ -696,6 +696,30 @@ namespace {
         assertSameValue(0, $active);
     });
 
+    test('logout: só com o Bearer revoga o access em uso', function () {
+        resetAuthState();
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        seedTerminal(['multi_usuario' => 'S']);
+        $login = ApplicationAuthenticationRestService::login(loginPayload());
+        $auth = ApplicationAuthenticationRestService::validateToken(['token' => $login['token']])['user'];
+        ApplicationAuthenticationRestService::logout(['_auth' => $auth]);
+        assertSameValue(false, ApplicationAuthenticationRestService::validateToken(['token' => $login['token']])['success']);
+    });
+
+    test('logout: falha ao revogar não responde sucesso', function () {
+        resetAuthState();
+        ApplicationAuthenticationService::$fakeUser = makeUser();
+        seedTerminal(['multi_usuario' => 'S']);
+        $login = ApplicationAuthenticationRestService::login(loginPayload());
+        $jti = ApplicationAuthenticationRestService::validateToken(['token' => $login['token']])['user']['jti'];
+        MockRepository::$data['MobAuthToken'] = [new class ($jti) {
+            public $revoked = 'f';
+            public function __construct(public string $jti) {}
+            public function revoke($motivo) { throw new Exception('banco fora'); }
+        }];
+        assertSameValue(false, ApplicationAuthenticationRestService::logout(['_auth' => ['id' => 10, 'jti' => $jti]])['success']);
+    });
+
     test('logout: sem tokens ainda retorna sucesso (idempotente)', function () {
         resetAuthState();
         $r = ApplicationAuthenticationRestService::logout([]);

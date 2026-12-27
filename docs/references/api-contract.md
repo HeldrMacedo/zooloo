@@ -10,10 +10,10 @@ Envelope: `{ "status": "success"|"error", "data": ... }`.
 
 | Método | Bearer? | Descrição |
 |---|---|---|
-| `login` | Não | Devolve `token` (access), `refresh_token`, `user`, `vendedor` + `permissoes` |
+| `login` | Não | Devolve `token` (access), `refresh_token`, `user`, `vendedor` + `permissoes`. Excesso de falhas: 429. Servidor sem onde contar as falhas: 503 `Login indisponível no momento. Avise o suporte.` |
 | `refreshToken` | Não | Rotaciona o par a partir de `refresh_token` (revoga o antigo); confere o terminal |
 | `validateToken` | — | Valida access token (checa `jti` não revogado) |
-| `logout` | Sim | Revoga access + refresh persistidos |
+| `logout` | Sim | Revoga o access do Bearer e os `token`/`refresh_token` do corpo. Sem o `refresh_token` no corpo, ele continua válido. Falha ao gravar responde `success: false` |
 | `logoutAll` | Sim | Revoga todos os tokens ativos do usuário |
 | `trocarSenha` | Sim | Troca a senha (só pelo app); revoga todas as sessões e devolve par novo |
 | `getToken` | — | Legado do template |
@@ -267,6 +267,12 @@ para exibir o valor pago pelo item use `total_sorteio`.
 sufixo e `DDCOMB`, também inativos em `int_jogo`) com `Modalidade X não pode ser vendida: o sorteio não apura este jogo`,
 modalidade com `cad_modalidade.ativo <> 'S'` (qualquer jogo) com `Modalidade inativa.` e item cujo
 total arredonda para zero (ex.: R$ 0,01 rateado em 3 extrações) com `Valor da aposta abaixo de R$ 0,01.`
+Desde 2026-12-27 recusa também (422; no `validar`, resposta normal com `valido: false` e a mensagem em `erros[]`):
+
+- item cuja base do prêmio (`valor_palpites`) arredonda para zero, com ou sem rateio entre extrações:
+  `Valor muito baixo para esta aposta: dividido entre os prêmios e as combinações, o prêmio seria R$ 0,00. Aumente o valor.`
+- duque, terno e passe (`qtd_colocacao_premio > 1`) fora da janela da modalidade, do 1º ao N do sufixo `1/N` ou ao 5º
+  sem sufixo: `Colocação inválida: esta modalidade vale do 1º ao Nº.`
 
 Cada item precisa estar numa extração do mesmo jogo da modalidade (`cad_extracao.filtro_banca` =
 `int_jogo.filtro_banca`); senão 422 `A extração escolhida não é deste jogo.` Se a extração tem
@@ -492,8 +498,10 @@ fechamento. Resposta:
   `sorteio_id` dela). `indice` é a posição em `data.jogos` (base 0) e a mensagem é a
   mesma que o `registrar` daria para esse jogo. Um erro técnico (ex.: de banco) vira `Não foi possível validar
   esta aposta.`
-- `erro_geral`: regra que vale para o bilhete todo (dia fechado, terminal, limite de venda do
-  vendedor) ou `null`.
+- `erro_geral`: regra que vale para o bilhete todo (dia fechado, terminal, meio de pagamento, limite de
+  venda do vendedor) ou `null`.
+- `meio_pagamento` (desde 2026-12-27): se vier, recusa o meio bloqueado como o `registrar`. Sem o campo, porque
+  o app valida antes da escolha, só recusa se nenhum meio estiver liberado.
 - `total_bilhete`: soma dos jogos válidos (o limite de venda é checado sobre ela).
 - Sem autenticação, `terminal_id` ou `jogos`, e com versão abaixo da mínima, responde 422 como o
   `registrar`.

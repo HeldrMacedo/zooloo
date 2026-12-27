@@ -128,6 +128,10 @@ test('REST: login, validateToken, refreshToken e logout em sequência por HTTP',
                 assertTrue(!empty($novo['data']['token']), $novo['corpo']);
                 $access = $novo['data']['token'];
 
+                $outro = $auth('login', ['data' => ['login' => $login, 'password' => $senha, 'serial' => $serial]])['data']['token'];
+                assertSameValue(200, $auth('logout', [], $outro)['http']);
+                assertSameValue(401, $auth('validateToken', ['token' => $outro], $outro)['http'], 'logout só com o Bearer revoga');
+
                 $saiu = $auth('logout', ['token' => $access, 'refresh_token' => $novo['data']['refresh_token']], $access);
                 assertSameValue(200, $saiu['http'], $saiu['corpo']);
                 assertSameValue(401, $auth('validateToken', ['token' => $access], $access)['http'], 'token não vale depois do logout');

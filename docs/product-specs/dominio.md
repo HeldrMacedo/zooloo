@@ -183,6 +183,9 @@ prêmio pago e log). Quem apura os ganhadores são as triggers de `mov_sorteio`.
 (prêmio por colocação em `mov_jb_sort_palpite`) calculam `multiplicador × valor_palpites`, então
 gravar o valor digitado sem dividir infla previsão **e** pagamento.
 
+**Base zero não vende** (decisão de Helder Macedo, 2026-12-27, B90): se `valor_palpites` arredonda para R$ 0,00
+(R$ 0,02 em dez prêmios, R$ 1,00 em 264 combinações), a venda é recusada com aviso para aumentar o valor.
+
 Quem calcula: `ApostaValorCalculator` (`app/service/jb/`), chamado por
 `BilheteRestService::registrar`. Regra conferida contra o banco legado `jb` (~97% das linhas
 batem; o resto são registros antigos com arredondamento diferente).
@@ -261,7 +264,9 @@ Dezena. O combo da tela só oferece as modalidades em que a cotação vale.
 **Palpite Cotado** (`cfg_palpite_cotado`): cotação especial para um palpite exato de uma
 modalidade. A trigger compara o palpite como texto, então ele é gravado com o tamanho do jogo:
 Milhar 4 dígitos, Centena 3, Dezena 2, Grupo de `01` a `25`. Só para Milhar, Centena, Dezena,
-Grupo, Milhar Brinde e Milhar Brinde Progressiva (`PalpiteCotado::JOGOS`).
+Grupo, Milhar Brinde e Milhar Brinde Progressiva (`PalpiteCotado::JOGOS`). Desde 2026-12-27 a
+`previsao_premio` também aplica a cotação: vale o maior prêmio possível entre os palpites do item e, nos
+compostos, a soma dos componentes do mesmo palpite.
 
 ## Apuração: cálculo e jogos liberados
 

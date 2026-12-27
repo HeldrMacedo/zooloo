@@ -108,7 +108,7 @@ test('venda A05: rateio inválido é recusado, com o índice do jogo enviado', f
         assertThrows(fn () => br_registrar($pdo, [$jogo([$a, $b, $c], 0.02)]), 'Valor da aposta abaixo de R$ 0,01');
         assertThrows(fn () => br_registrar($pdo, [$jogo([$a, 999999999])]), 'não disponível');
         // R$ 0,08 em 3 extrações, 1º ao 5º por todos: a última cobraria R$ 0,02 com prêmio zero.
-        assertThrows(fn () => br_registrar($pdo, [dpv_rateio([$a, $b, $c], $mod['M'], ['1234'], 1, 5, 0.08, true)]), 'Valor da aposta abaixo de R$ 0,01');
+        assertThrows(fn () => br_registrar($pdo, [dpv_rateio([$a, $b, $c], $mod['M'], ['1234'], 1, 5, 0.08, true)]), 'Aumente o valor');
 
         $r = bvl_validar($pdo, [bm_jogo($a, $mod['M'], ['1234'], 1, 1, 1, true), $jogo([$a, 999999999])]);
         assertSameValue([[1, 999999999]], array_map(fn ($e) => [$e['indice'], $e['sorteio_id']], $r['erros']));

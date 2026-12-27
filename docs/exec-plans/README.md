@@ -50,7 +50,7 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
   Ativar/desativar Palpite Cotado voltou a funcionar
 - [2026-12-22-dt-limpeza-banco](completed/2026-12-22-dt-limpeza-banco.md) — B08 a B11 e B52: `outras_areas`, `limite_extracao`,
   `limite_palpite` da extração e quatro tabelas sem uso saíram do código e do banco (migration
-  `retira_estruturas_sem_uso`). Falta publicar: B99
+  `retira_estruturas_sem_uso`). Publicado no alwaysdata em 2026-12-27
 - [2026-12-22-dt-desempenho](completed/2026-12-22-dt-desempenho.md) — B19/B68: contenção medida, travas mantidas e critério de
   revisão registrado; B69: `MovJbSortPalpite` com `serial`. O pior caso do instantâneo ficou em B98
 - [2026-12-22-dt-coleta](completed/2026-12-22-dt-coleta.md) — B64: ponto inativo com saldo fica na carteira, início e saldo

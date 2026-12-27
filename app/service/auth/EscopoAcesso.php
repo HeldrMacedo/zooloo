@@ -48,6 +48,9 @@ class EscopoAcesso
         'VendasPorSorteioList', 'DescarregoList',
     ];
 
+    /** O vendedor usa o app: no painel só abre estas telas, mesmo que o grupo dele receba outras. */
+    public const TELAS_VENDEDOR = ['WelcomeView', 'SystemProfileView', 'SystemProfileForm'];
+
     /** Exclusões genéricas de TStandardList, negadas ao gerente em qualquer tela. */
     public const METODOS_EXCLUSAO_HERDADOS = ['Delete', 'deleteCollection', 'onDeleteCollection'];
 
@@ -155,6 +158,12 @@ class EscopoAcesso
         if (!in_array((int) $vendedor_id, self::vendedorIds(), true)) {
             throw new BusinessException(self::MSG_FORA);
         }
+    }
+
+    /** Regra extra de SystemPermission para a classe, com ou sem método. */
+    public static function telaLiberada($classe): bool
+    {
+        return self::perfil() !== self::VENDEDOR || in_array($classe, self::TELAS_VENDEDOR, true);
     }
 
     /**

@@ -50,6 +50,21 @@ final class PalpiteJb
     }
 
     /**
+     * Duque, terno e passe apurados em mais de um prêmio têm janela fixa: do 1º ao N do sufixo `1/N` da sigla,
+     * ou ao 5º sem sufixo. Fora dela a trigger de apuração pode nunca premiar.
+     */
+    public static function validarJanela(string $sigla, int $qtdColocacaoPremio, int $inicial, int $final): void
+    {
+        if ($qtdColocacaoPremio <= 1) {
+            return;
+        }
+        $fim = preg_match('#1/(\d+)$#', trim($sigla), $m) ? (int) $m[1] : 5;
+        if ($inicial !== 1 || $final !== $fim) {
+            throw new BusinessException("Colocação inválida: esta modalidade vale do 1º ao {$fim}º.");
+        }
+    }
+
+    /**
      * Se um `cfg_palpite_cotado` (`$alvo`, da modalidade `$componente`) vale para o palpite, como a
      * trigger o aplica: na simples, o mesmo texto; em MC/MCD/CD, o fim do palpite; em MI/CI/MCI,
      * um arranjo dos dígitos do palpite.

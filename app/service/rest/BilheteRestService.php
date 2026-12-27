@@ -458,6 +458,7 @@ class BilheteRestService
         $data        = $param['data'] ?? [];
         $terminal_id = (int) ($data['terminal_id'] ?? 0);
         $jogos       = $data['jogos'];
+        $meio        = isset($data['meio_pagamento']) ? MeioPagamento::ler($data['meio_pagamento']) : null;
 
         AppVersao::exigirMinima(TTransaction::get(), $param['_app_versao'] ?? null);
 
@@ -471,6 +472,15 @@ class BilheteRestService
             try
             {
                 self::validarTerminal($terminal_id, $vendedor->vendedor_id);
+                // O app valida o carrinho antes de o vendedor escolher o meio: sem o campo, basta haver um liberado.
+                if ($meio !== null)
+                {
+                    MeioPagamento::exigir(TTransaction::get(), $meio, $vendedor);
+                }
+                elseif (!MeioPagamento::disponiveis(TTransaction::get(), $vendedor))
+                {
+                    throw new BusinessException('Nenhum meio de pagamento está liberado para este vendedor.');
+                }
             }
             catch (Exception $e)
             {
@@ -1444,6 +1454,7 @@ class BilheteRestService
                 $palpites = PalpiteJb::validar($jogo_info['abreviacao'], (int) $jogo_info['tamanho_max'], $palpites);
                 JogoInstantaneo::validarQuantidade(count($palpites), $qtd_max);
                 self::validarColocacaoDaExtracao($col_ini, $col_fim, (int) $extracao['premiacao_maxima']);
+                PalpiteJb::validarJanela($jogo_info['abreviacao'], (int) $jogo_info['qtd_colocacao_premio'], $col_ini, $col_fim);
                 self::validarSemCotacaoZero($modalidade_id, $jogo_info['abreviacao'], $palpites);
             }
         }
@@ -1478,11 +1489,15 @@ class BilheteRestService
         }
 
         $total_jogo = $valores['total_sorteio'];
-        // Ex.: R$ 0,01 rateado em 3 extrações no app; o item gravaria R$ 0,00. Na parte de uma extração, a
-        // base do prêmio também não pode zerar: a aposta seria cobrada e nunca pagaria.
-        if ($total_jogo <= 0 || ($partes > 1 && $valores['valor_palpites'] <= 0))
+        // Ex.: R$ 0,01 rateado em 3 extrações no app; o item gravaria R$ 0,00.
+        if ($total_jogo <= 0)
         {
             throw new BusinessException('Valor da aposta abaixo de R$ 0,01.');
+        }
+        // Base do prêmio zerada (R$ 0,02 em dez prêmios, R$ 1,00 em 264 combinações): cobraria e nunca pagaria.
+        if ($valores['valor_palpites'] <= 0)
+        {
+            throw new BusinessException('Valor muito baixo para esta aposta: dividido entre os prêmios e as combinações, o prêmio seria R$ 0,00. Aumente o valor.');
         }
         self::validarValorMinimo($jogo_info, Dinheiro::de($total_jogo), $valores['colocacoes'] * ($cartela ? 1 : count($palpites)));
         if ($cartela)

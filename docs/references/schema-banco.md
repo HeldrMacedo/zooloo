@@ -84,7 +84,8 @@
   em `mov_sorteio`) — troca `numeros_sorteados` NULL por `''`. O Adianti grava `''` como NULL, e as
   triggers de ganhadores comparam com `<>`: com NULL não zeram nem apuram
 - `trg_mv_jb_sorteio_previsao` (`func_trg_mov_jb_sorteio_previsao`, BEFORE INSERT em
-  `mov_jb_sorteio`) — `previsao_premio = multiplicador × valor_palpites`
+  `mov_jb_sorteio`) — `previsao_premio = multiplicador × valor_palpites`. Com palpite cotado,
+  `trg_mv_jb_sorteio` regrava a previsão com a cotação aplicada
 - `trg_mv_jb_sorteio` (`func_trg_mv_jb_sorteio_atualiza_palpites`) — expande os palpites em
   `mov_jb_sort_palpite` com o prêmio de cada colocação (`multiplicador × valor_palpites`).
   `valor_palpites` precisa ser o valor de uma aposta numa colocação — ver
@@ -401,6 +402,11 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
 - `app/migrations/2026-12-27_circulares.sql` — B54: `cad_circular`, `mov_circular_leitura` e o programa `CircularList` para
   Master e Administrador. Idempotente; aplicada em `applications` e `teste` em 2026-12-27. **Rodar na publicação antes do
   código.** Quem está logado precisa entrar de novo para ver a tela. Área com aviso não pode ser excluída.
+- `app/migrations/2026-12-27_vendedor_sem_painel.sql` — DEF-001: tira do grupo Vendedor as telas de negócio do painel.
+  Idempotente; aplicada em `applications` e `teste` em 2026-12-27. Pode rodar antes ou depois do código.
+- `app/migrations/2026-12-27_previsao_palpite_cotado.sql` — DEF-005: `func_trg_mv_jb_sorteio_atualiza_palpites` regrava
+  `previsao_premio` quando há palpite cotado. Só venda nova; o prêmio pago não muda. Idempotente; aplicada em
+  `applications` e `teste` em 2026-12-27.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

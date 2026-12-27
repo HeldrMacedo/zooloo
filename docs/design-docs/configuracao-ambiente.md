@@ -33,6 +33,10 @@ arquivos ocultos. **Só vale no Apache com `AllowOverride All`.** Em nginx, repe
 arquivo de ambiente fora da raiz web. Conferir depois de publicar: `curl -i https://<host>/.env` e
 `/.git/HEAD` devem dar 404.
 
+O usuário do servidor web precisa gravar em `app/output` (PDF e exportações) e em `tmp`. Sem escrita em
+`tmp/ratelimit`, o limite de tentativas de login usa uma pasta própria no diretório temporário do sistema; se nem
+essa grava, o login do app para (503) e o log do PHP recebe `AuthRateLimiter: ...`.
+
 ## Pix (InfinitePay)
 
 1. No app da InfinitePay, ligar "Habilitar checkout integrado" e gerar a chave.

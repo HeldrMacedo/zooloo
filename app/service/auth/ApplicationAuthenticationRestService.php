@@ -364,6 +364,7 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
             'login' => $decoded['user']     ?? null,
             'name'  => $decoded['username'] ?? null,
             'email' => $decoded['usermail'] ?? null,
+            'jti'   => $jti,
         ];
         // Binding do terminal (login mobile). Vai para o `_auth` dos serviços.
         if (!empty($decoded['terminal_id'])) {
@@ -473,39 +474,37 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
     }
 
     /**
-     * Logout: revoga access (se vier) e refresh (se vier).
-     * Idempotente — sempre retorna success.
+     * Logout: revoga o access do Bearer e os tokens que vierem no corpo.
+     * Idempotente: token já revogado ou inválido também é sucesso.
      */
     public static function logout($param)
     {
-        $tokens_to_check = [];
+        $jtis = [$param['_auth']['jti'] ?? null];
         foreach (['token', 'refresh_token'] as $field) {
-            if (!empty($param[$field])) $tokens_to_check[] = $param[$field];
+            try {
+                if (!empty($param[$field])) $jtis[] = self::decodeJwt($param[$field])['jti'] ?? null;
+            } catch (Throwable $e) {
+                // token inválido — ignora
+            }
         }
+        $jtis = array_unique(array_filter($jtis));
 
-        if (empty($tokens_to_check)) {
+        if (empty($jtis)) {
             return ['success' => true, 'message' => 'Logout realizado'];
         }
 
         try {
             TTransaction::open('permission');
-            foreach ($tokens_to_check as $tk) {
-                try {
-                    $decoded = self::decodeJwt($tk);
-                    $jti = $decoded['jti'] ?? null;
-                    if ($jti) {
-                        $rec = MobAuthToken::find($jti);
-                        if ($rec && ($rec->revoked === 'f' || $rec->revoked === false)) {
-                            $rec->revoke('logout');
-                        }
-                    }
-                } catch (Exception $e) {
-                    // token inválido — ignora
+            foreach ($jtis as $jti) {
+                $rec = MobAuthToken::find($jti);
+                if ($rec && ($rec->revoked === 'f' || $rec->revoked === false)) {
+                    $rec->revoke('logout');
                 }
             }
             TTransaction::close();
         } catch (Exception $e) {
             if (TTransaction::get()) TTransaction::rollback();
+            return ['success' => false, 'message' => 'Erro ao encerrar a sessão'];
         }
 
         if (class_exists('SystemAccessLogService')) {

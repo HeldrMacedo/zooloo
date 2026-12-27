@@ -20,11 +20,34 @@ class AuthRateLimiter
 
     private static function storageDir()
     {
-        $dir = __DIR__ . '/../../../tmp/ratelimit';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+        static $dir = null;
+        // A reserva é por instalação: outro sistema no mesmo servidor não divide a contagem.
+        return $dir ??= self::escolherPasta([
+            __DIR__ . '/../../../tmp/ratelimit',
+            sys_get_temp_dir() . '/zooloo-ratelimit-' . substr(hash('sha256', __DIR__), 0, 16),
+        ]);
+    }
+
+    /** Primeira pasta gravável (criada se preciso). */
+    public static function escolherPasta(array $pastas): string
+    {
+        foreach ($pastas as $pasta) {
+            if (!is_dir($pasta)) {
+                @mkdir($pasta, 0700, true);
+            }
+            if (is_dir($pasta) && is_writable($pasta)) {
+                return $pasta;
+            }
         }
-        return $dir;
+        self::indisponivel('sem pasta gravável: ' . implode(', ', $pastas));
+    }
+
+    /** Sem onde contar as falhas não há limite de tentativas: o login para até alguém corrigir o servidor. */
+    private static function indisponivel(string $motivo): never
+    {
+        error_log("AuthRateLimiter: {$motivo}");
+        http_response_code(503);
+        throw new BusinessException('Login indisponível no momento. Avise o suporte.');
     }
 
     private static function bucketPath($key)
@@ -36,17 +59,51 @@ class AuthRateLimiter
     private static function readBucket($key)
     {
         $path = self::bucketPath($key);
-        if (!is_file($path)) return ['count' => 0, 'window_start' => time(), 'locked_until' => 0];
-        $raw = @file_get_contents($path);
-        $data = $raw ? json_decode($raw, true) : null;
-        if (!is_array($data)) return ['count' => 0, 'window_start' => time(), 'locked_until' => 0];
-        return array_merge(['count' => 0, 'window_start' => time(), 'locked_until' => 0], $data);
+        if (!file_exists($path)) return self::decodificar('', $path);
+        $arquivo = is_writable($path) ? @fopen($path, 'r+') : false;
+        if (!$arquivo || !flock($arquivo, LOCK_SH)) {
+            self::indisponivel("contador sem acesso: {$path}");
+        }
+        $raw = stream_get_contents($arquivo);
+        fclose($arquivo);
+        return self::decodificar($raw, $path);
     }
 
-    private static function writeBucket($key, array $data)
+    /** Vazio é contador novo: fopen('c+') cria o arquivo antes da trava. Conteúdo ilegível não vira zero: soltaria um login bloqueado. */
+    private static function decodificar($raw, string $path): array
+    {
+        if ($raw === '') return ['count' => 0, 'window_start' => time(), 'locked_until' => 0];
+        $data = json_decode((string) $raw, true);
+        foreach (['count', 'window_start', 'locked_until'] as $campo) {
+            if (!is_int($data[$campo] ?? null)) self::indisponivel("contador ilegível, apague o arquivo: {$path}");
+        }
+        return $data;
+    }
+
+    /** Soma uma falha com o arquivo travado da leitura à gravação: tentativas simultâneas contam todas. */
+    private static function somarFalha($key, int $janela, int $maximo = 0, int $bloqueio = 0): void
     {
         $path = self::bucketPath($key);
-        @file_put_contents($path, json_encode($data), LOCK_EX);
+        $arquivo = @fopen($path, 'c+');
+        if (!$arquivo || !flock($arquivo, LOCK_EX)) {
+            self::indisponivel("contador sem acesso: {$path}");
+        }
+        $now = time();
+        $b = self::decodificar(stream_get_contents($arquivo), $path);
+        if (($now - (int) $b['window_start']) > $janela) {
+            $b = ['count' => 0, 'window_start' => $now, 'locked_until' => 0];
+        }
+        $b['count']++;
+        if ($maximo > 0 && $b['count'] >= $maximo) {
+            $b['locked_until'] = $now + $bloqueio;
+        }
+        $json = json_encode($b);
+        // Corta só depois de gravar: sem espaço em disco o contador não fica vazio.
+        $gravou = rewind($arquivo) && fwrite($arquivo, $json) === strlen($json) && fflush($arquivo) && ftruncate($arquivo, strlen($json));
+        fclose($arquivo);
+        if (!$gravou) {
+            self::indisponivel("contador não gravado: {$path}");
+        }
     }
 
     private static function getConfig()
@@ -90,24 +147,8 @@ class AuthRateLimiter
     public static function registerFailure($login, $ip)
     {
         $cfg = self::getConfig();
-        $now = time();
-
-        $lb = self::readBucket("login:{$login}");
-        if (($now - (int)$lb['window_start']) > $cfg['login_window']) {
-            $lb = ['count' => 0, 'window_start' => $now, 'locked_until' => 0];
-        }
-        $lb['count']++;
-        if ($lb['count'] >= $cfg['login_max']) {
-            $lb['locked_until'] = $now + $cfg['login_lockout'];
-        }
-        self::writeBucket("login:{$login}", $lb);
-
-        $ib = self::readBucket("ip:{$ip}");
-        if (($now - (int)$ib['window_start']) > $cfg['ip_window']) {
-            $ib = ['count' => 0, 'window_start' => $now, 'locked_until' => 0];
-        }
-        $ib['count']++;
-        self::writeBucket("ip:{$ip}", $ib);
+        self::somarFalha("login:{$login}", $cfg['login_window'], $cfg['login_max'], $cfg['login_lockout']);
+        self::somarFalha("ip:{$ip}", $cfg['ip_window']);
     }
 
     public static function registerSuccess($login, $ip)

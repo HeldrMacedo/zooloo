@@ -553,12 +553,21 @@ class DescarregoList extends TPage
             $dompdf->render();
 
             $output = 'app/output/descarrego_' . uniqid() . '.pdf';
-            file_put_contents($output, $dompdf->output());
+            self::gravarPdf($output, $dompdf->output());
             TPage::openFile($output, 'descarrego.pdf');
 
         } catch (Exception $e) {
             TTransaction::rollback();
             new TMessage('error', $e->getMessage());
+        }
+    }
+
+    public static function gravarPdf(string $arquivo, string $conteudo): void
+    {
+        if ($conteudo === '' || @file_put_contents($arquivo, $conteudo) !== strlen($conteudo)) {
+            @unlink($arquivo);
+            error_log("DescarregoList: sem gravação em {$arquivo}");
+            throw new BusinessException('Não foi possível gravar o PDF no servidor. Avise o suporte.');
         }
     }
 

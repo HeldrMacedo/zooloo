@@ -66,6 +66,12 @@ class SystemAccessLogList extends TStandardList
         $action2 = new TDataGridAction(['SystemChangeLogView', 'filterSession'], ['session_id' => '{sessionid}']);
         $action3 = new TDataGridAction(['SystemRequestLogList', 'filterSession'], ['session_id' => '{sessionid}']);
         
+        // Acesso sem sessão registrada (login do app) não tem logs para abrir.
+        foreach ([$action, $action2, $action3] as $acao)
+        {
+            $acao->setDisplayCondition(fn($object) => !empty($object->sessionid));
+        }
+
         $action->setImage('fa:database blue');
         $action2->setImage('fa:film green');
         $action3->setImage('fa:globe orange');

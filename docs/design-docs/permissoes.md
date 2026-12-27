@@ -13,7 +13,7 @@ Plano que criou isto: [2026-11-29-perfis-master-admin-gerente.md](../exec-plans/
 | **Master** | 1 `Master` | Todas, inclusive as do framework (Administração, Logs, mensagens, drive, wiki) | Todos |
 | **Administrador** | 6 `Administrador` | Todas as de negócio, mais Configurações › Usuários. Nenhuma do framework, nem Parâmetros do Sistema | Todos |
 | **Gerente** | 4 `Gerente` | Cadastros (Gerente, Vendedor, Terminal), JB/Lotinha/Quininha/Seninha (só consulta), Operacional, Relatórios | Só as áreas dele |
-| **Vendedor** | 5 `Vendedor` | Usa o app, não o painel | Escopo do REST |
+| **Vendedor** | 5 `Vendedor` | Usa o app, não o painel. `EscopoAcesso::TELAS_VENDEDOR` recusa o resto no servidor, mesmo que o grupo receba a tela | Escopo do REST |
 
 `Template - Users` (2) ficou só com a tela inicial e o perfil. Usuário em mais de um grupo soma as
 telas; para os dados vale o perfil mais alto (Master > Administrador > Gerente).

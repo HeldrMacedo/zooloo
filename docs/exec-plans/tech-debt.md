@@ -4,16 +4,13 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 ## Crítico
 
-- [ ] B99 **Publicar a limpeza do banco (B08 a B11, B52)** (2026-12-26). `2026-12-26_retira_estruturas_sem_uso.sql` só rodou em
-      `applications` e `teste`; o banco publicado não foi consultado. Antes: `pg_dump -Fc`, e conferir que nenhuma função, view ou
-      relatório externo de lá usa as estruturas (`SELECT proname FROM pg_proc WHERE prosrc ~ 'outras_areas|limite_extracao|limite_palpite|system_user_area|grade_comissao|area_comissao_modalidade'`;
-      `limite_palpite` da modalidade e da área continua).
-      Rodar depois do código. A migration para sozinha se achar dados sem destino. Reversão em
-      [schema-banco.md](../references/schema-banco.md).
-
-- [ ] B100 **Publicar os avisos ao vendedor (B54)** (2026-12-27). Ordem: `2026-12-27_circulares.sql`, código do painel, APK. Só rodou
-      em `applications` e `teste`. Depois do commit do backend, rodar `npm run rest:exportar` em `../app-zooloo`: até lá o
-      `rest:check` do app acusa `CircularRestService`.
+- [ ] B105 **Fechar a homologação no alwaysdata** (2026-12-27). Painel e API conferidos lá. Falta: venda pelo A71 (o serial do aparelho está
+      ligado a outro vendedor no servidor), DEF-010 e MC (duque, terno, passe e MC não estão cadastrados lá) e Pix. A extração 9
+      está ativa com Prêmio Máximo 500: corrigir pelo painel. No fim, desativar `hml_master`, `hml_vendedor` e o terminal 13.
+- [ ] B106 **Login do painel sem limite de tentativas** (2026-12-27, homologação R2). `AuthRateLimiter` só é chamado pelo login e pela
+      troca de senha do app; `LoginForm` aceita tentativas sem limite. Decidir se o painel usa o mesmo contador.
+- [ ] B100 **Publicar o APK com os avisos ao vendedor (B54)** (2026-12-27). Migration e painel já estão no alwaysdata; o APK de lá ainda é o
+      `zooloo-5`. Depois do commit do backend, rodar `npm run rest:exportar` em `../app-zooloo`.
 
 - [ ] B98 **Aposta instantânea sem saída segura as vendas da banca** (medido em 2026-12-26). Uma aposta que quase sempre ganha
       acima da trava (99 dezenas do 1º ao 5º) gasta os 100 sorteios de `func_sorteio_milhar_instanaea` e é recusada depois de
@@ -66,9 +63,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] B89 **Instantâneos decididos em 2026-12-24 sem ensaio no aparelho:** área desligada e janela de
       horário (mensagens legíveis no app, `INST` some da Home) não testadas por falta de login de
       vendedor de teste. Pule reduzida (B21) recusada em 2026-12-24: só o comprovante completo.
-- [ ] B90 **Aposta de centavos com base de prêmio zero** (2026-12-24): R$ 0,02 do 1º ao 5º "por todos" grava
-      `valor_palpites` 0,00 e nunca paga. No rateio entre extrações já é recusada; na venda comum e no
-      formato antigo do app ainda passa quando a modalidade não tem mínimo. Decidir se recusa sempre.
 
 ## Verificação mecânica
 
@@ -104,9 +98,6 @@ Não mudam sem resposta do negócio.
 
 ## TODOs de produto
 
-- [ ] B101 **Meios de pagamento não mostra o bloqueio recém-salvo** (achado do B54, 2026-12-27, por leitura do código).
-      `MeioPagamentoList::show` carrega a grade antes de `parent::show()`, que executa `onSave`; a linha só aparece ao reabrir a
-      tela. Recarregar a grade no fim de `onSave`, como em `CircularList`.
 
 - [ ] B92 **Permissões de reimprimir bilhete premiado sem campo no painel** (achado do B06). `PosVenda` exige
       `pode_reimprimir_sort_pago` e `pode_reimprimir_sort_naopg`, que nascem `'N'` e só mudam por SQL: nenhum

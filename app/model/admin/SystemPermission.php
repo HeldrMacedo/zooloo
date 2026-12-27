@@ -22,7 +22,8 @@ class SystemPermission
         $methods  = TSession::getValue('methods');
         
         $is_public = in_array($class, $public_classes);
-        $has_program_permission = (isset($programs[$class]) && $programs[$class]);
+        // Zooloo: o vendedor não abre tela de negócio no painel (EscopoAcesso::TELAS_VENDEDOR).
+        $has_program_permission = (isset($programs[$class]) && $programs[$class] && ($is_public || EscopoAcesso::telaLiberada($class)));
         $has_method_restriction = (isset($methods[$class][$method]) && $methods[$class][$method] === false);
         
         if (!empty($method))

@@ -76,6 +76,7 @@ class MeioPagamentoList extends TPage
             MeioPagamento::bloquear(TTransaction::get(), $data->meio, (int) $data->area_id, (int) $data->vendedor_id);
             TTransaction::close();
             $this->form->clear();
+            $this->carregar(); // a grade foi carregada antes deste método (TPage::show)
         } catch (Exception $e) {
             TTransaction::rollback();
             $this->form->setData($data);

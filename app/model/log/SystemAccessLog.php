@@ -32,4 +32,10 @@ class SystemAccessLog extends TRecord
         parent::addAttribute('access_ip');
         parent::addAttribute('impersonated_by');
     }
+
+    /** Zooloo: NULL vira vazio, senão as ações da lista (`{sessionid}`) lançam exceção e a tela não abre. */
+    public function get_sessionid()
+    {
+        return $this->data['sessionid'] ?? '';
+    }
 }

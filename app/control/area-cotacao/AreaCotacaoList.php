@@ -97,7 +97,7 @@ class AreaCotacaoList extends TStandardList
 
         $column_id = new TDataGridColumn('area_cotacao_id', 'ID', 'center', '8%');
         $column_area = new TDataGridColumn('area->descricao', 'Área', 'left', '25%');
-        $column_extracao = new TDataGridColumn('extracao->descricao', 'Extração', 'left', '25%');
+        $column_extracao = new TDataGridColumn('extracao_descricao', 'Extração', 'left', '25%');
         $column_modalidade = new TDataGridColumn('modalidade->apresentacao', 'Modalidade', 'left', '25%');
         $column_multiplicador = new TDataGridColumn('multiplicador', 'Multiplicador', 'right', '17%');
 

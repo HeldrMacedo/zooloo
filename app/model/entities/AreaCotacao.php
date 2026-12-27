@@ -27,6 +27,12 @@ class AreaCotacao extends TRecord
         return Extracao::find($this->extracao_id);
     }
 
+    /** Vazio na cotação de todas as extrações. */
+    public function get_extracao_descricao()
+    {
+        return $this->get_extracao()->descricao ?? '';
+    }
+
     public function get_modalidade()
     {
         return Modalidade::find($this->modalidade_id);
