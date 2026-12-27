@@ -6,7 +6,7 @@ class MovJbSortPalpite extends TRecord
 {
     const TABLENAME = 'mov_jb_sort_palpite';
     const PRIMARYKEY = 'jb_palpites_id';
-    const IDPOLICY = 'max';
+    const IDPOLICY = 'serial';
 
     public function __construct($id = null, $callObjectLoad = TRUE)
     {

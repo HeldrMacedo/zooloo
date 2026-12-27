@@ -1029,3 +1029,73 @@ test('descarte: chave descartada há anos continua recusada (sem expurgo)', func
         assertSameValue(0, bi_qtde_com_chave($pdo, $chave));
     });
 });
+
+test('sequência B69: palpite gravado pelo model intercalado com a trigger não colide nem usa o máximo', function () {
+    bi_com_sorteio(function (PDO $pdo, int $sorteioId) {
+        $jb = (int) bi_vender($pdo, $sorteioId, bi_chave())['jb_id'];
+        $idsDaVenda = fn (int $id) => array_map('intval', $pdo->query(
+            "SELECT jb_palpites_id FROM mov_jb_sort_palpite WHERE jb_id = {$id}"
+        )->fetchAll(PDO::FETCH_COLUMN));
+        $modelo = $pdo->query("SELECT * FROM mov_jb_sort_palpite WHERE jb_id = {$jb} LIMIT 1")->fetch();
+        unset($modelo['jb_palpites_id']);
+        $peloModel = function () use ($modelo): int {
+            TTransaction::open('permission');
+            try {
+                $palpite = new MovJbSortPalpite;
+                $palpite->fromArray($modelo);
+                $palpite->store();
+                TTransaction::close();
+                return (int) $palpite->jb_palpites_id;
+            } catch (Throwable $e) {
+                TTransaction::rollback();
+                throw $e;
+            }
+        };
+
+        $ids = $idsDaVenda($jb);
+        for ($i = 0; $i < 3; $i++) {
+            $ids[] = $peloModel();
+            array_push($ids, ...$idsDaVenda((int) bi_vender($pdo, $sorteioId, bi_chave())['jb_id']));
+        }
+        assertSameValue(count($ids), count(array_unique($ids)), 'ID repetido: ' . json_encode($ids));
+
+        // Apagar o maior ID distingue a sequência do MAX + 1, que o devolveria de novo.
+        $ultimo = $peloModel();
+        $pdo->exec("DELETE FROM mov_jb_sort_palpite WHERE jb_palpites_id = {$ultimo}");
+        assertTrue($peloModel() > $ultimo, 'o ID apagado foi reaproveitado');
+    });
+});
+
+test('concorrência B19: vendas instantâneas simultâneas de dois vendedores respeitam o limite somado do dia', function () {
+    // 1 colocação, 90 dezenas a R$ 1: cada prêmio vale 60 e só um cabe no limite do dia.
+    // A modalidade fica por dentro: ela precisa dos bilhetes do segundo vendedor para achar os sorteios que apaga.
+    cc_cenario(function (PDO $pdo, int $sorteioId, array $v1, array $v2) {
+        ji_com_modalidade(39, function (PDO $pdo, int $m) use ($v1, $v2) {
+            $trava = fd_outra_conexao();
+            $chave = "hashtext('func_sorteio_milhar_instanaea')";
+            $trava->exec("SELECT pg_advisory_lock({$chave})");
+            $id = $pdo->query("SELECT ({$chave}::bigint >> 32) & 4294967295 AS classid, {$chave}::bigint & 4294967295 AS objid")->fetch();
+            $filhos = [];
+            try {
+                foreach ([$v1, $v2] as $v) {
+                    $param = cc_param_venda($v, 0, $m, bi_chave(), [ji_numeros(2, 90)]);
+                    $param['data']['jogos'][0]['rateado'] = false;
+                    $filhos[] = cc_iniciar($param);
+                }
+                cc_esperar($pdo, $filhos, (int) $id['classid'], (int) $id['objid'], 1, 2);
+                $trava->exec('SELECT pg_advisory_unlock_all()');
+                $r = array_map('cc_colher', $filhos);
+            } finally {
+                array_map('cc_encerrar', $filhos);
+                $trava->exec('SELECT pg_advisory_unlock_all()');
+            }
+
+            foreach ($r as $venda) {
+                assertTrue($venda['ok'] || str_contains($venda['erro'], 'dentro do limite da banca'), json_encode($venda));
+            }
+            assertTrue($r[0]['ok'] || $r[1]['ok'], 'a primeira venda sempre cabe no limite');
+            $soma = (float) $pdo->query("SELECT COALESCE(SUM(sorteado_valor), 0) FROM mov_jb_sorteio WHERE modalidade_id = {$m}")->fetchColumn();
+            assertTrue($soma <= 60.0, "prêmios do dia somam {$soma}, acima do limite de 60");
+        }, ['qtd_premios' => 1, 'limite_min_sorteio_diario' => 60]);
+    });
+});

@@ -194,6 +194,7 @@ Conferido em 2026-12-23: seed `applications.sql` + todas as migrations nessa ord
   o backend para `max`; a sequência adiantada não atrapalha. Número diário do bilhete: sem coluna nova, a
   trava `pg_advisory_xact_lock(70003, vendedor_id)` (`BilheteRestService::proximoBilheteNumero`) serializa
   o `MAX(bilhete_numero)+1` do vendedor e dia. Aplicada em `applications` e `teste` em 2026-12-21.
+  Desde 2026-12-26 o model `MovJbSortPalpite` também é `serial` (B69), sem migration nova.
 
 - `app/migrations/2026-12-01_mov_jb_vendedor_autorizacao_idx.sql` — índice comum
   `idx_mov_jb_vendedor_autorizacao (vendedor_id, string_autorizacao)` para

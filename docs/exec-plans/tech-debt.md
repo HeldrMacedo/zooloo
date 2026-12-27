@@ -17,11 +17,11 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
   depois de conferir que também está vazia em produção. O seed `applications.sql` ainda traz os
   `system_program` 80 e 81 (`AreaComissaoModalidade*`); tirar no próximo dump.
 
-- [ ] [B19](active/2026-12-22-dt-desempenho.md) **Lock global das vendas instantâneas** (`pg_advisory_xact_lock` em
-      `func_sorteio_milhar_instanaea`) serializa todas as vendas instantâneas da banca para a
-      soma diária da trava não correr. Revisar se o volume crescer (lock por jogo, por exemplo).
-      Uma aposta que quase sempre ganha acima da trava (ex.: 99 dezenas do 1º ao 5º) esgota as 100
-      tentativas e segura o lock por ~10 s; a cobertura total já é recusada no PHP.
+- [ ] B98 **Aposta instantânea sem saída segura as vendas da banca** (medido em 2026-12-26). Uma aposta que quase sempre ganha
+      acima da trava (99 dezenas do 1º ao 5º) gasta os 100 sorteios de `func_sorteio_milhar_instanaea` e é recusada depois de
+      ~8,5 s; as outras vendas instantâneas esperam. A cobertura total já é recusada no PHP. Opções: `qtd_max_palpites` menor no
+      cadastro ou recusa antes do sorteio. Medição e critério de revisão das travas:
+      [dt-desempenho](completed/2026-12-22-dt-desempenho.md).
 
 - [ ] B84 **`vendedor_esperado` ainda é opcional (B27, 2026-12-23).** O servidor confere o campo e o app o
       envia desde 2026-12-23 (A15, sem APK publicado). Nos APKs anteriores, usuário transferido ainda pode
@@ -127,16 +127,7 @@ Não mudam sem resposta do negócio.
   depois do login). Adiado em 2026-11-30 até o negócio confirmar o uso: nem o `jb` nem o allsystem
   têm tabela de circular. Se voltar: `cad_circular` (título, mensagem, vigência, área opcional) +
   leitura por usuário, CRUD no painel e endpoints `pendentes`/`marcarLida`.
-- [ ] [B68](active/2026-12-22-dt-desempenho.md) **Vendas do mesmo vendedor entram em fila até o commit (B1/CR-01).** A trava
-      `pg_advisory_xact_lock(70003, vendedor_id)` é pega depois do lock do fechamento e antes das
-      validações (a releitura da chave e as regras valem para o estado já confirmado) e segurada até o
-      commit, junto com a gravação dos itens e a trigger do instantâneo. Terminais do mesmo vendedor
-      vendem em fila. Se virar gargalo: contador por vendedor e dia (tabela com `UPDATE ... RETURNING`)
-      ou coluna única `(vendedor_id, dia, bilhete_numero)` com retry. Não há unicidade no banco para o
-      número (só a trava garante); bilhetes antigos podem ter número repetido.
-- [ ] [B69](active/2026-12-22-dt-desempenho.md) **`MovJbSortPalpite` ainda usa `IDPOLICY = max` (B1/CR-01).** A trigger grava
-      `mov_jb_sort_palpite` pela sequência; o model só é usado em leitura/testes. Trocar para `serial`
-      se algum código passar a gravar por ele.
+
 - [ ] B92 **Permissões de reimprimir bilhete premiado sem campo no painel** (achado do B06). `PosVenda` exige
       `pode_reimprimir_sort_pago` e `pode_reimprimir_sort_naopg`, que nascem `'N'` e só mudam por SQL: nenhum
       vendedor criado pelo painel reimprime bilhete premiado. `pode_reimprimir_outro` e as duas `_outro` também não
