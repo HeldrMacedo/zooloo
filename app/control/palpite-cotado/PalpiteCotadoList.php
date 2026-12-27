@@ -251,7 +251,7 @@ class PalpiteCotadoList extends TStandardList
     {
         try
         {
-            TTransaction::open('unit_a');
+            TTransaction::open('permission');
             $palpite_cotado = PalpiteCotado::find($param['palpite_cotado_id']);
             if ($palpite_cotado instanceof PalpiteCotado) {
                 $palpite_cotado->ativo = $palpite_cotado->ativo == 'S' ? 'N' : 'S';

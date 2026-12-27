@@ -92,6 +92,52 @@ test('REST: rotação da REST_KEY aceita a nova e rejeita a anterior', function 
     });
 });
 
+test('REST: login, validateToken, refreshToken e logout em sequência por HTTP', function () {
+    eg_com_fixture(function (array $f) {
+        $pdo = fx_pdo();
+        $uid = $f['usuarios'][0];
+        $senha = bin2hex(random_bytes(8));
+        $pdo->prepare('UPDATE system_users SET password = ? WHERE id = ?')->execute([password_hash($senha, PASSWORD_DEFAULT), $uid]);
+        $pdo->prepare("UPDATE cad_terminal SET multi_usuario = 'S' WHERE terminal_id = ?")->execute([$f['terminais'][0]]);
+        $ler = fn (string $sql, int $id) => $pdo->query($sql . $id)->fetchColumn();
+        $login = $ler('SELECT login FROM system_users WHERE id = ', $uid);
+        $serial = $ler('SELECT serial FROM cad_terminal WHERE terminal_id = ', $f['terminais'][0]);
+        try {
+            seg_com_servidor([], function ($pedir) use ($login, $senha, $serial) {
+                // IP próprio: a senha errada não soma no limite por IP das outras execuções.
+                $ip = 'X-Forwarded-For: teste-' . bin2hex(random_bytes(6));
+                $auth = function (string $metodo, array $dados = [], ?string $token = null) use ($pedir, $ip): array {
+                    $r = $pedir(
+                        'rest.php',
+                        ['class' => 'ApplicationAuthenticationRestService', 'method' => $metodo] + $dados,
+                        array_merge([$ip], $token ? ['Authorization: Bearer ' . $token] : [])
+                    );
+                    return ['http' => $r['http'], 'corpo' => $r['corpo'], 'data' => json_decode($r['corpo'], true)['data'] ?? null];
+                };
+                $errado = $auth('login', ['data' => ['login' => $login, 'password' => 'errada', 'serial' => $serial]]);
+                assertSameValue(200, $errado['http'], $errado['corpo']);
+                assertSameValue(false, $errado['data']['success'] ?? null, $errado['corpo']);
+                assertTrue(!isset($errado['data']['token']), 'senha errada não recebe token');
+
+                $entrou = $auth('login', ['data' => ['login' => $login, 'password' => $senha, 'serial' => $serial]]);
+                assertTrue(!empty($entrou['data']['token']), $entrou['corpo']);
+                $access = $entrou['data']['token'];
+                assertSameValue(200, $auth('validateToken', ['token' => $access], $access)['http']);
+
+                $novo = $auth('refreshToken', ['refresh_token' => $entrou['data']['refresh_token']]);
+                assertTrue(!empty($novo['data']['token']), $novo['corpo']);
+                $access = $novo['data']['token'];
+
+                $saiu = $auth('logout', ['token' => $access, 'refresh_token' => $novo['data']['refresh_token']], $access);
+                assertSameValue(200, $saiu['http'], $saiu['corpo']);
+                assertSameValue(401, $auth('validateToken', ['token' => $access], $access)['http'], 'token não vale depois do logout');
+            });
+        } finally {
+            $pdo->exec("DELETE FROM mob_auth_token WHERE user_id = {$uid}");
+        }
+    });
+});
+
 test('painel: visitante não abre nem executa SystemRegistrationForm', function () {
     $pdo = fx_pdo();
     $login = 'teste_anonimo_' . bin2hex(random_bytes(4));

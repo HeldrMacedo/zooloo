@@ -26,8 +26,9 @@ para o mesmo Postgres; o nome do banco vem de `DATABASE_NAME`, senão `teste` qu
 | `teste` | testes automatizados (`tests/bootstrap.php` define `APP_ENV=test`) |
 | `jb` | banco do legado allsystem — **só referência** de schema/dados; nenhum código usa |
 
-`permission_test.php` e `teste.php` são configs fixas no banco `teste`. `unit_a.php`,
-`unit_b.php`, `sample.php` e `unit_database.php` são sobras do template Adianti.
+`permission_test.php` e `teste.php` são configs fixas no banco `teste`. As conexões e os bancos SQLite do
+template Adianti (`unit_a`, `unit_b`, `sample`, `unit_database`) foram removidos; `tests/repositorio.test.php`
+recusa conexão citada no código sem config.
 
 Toda transação de negócio usa `TTransaction::open('permission')`.
 
@@ -47,7 +48,6 @@ app/
   migrations/        SQL versionado; lista e onde já foi aplicada em docs/references/schema-banco.md
   view/
 rest.php             roteador REST (Classe::metodo)
-rest/                request.php (cliente cURL dos scripts manuais test-*-api.php)
 menu.xml             menu do painel — fonte da verdade da navegação (não copie para docs)
 tests/               harness próprio; *.test.php rodam no composer test
 tests/integration/   testes com Adianti real + banco `teste` (composer test:integration)

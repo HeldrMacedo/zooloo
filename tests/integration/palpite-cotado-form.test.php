@@ -79,6 +79,22 @@ test('palpite cotado: lista mostra o palpite como gravado, sem completar com zer
     });
 });
 
+test('palpite cotado: lista ativa e desativa o registro', function () {
+    pc_com_modalidades(function (PDO $pdo, array $m) {
+        pc_salvar($m['C'], '123');
+        $linha = $pdo->prepare('SELECT palpite_cotado_id, ativo FROM cfg_palpite_cotado WHERE modalidade_id = ? AND palpite = ?');
+        $ler = function () use ($linha, $m): array {
+            $linha->execute([$m['C'], '123']);
+            return $linha->fetch(PDO::FETCH_ASSOC);
+        };
+        $id = $ler()['palpite_cotado_id'];
+        foreach (['N', 'S'] as $esperado) {
+            $saida = eg_saida(fn () => (new PalpiteCotadoList())->onTurnOnOff(['palpite_cotado_id' => $id, 'key' => $id]));
+            assertSameValue($esperado, $ler()['ativo'], strip_tags($saida));
+        }
+    });
+});
+
 test('palpite cotado: combo só tem modalidades de JB de palpite simples', function () {
     pc_com_modalidades(function (PDO $pdo, array $m) {
         $page = new PalpiteCotadoForm();

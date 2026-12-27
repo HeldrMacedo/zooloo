@@ -1,7 +1,7 @@
 # Nota de qualidade por área
 
 A (sólido, testado, documentado) a D (frágil, sem teste ou sem versionamento).
-Última revisão: 2026-12-26. Detalhe de paridade: `docs/references/comparativo-allsystem-zooloo.md`.
+Última revisão: 2026-12-27. Detalhe de paridade: `docs/references/comparativo-allsystem-zooloo.md`.
 
 | Área | Nota | Por quê | Próximo passo |
 |---|---|---|---|
@@ -14,4 +14,4 @@ A (sólido, testado, documentado) a D (frágil, sem teste ou sem versionamento).
 | Bilhetinho | D | Stack não implementado | Exec-plan próprio |
 | Relatórios | B- | Telas existem; totais e pagamentos (sem data, de terceiro, cancelado) conferidos entre painel, caixa e coleta (CR-12, 2026-12-21), com `GeralCaixaJbList` incluído e uma só regra de pagador (B34/B41, 2026-12-26); valores por `Dinheiro` (B35, 2026-12-23); consulta de Coleta com os mesmos valores do app (B65, 2026-12-26) | — |
 | Infra / CI | B- | Workflow de PR com Postgres, PHPStan, integração e gate de cobertura por arquivo (2026-12-23), conferido em checkout limpo; segredos fora do código | Primeira execução no GitHub (B80); cobrir as telas de B78 |
-| Base de conhecimento | B | Reorganizada em 2026-10-05; `docs:check` | Agente de doc-gardening |
+| Base de conhecimento | B | Reorganizada em 2026-10-05; `docs:check`; skills iguais entre Claude Code e Codex, conferidas por teste (B45, 2026-12-27) | Agente de doc-gardening |

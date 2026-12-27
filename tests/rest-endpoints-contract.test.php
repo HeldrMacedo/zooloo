@@ -48,15 +48,6 @@ test('rest.php descarta _auth e _app_versao do corpo antes de preencher com toke
     }
 });
 
-test('test-login-api.php cobre fluxo completo de autenticação', function () {
-    $content = file_get_contents(__DIR__ . '/../test-login-api.php');
-    assertTrue($content !== false, 'Não foi possível ler test-login-api.php');
-    assertContainsText("'method' => 'login'", $content);
-    assertContainsText("'method' => 'validateToken'", $content);
-    assertContainsText("'method' => 'refreshToken'", $content);
-    assertContainsText("'method' => 'logout'", $content);
-});
-
 require_once __DIR__ . '/../app/service/rest/RestEndpoints.php';
 
 test('REST allowlist: endpoints usados pelo app passam', function () {

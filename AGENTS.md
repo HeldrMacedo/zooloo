@@ -76,7 +76,8 @@ Painel web: `http://localhost`. REST: `http://localhost/rest.php`.
   Adianti **sempre** com guarda `if (!class_exists(__NAMESPACE__ . '\\X', false))`.
 - Testes automatizados usam o banco `teste` (`APP_ENV=test`), nunca `applications`.
 - Datas de `system_*` voltam como string.
-- Não confundir `app/service/rest/` (serviços de negócio) com `rest/` na raiz (cliente cURL de scripts manuais).
+- Skills: a fonte é `.agents/skills/`; `.claude/skills/` é cópia (só `executar-task` é própria do Claude Code). Editou uma
+  skill? Rode `cp -r .agents/skills/. .claude/skills/`; `tests/repositorio.test.php` acusa diferença.
 
 ## Repositórios relacionados
 

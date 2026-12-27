@@ -89,11 +89,6 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
       REST e pelo painel. Falta conferir no app, com um vendedor do próprio terminal, que o sorteio com
       resultado lançado some da lista e que as recusas de venda e de pagamento aparecem legíveis.
 
-## Docs e código divergentes
-
-- [ ] [B45](active/2026-12-22-dt-repositorio.md) `.claude/skills/` duplica as skills `reversa-*` de `.agents/skills/` e não tem a
-      `adianti-expert`. Escolher uma fonte só.
-
 ## Decisões pendentes do negócio
 
 Iguais ao legado, mas suspeitos ([auditoria](../references/auditoria-paridade-2026-12-06.md)).
@@ -102,14 +97,6 @@ Não mudam sem resposta do negócio.
 - [ ] B82 **Excluir extração que não é JB não apaga nada e não dá erro** (B39, 2026-12-23):
       `func_trg_cad_extracao_validacao` devolve `NEW` (NULL no DELETE) quando `filtro_banca <> 1`, igual ao
       legado. A loteria deve poder ser excluída, ou o painel deve recusar com mensagem? A trigger não mudou.
-
-## Limpeza de repo
-
-- [ ] [B49](active/2026-12-22-dt-repositorio.md) Configs sobra do template: `unit_a.php`, `unit_b.php`, `sample.php`, `unit_database.php`
-      e `app/database/*.db`.
-- [ ] [B50](active/2026-12-22-dt-repositorio.md) Scripts manuais na raiz: `test-login-api.php`, `test-vendasjb-api.php` — virar teste ou
-      `scripts/`.
-- [ ] [B51](active/2026-12-22-dt-repositorio.md) `.idea/` versionado.
 
 ## TODOs de produto
 
@@ -123,8 +110,8 @@ Não mudam sem resposta do negócio.
       vendedor criado pelo painel reimprime bilhete premiado. `pode_reimprimir_outro` e as duas `_outro` também não
       têm campo (só vão no login do app). O legado edita `sort_pago`, `sort_pago_outro` e `outro` no diálogo
       "Avançado". Definir com o negócio quais entram em `VendedorForm` e quem pode mudá-las.
-- [ ] B93 **Ações do painel sem token CSRF** (2026-12-26, revisão da dt-financeiro). Pagar prêmio, reabrir dia, cancelar
-      e corrigir resultado aceitam qualquer requisição com a sessão do usuário; só os formulários de perfil usam
+- [ ] B93 **Ações do painel sem token CSRF** (2026-12-26, revisão da dt-financeiro). Pagar prêmio, reabrir dia, cancelar,
+      corrigir resultado e ativar/desativar cadastros (inclusive Palpite Cotado) aceitam qualquer requisição com a sessão do usuário; só os formulários de perfil usam
       `enableCSRFProtection`. Definir uma proteção única para o painel, não tela a tela.
 - [ ] B94 **Pagamento e reabertura não testados no aparelho** (2026-12-26). `AGUARDANDO ENCERRAMENTO` e o aviso de dia
       reaberto só têm teste Jest; o app não estava instalado no aparelho conectado. Conferir na próxima homologação.

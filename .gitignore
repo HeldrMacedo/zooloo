@@ -12,3 +12,4 @@ download/*.apk
 tmp/phpstan/
 tools/phpstan/vendor/
 tmp/ratelimit/
+.idea/
