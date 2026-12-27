@@ -96,7 +96,9 @@ Doc completa do fluxo (diagrama, checklist de produção):
 (`app/service/rest/RestEndpoints.php`). Qualquer outro (classe de tela, CRUD do template,
 helper público, `ApplicationAuthenticationRestService::getToken`) responde **404**
 `Endpoint not found`, mesmo com token válido ou `rest_key`. Endpoint novo precisa entrar no mapa
-e nesta tabela.
+e nesta tabela. O app guarda uma cópia do mapa e dos métodos `public static`
+(`../app-zooloo/docs/generated/rest-catalogo.json`): mudou, faça o commit aqui e rode
+`npm run rest:exportar` lá.
 
 | Classe | Métodos | Usado pelo app? |
 |---|---|---|
