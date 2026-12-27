@@ -30,7 +30,6 @@ class Extracao extends TRecord
         parent::addAttribute('dia_sorteio_inicial');
         parent::addAttribute('extracao_instantanea');
         parent::addAttribute('calculo_id');
-        parent::addAttribute('limite_palpite');
 
 
     }

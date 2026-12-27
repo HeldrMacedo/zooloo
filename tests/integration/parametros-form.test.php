@@ -16,7 +16,7 @@ const PF_BANCA = [
 
 const PF_SISTEMA = [
     'ativo_modalidade', 'ativo_bilhetinho', 'ativo_instantaneo', 'ativo_quininha', 'ativo_seninha',
-    'ativo_lotinha', 'ativo_jb', 'limite_extracao', 'sena_inc_quina', 'sena_inc_quadra',
+    'ativo_lotinha', 'ativo_jb', 'sena_inc_quina', 'sena_inc_quadra',
     'quina_inc_quadra', 'quina_inc_terno', 'ativo_milharpremiada', 'valor_milharpremiada',
     'valor_bilhetinho', 'coleta_data_inicio', 'dias_prazo_premio', 'app_versao_minima',
     'app_versao_atual', 'app_url_apk', 'modo_resultado_instantaneo',
@@ -40,7 +40,7 @@ function pf_post_sistema(array $campos = []): array
     return array_merge([
         'parametros_id' => '', 'ativo_modalidade' => 'S', 'ativo_bilhetinho' => 'N', 'ativo_instantaneo' => 'N',
         'ativo_quininha' => 'S', 'ativo_seninha' => 'S', 'ativo_lotinha' => 'N', 'ativo_jb' => 'S',
-        'limite_extracao' => 'N', 'sena_inc_quina' => 'S', 'sena_inc_quadra' => 'N', 'quina_inc_quadra' => 'S',
+        'sena_inc_quina' => 'S', 'sena_inc_quadra' => 'N', 'quina_inc_quadra' => 'S',
         'quina_inc_terno' => 'N', 'ativo_milharpremiada' => 'N', 'valor_milharpremiada' => '0,00',
         'valor_bilhetinho' => '2,00', 'coleta_data_inicio' => '01/11/2026', 'dias_prazo_premio' => '6',
         'app_versao_minima' => '3', 'app_versao_atual' => '5', 'app_url_apk' => 'https://x.test/app.apk',

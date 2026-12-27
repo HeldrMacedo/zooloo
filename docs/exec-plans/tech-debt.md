@@ -4,18 +4,12 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 ## Crítico
 
-- [ ] [B08](active/2026-12-22-dt-limpeza-banco.md) **`cad_coletor.outras_areas`** não tem mais efeito (desde 2026-12-05 as áreas do gerente vêm
-      de `cfg_coletor_area`), mas ainda vai no login do app. Remover do payload e da tabela quando o
-      app deixar de ler.
-- [ ] [B09](active/2026-12-22-dt-limpeza-banco.md) **`system_user_area`** (legado, vazia) segue sem uso; não confundir com `cfg_coletor_area`.
-      Apagar.
-- [ ] [B10](active/2026-12-22-dt-limpeza-banco.md) **`cfg_grade_comissao`/`cfg_grade_comissao_itens`** ficaram sem código (telas e models
-  apagados em 2026-12-09; nenhuma trigger lê). Vazias em `jb`, `applications` e `teste`: apagar as
-  tabelas depois de conferir que também estão vazias em produção.
-- [ ] [B11](active/2026-12-22-dt-limpeza-banco.md) **`cfg_area_comissao_modalidade`** ficou sem código (tela, model e `system_program` apagados
-  em 2026-12-11; nenhuma trigger lê). Vazia em `jb`, `applications` e `teste`: apagar a tabela
-  depois de conferir que também está vazia em produção. O seed `applications.sql` ainda traz os
-  `system_program` 80 e 81 (`AreaComissaoModalidade*`); tirar no próximo dump.
+- [ ] B99 **Publicar a limpeza do banco (B08 a B11, B52)** (2026-12-26). `2026-12-26_retira_estruturas_sem_uso.sql` só rodou em
+      `applications` e `teste`; o banco publicado não foi consultado. Antes: `pg_dump -Fc`, e conferir que nenhuma função, view ou
+      relatório externo de lá usa as estruturas (`SELECT proname FROM pg_proc WHERE prosrc ~ 'outras_areas|limite_extracao|limite_palpite|system_user_area|grade_comissao|area_comissao_modalidade'`;
+      `limite_palpite` da modalidade e da área continua).
+      Rodar depois do código. A migration para sozinha se achar dados sem destino. Reversão em
+      [schema-banco.md](../references/schema-banco.md).
 
 - [ ] B98 **Aposta instantânea sem saída segura as vendas da banca** (medido em 2026-12-26). Uma aposta que quase sempre ganha
       acima da trava (99 dezenas do 1º ao 5º) gasta os 100 sorteios de `func_sorteio_milhar_instanaea` e é recusada depois de
@@ -116,10 +110,6 @@ Não mudam sem resposta do negócio.
 - [ ] [B50](active/2026-12-22-dt-repositorio.md) Scripts manuais na raiz: `test-login-api.php`, `test-vendasjb-api.php` — virar teste ou
       `scripts/`.
 - [ ] [B51](active/2026-12-22-dt-repositorio.md) `.idea/` versionado.
-- [ ] [B52](active/2026-12-22-dt-limpeza-banco.md) **`cad_extracao.limite_palpite` e `cfg_parametros.limite_extracao` sem leitor:** nenhuma
-      trigger (`applications`, `jb`) nem serviço lê; no legado só a tela da extração grava
-      (`extracao-update.component.html:255-258`). Migration para apagar as colunas e tirar
-      `limite_extracao` do `ParametrosSistemaForm` e o campo comentado do `ExtracaoForm`.
 
 ## TODOs de produto
 

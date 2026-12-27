@@ -23,7 +23,7 @@
 - `cad_vendedor` — vendedores (área + coletor, limites e permissões operacionais do app);
   `coletor_id` segue o gerente da área (`Gerente::gravarAreas`)
 - `cad_coletor` — coletores/gerentes. As áreas do gerente ficam em `cfg_coletor_area`; `area_id`
-  é só a área principal (a menor), mantida por compatibilidade. `outras_areas` não é mais usado.
+  é só a área principal (a menor), mantida por compatibilidade.
 - `cad_extracao` — extrações com dias da semana, hora_limite, premiacao_maxima.
   `extracao_instantanea = 'S'` marca a extração dos jogos instantâneos (no máximo uma: índice
   único parcial `uq_cad_extracao_instantanea`)
@@ -39,8 +39,6 @@
   (`EscopoAcesso`) e da carteira da coleta (`Coleta::pontos`). Ver `docs/design-docs/permissoes.md`.
 - `cfg_area_cotacao` — multiplicador de premiação por área/extração/modalidade
 - `cfg_area_limite` — limite de aposta por área/modalidade; uma linha por par (`uq_area_limite`)
-- `cfg_area_comissao_modalidade` — comissão por área/modalidade do legado; nenhuma trigger lê e
-  não há tela nem model (apagados em 2026-12-11). A apagar (`tech-debt.md`).
 - `cfg_vendedor_mod_comissao` — comissão por área/modalidade/vendedor (vazio = todas/todos), lida
   na venda pela trigger `func_trg_mv_jb_sorteio_comissao` (ordem em `docs/product-specs/dominio.md`).
   Uma linha por combinação (`uq_vendedor_mod_comissao`). Tela: Configurações › Vendedor Comissão
@@ -52,8 +50,6 @@
   Milhar Brinde, `qtde_num_*`) e `ParametrosSistemaForm::CAMPOS` (Administração › Parâmetros do
   Sistema, só Master: o resto). Coluna nova: incluir em uma das duas listas (teste
   `parametros-form` falha se ficar fora).
-- `cfg_grade_comissao` / `cfg_grade_comissao_itens` — grade de comissão do legado; nenhuma trigger
-  lê e não há tela nem model (apagados em 2026-12-09). A apagar (`tech-debt.md`).
 
 **Movimento:**
 - `mov_sorteio` — sorteios (situacao: A=Aberto, F=Fechado; numeros_sorteados)
@@ -127,7 +123,7 @@ sequências diferirem do banco `teste`. Não compara permissões, RLS nem collat
 
 **Ordem das migrations:** a do nome do arquivo (`ls app/migrations`). `etapa2_auth.sql` não tem data
 e fica por último na lista, mas é a mais antiga (2026-05-23); é idempotente e não depende da posição.
-Conferido em 2026-12-23: seed `applications.sql` + todas as migrations nessa ordem = `schema.sql`.
+Conferido em 2026-12-26: seed `applications.sql` + todas as migrations nessa ordem = `schema.sql`.
 
 **Diferenças esperadas:**
 - Exportar de novo um banco restaurado perde só o comentário de seis linhas sobre o schema `public`
@@ -303,9 +299,9 @@ Conferido em 2026-12-23: seed `applications.sql` + todas as migrations nessa ord
   no seed `applications.sql`.
 - `app/migrations/2026-12-07_remove_area_comissao_modalidade.sql` — apaga os `system_program`
   `AreaComissaoModalidadeList`/`AreaComissaoModalidadeForm` e as permissões deles
-  (`system_group_program`, `system_user_program`, `system_program_method_role`); a tabela fica.
-  Idempotente; aplicada em `applications` e `teste` em 2026-12-11. O seed `applications.sql` ainda
-  traz os dois programas.
+  (`system_group_program`, `system_user_program`, `system_program_method_role`); a tabela saiu em
+  2026-12-26. Idempotente; aplicada em `applications` e `teste` em 2026-12-11. O seed `applications.sql` não traz
+  mais os dois programas (2026-12-26).
 - `app/migrations/2026-12-07_area_limite_unico.sql` — índice único `uq_area_limite ON cfg_area_limite
   (area_id, modalidade_id)`; aborta listando os pares repetidos se houver. Idempotente; aplicada em
   `applications` e `teste` em 2026-12-09 (sem duplicatas nos dois).
@@ -392,6 +388,15 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   inexistente). Quem está logado precisa entrar de novo para ver as telas.
 - `app/migrations/2026-12-26_vendedor_telefone.sql` — `cad_vendedor.telefone` (DDD + número, só dígitos, opcional): contato
   enviado ao checkout do Pix. Idempotente; aplicada em `applications` e `teste` em 2026-12-26.
+- `app/migrations/2026-12-26_retira_estruturas_sem_uso.sql` — B08 a B11 e B52: apaga `system_user_area`,
+  `cfg_grade_comissao_itens`, `cfg_grade_comissao`, `cfg_area_comissao_modalidade`, `cad_coletor.outras_areas`,
+  `cad_extracao.limite_palpite` (também em `vw_sorteio`, que é recriada) e `cfg_parametros.limite_extracao`. Para sem mudar
+  nada se uma das tabelas ou `limite_palpite` tiver dados, ou se um gerente ativo com `outras_areas = 'S'` não tiver área em
+  `cfg_coletor_area`. O S/N de `limite_extracao`, sem efeito, se perde. Idempotente; aplicada em `applications` e `teste` em
+  2026-12-26. **Fazer `pg_dump -Fc` antes e rodar na publicação depois do código**: o anterior lê as colunas. Se houver
+  permissões (`GRANT`) próprias em `vw_sorteio`, refazê-las.
+  **Reverter** (ensaiado numa cópia): as tabelas voltam com `pg_restore -L` só com as entradas delas; as colunas, com
+  `ALTER TABLE ... ADD COLUMN` e `CREATE OR REPLACE VIEW vw_sorteio` com `limite_palpite` no fim. Voltar o banco antes do código.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

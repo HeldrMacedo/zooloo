@@ -205,10 +205,9 @@ class ApplicationAuthenticationRestService implements AdiantiRestService
         $c = $rows[0];
 
         return [
-            'coletor_id'   => (int) $c->coletor_id,
-            'nome'         => $c->nome,
-            'area_id'      => isset($c->area_id) ? (int) $c->area_id : null,
-            'outras_areas' => $c->outras_areas ?? 'N',
+            'coletor_id' => (int) $c->coletor_id,
+            'nome'       => $c->nome,
+            'area_id'    => isset($c->area_id) ? (int) $c->area_id : null,
         ];
     }
 

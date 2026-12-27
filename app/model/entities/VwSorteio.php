@@ -22,6 +22,5 @@ class VwSorteio extends TRecord
         parent::addAttribute('premiacao_maxima');
         parent::addAttribute('ativo_extracao');
         parent::addAttribute('filtro_banca');
-        parent::addAttribute('limite_palpite');
     }
 }

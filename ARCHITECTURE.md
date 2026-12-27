@@ -38,7 +38,7 @@ app/
   config/            conexões e application.php (tema, CORS, rate limit; segredos e ambiente por variável)
   control/           telas (TPage) por assunto: area/, extracao/, modalidade/, vendedor/,
                      terminal/, resultado/, premiacao/, descarrego/, relatorio/, lotinha/,
-                     quininha/, seninha/, grade-comissao/, ... (admin/, communication/, log/ = Adianti)
+                     quininha/, seninha/, ... (admin/, communication/, log/ = Adianti)
   model/entities/    Active Records do negócio (TRecord)
   model/admin/       models do Adianti (usuários, grupos)
   service/auth/      ApplicationAuthenticationRestService (JWT), AuthRateLimiter

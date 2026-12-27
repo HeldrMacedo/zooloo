@@ -250,8 +250,7 @@ mantida por Helder Macedo em 2026-12-23, B47):
 6. senão, `cad_vendedor.comissao`.
 
 Tela: Configurações › Vendedor Comissão Modalidade. Exige área ou modalidade; com vendedor, a área
-gravada é a do vendedor. Uma linha por combinação. `cfg_area_comissao_modalidade` e a grade de
-comissão não têm efeito.
+gravada é a do vendedor. Uma linha por combinação.
 
 **Cotação por área** (`cfg_area_cotacao`): troca o multiplicador da modalidade na venda
 (`func_trg_mv_jb_sorteio_atualiza_palpites`). A cotação para TODAS as extrações (`extracao_id`

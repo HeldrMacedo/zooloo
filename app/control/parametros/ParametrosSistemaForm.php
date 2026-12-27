@@ -26,7 +26,7 @@ class ParametrosSistemaForm extends TPage
     /** Colunas de cfg_parametros que esta tela edita. */
     public const CAMPOS = [
         'ativo_modalidade', 'ativo_bilhetinho', 'ativo_instantaneo', 'ativo_quininha', 'ativo_seninha',
-        'ativo_lotinha', 'ativo_jb', 'limite_extracao', 'sena_inc_quina', 'sena_inc_quadra',
+        'ativo_lotinha', 'ativo_jb', 'sena_inc_quina', 'sena_inc_quadra',
         'quina_inc_quadra', 'quina_inc_terno', 'ativo_milharpremiada', 'valor_milharpremiada',
         'valor_bilhetinho', 'coleta_data_inicio', 'dias_prazo_premio', 'app_versao_minima',
         'app_versao_atual', 'app_url_apk', 'modo_resultado_instantaneo',
@@ -40,7 +40,6 @@ class ParametrosSistemaForm extends TPage
         'ativo_quininha'       => 'Quininha',
         'ativo_seninha'        => 'Seninha',
         'ativo_lotinha'        => 'Lotinha',
-        'limite_extracao'      => 'Limite por extração',
         'sena_inc_quina'       => 'Sena inclui Quina',
         'sena_inc_quadra'      => 'Sena inclui Quadra',
         'quina_inc_quadra'     => 'Quina inclui Quadra',
@@ -116,7 +115,7 @@ class ParametrosSistemaForm extends TPage
         $this->form->addFields([$label('ativo_jb')], [$combos['ativo_jb']], [$label('ativo_modalidade')], [$combos['ativo_modalidade']]);
         $this->form->addFields([$label('ativo_bilhetinho')], [$combos['ativo_bilhetinho']], [$label('ativo_instantaneo')], [$combos['ativo_instantaneo']]);
         $this->form->addFields([$label('ativo_quininha')], [$combos['ativo_quininha']], [$label('ativo_seninha')], [$combos['ativo_seninha']]);
-        $this->form->addFields([$label('ativo_lotinha')], [$combos['ativo_lotinha']], [$label('limite_extracao')], [$combos['limite_extracao']]);
+        $this->form->addFields([$label('ativo_lotinha')], [$combos['ativo_lotinha']]);
         $this->form->addFields([new TLabel('Resultado do instantâneo')], [$modo_resultado]);
         $this->form->addFields([new TLabel('Valor Bilhetinho')], [$valor_bilhetinho]);
 

@@ -35,9 +35,8 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
 
-Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento, integridade do resultado e identidade do vendedor concluídos em 23/12. P0 e P1 encerrados no backend; seguir pelos P2. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
+Segurança, reprodução do schema, testes com CI, corridas de venda e pagamento, integridade do resultado e identidade do vendedor concluídos em 23/12. P0, P1 e P2 encerrados no backend; seguir pelos P3. Para entregas conjuntas, definir o contrato aqui e coordenar a implantação com o app.
 
-- **P2** [Retirada segura de estruturas sem uso](active/2026-12-22-dt-limpeza-banco.md) — B08, B09, B10, B11, B52
 - **P3** [Limpeza do template e fontes de instruções](active/2026-12-22-dt-repositorio.md) — B49, B50, B51, B45
 - **Decisão** [Avisos ao vendedor](active/2026-12-22-dt-circulares.md) — B54
 
@@ -47,6 +46,9 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-22-dt-limpeza-banco](completed/2026-12-22-dt-limpeza-banco.md) — B08 a B11 e B52: `outras_areas`, `limite_extracao`,
+  `limite_palpite` da extração e quatro tabelas sem uso saíram do código e do banco (migration
+  `retira_estruturas_sem_uso`). Falta publicar: B99
 - [2026-12-22-dt-desempenho](completed/2026-12-22-dt-desempenho.md) — B19/B68: contenção medida, travas mantidas e critério de
   revisão registrado; B69: `MovJbSortPalpite` com `serial`. O pior caso do instantâneo ficou em B98
 - [2026-12-22-dt-coleta](completed/2026-12-22-dt-coleta.md) — B64: ponto inativo com saldo fica na carteira, início e saldo

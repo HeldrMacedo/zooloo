@@ -2468,7 +2468,6 @@ CREATE TABLE public.cad_coletor (
     nome character varying(100),
     usuario_id bigint,
     acesso_web character(1),
-    outras_areas character(1),
     ativo character(1) DEFAULT 'S'::bpchar
 );
 
@@ -2516,8 +2515,7 @@ CREATE TABLE public.cad_extracao (
     ativo character(1) DEFAULT 'S'::bpchar,
     dia_sorteio_inicial date,
     extracao_instantanea character(1) DEFAULT 'N'::bpchar NOT NULL,
-    calculo_id integer DEFAULT 1 NOT NULL,
-    limite_palpite numeric(15,2)
+    calculo_id integer DEFAULT 1 NOT NULL
 );
 
 
@@ -2813,38 +2811,6 @@ ALTER SEQUENCE public.cad_vendedor_vendedor_id_seq OWNED BY public.cad_vendedor.
 
 
 --
--- Name: cfg_area_comissao_modalidade; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.cfg_area_comissao_modalidade (
-    area_comissao_modalidade_id integer NOT NULL,
-    comissao numeric(15,2),
-    modalidade_id integer NOT NULL,
-    area_id integer NOT NULL
-);
-
-
---
--- Name: cfg_area_comissao_modalidade_area_comissao_modalidade_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.cfg_area_comissao_modalidade_area_comissao_modalidade_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: cfg_area_comissao_modalidade_area_comissao_modalidade_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.cfg_area_comissao_modalidade_area_comissao_modalidade_id_seq OWNED BY public.cfg_area_comissao_modalidade.area_comissao_modalidade_id;
-
-
---
 -- Name: cfg_area_cotacao; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3038,68 +3004,6 @@ ALTER SEQUENCE public.cfg_extracao_modalidade_extracao_modalidade_id_seq OWNED B
 
 
 --
--- Name: cfg_grade_comissao; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.cfg_grade_comissao (
-    grade_comissao_id integer NOT NULL,
-    descricao character varying(100) NOT NULL
-);
-
-
---
--- Name: cfg_grade_comissao_grade_comissao_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.cfg_grade_comissao_grade_comissao_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: cfg_grade_comissao_grade_comissao_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.cfg_grade_comissao_grade_comissao_id_seq OWNED BY public.cfg_grade_comissao.grade_comissao_id;
-
-
---
--- Name: cfg_grade_comissao_itens; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.cfg_grade_comissao_itens (
-    grade_comissao_itens_id integer NOT NULL,
-    comissao numeric(5,2) NOT NULL,
-    grade_comissao_id integer,
-    modalidade_id integer
-);
-
-
---
--- Name: cfg_grade_comissao_itens_grade_comissao_itens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.cfg_grade_comissao_itens_grade_comissao_itens_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: cfg_grade_comissao_itens_grade_comissao_itens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.cfg_grade_comissao_itens_grade_comissao_itens_id_seq OWNED BY public.cfg_grade_comissao_itens.grade_comissao_itens_id;
-
-
---
 -- Name: cfg_meio_pagamento_bloqueio; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3202,7 +3106,6 @@ CREATE TABLE public.cfg_parametros (
     sena_inc_quadra character(1) DEFAULT 'N'::bpchar NOT NULL,
     quina_inc_quadra character(1) DEFAULT 'N'::bpchar NOT NULL,
     quina_inc_terno character(1) DEFAULT 'N'::bpchar NOT NULL,
-    limite_extracao character(1) DEFAULT 'N'::bpchar NOT NULL,
     ativo_milharpremiada character(1) DEFAULT 'N'::bpchar NOT NULL,
     valor_milharpremiada numeric(15,2),
     ativo_premio_guia character(1) DEFAULT 'N'::bpchar NOT NULL,
@@ -4481,36 +4384,6 @@ CREATE TABLE public.system_unit (
 
 
 --
--- Name: system_user_area; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.system_user_area (
-    user_id integer NOT NULL,
-    area_id integer NOT NULL
-);
-
-
---
--- Name: system_user_area_user_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.system_user_area_user_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: system_user_area_user_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.system_user_area_user_id_seq OWNED BY public.system_user_area.user_id;
-
-
---
 -- Name: system_user_group; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4787,8 +4660,7 @@ CREATE VIEW public.vw_sorteio AS
     cad_extracao.descricao,
     cad_extracao.premiacao_maxima,
     cad_extracao.ativo AS ativo_extracao,
-    cad_extracao.filtro_banca,
-    cad_extracao.limite_palpite
+    cad_extracao.filtro_banca
    FROM (public.mov_sorteio
      JOIN public.cad_extracao ON ((cad_extracao.extracao_id = mov_sorteio.extracao_id)));
 
@@ -4981,13 +4853,6 @@ ALTER TABLE ONLY public.cad_vendedor ALTER COLUMN vendedor_id SET DEFAULT nextva
 
 
 --
--- Name: cfg_area_comissao_modalidade area_comissao_modalidade_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_area_comissao_modalidade ALTER COLUMN area_comissao_modalidade_id SET DEFAULT nextval('public.cfg_area_comissao_modalidade_area_comissao_modalidade_id_seq'::regclass);
-
-
---
 -- Name: cfg_area_cotacao area_cotacao_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5027,20 +4892,6 @@ ALTER TABLE ONLY public.cfg_extracao_descarga ALTER COLUMN extracao_descarga_id 
 --
 
 ALTER TABLE ONLY public.cfg_extracao_modalidade ALTER COLUMN extracao_modalidade_id SET DEFAULT nextval('public.cfg_extracao_modalidade_extracao_modalidade_id_seq'::regclass);
-
-
---
--- Name: cfg_grade_comissao grade_comissao_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_grade_comissao ALTER COLUMN grade_comissao_id SET DEFAULT nextval('public.cfg_grade_comissao_grade_comissao_id_seq'::regclass);
-
-
---
--- Name: cfg_grade_comissao_itens grade_comissao_itens_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_grade_comissao_itens ALTER COLUMN grade_comissao_itens_id SET DEFAULT nextval('public.cfg_grade_comissao_itens_grade_comissao_itens_id_seq'::regclass);
 
 
 --
@@ -5184,13 +5035,6 @@ ALTER TABLE ONLY public.mov_sorteio ALTER COLUMN sorteio_id SET DEFAULT nextval(
 
 
 --
--- Name: system_user_area user_id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.system_user_area ALTER COLUMN user_id SET DEFAULT nextval('public.system_user_area_user_id_seq'::regclass);
-
-
---
 -- Name: cad_pessoas cad_pessoas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5276,14 +5120,6 @@ ALTER TABLE ONLY public.mov_pix_cobranca
 
 ALTER TABLE ONLY public.cad_area
     ADD CONSTRAINT pk_area PRIMARY KEY (area_id);
-
-
---
--- Name: cfg_area_comissao_modalidade pk_area_comissao_modalidade; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_area_comissao_modalidade
-    ADD CONSTRAINT pk_area_comissao_modalidade PRIMARY KEY (area_comissao_modalidade_id);
 
 
 --
@@ -5388,22 +5224,6 @@ ALTER TABLE ONLY public.cfg_coletor_area
 
 ALTER TABLE ONLY public.cad_extracao
     ADD CONSTRAINT pk_extracao PRIMARY KEY (extracao_id);
-
-
---
--- Name: cfg_grade_comissao pk_grade_comissao; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_grade_comissao
-    ADD CONSTRAINT pk_grade_comissao PRIMARY KEY (grade_comissao_id);
-
-
---
--- Name: cfg_grade_comissao_itens pk_grade_comissao_itens; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_grade_comissao_itens
-    ADD CONSTRAINT pk_grade_comissao_itens PRIMARY KEY (grade_comissao_itens_id);
 
 
 --
@@ -6870,22 +6690,6 @@ ALTER TABLE ONLY public.data_jb_sort_palpite
 
 
 --
--- Name: cfg_area_comissao_modalidade fk_area_comissao_area_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_area_comissao_modalidade
-    ADD CONSTRAINT fk_area_comissao_area_id FOREIGN KEY (area_id) REFERENCES public.cad_area(area_id) ON UPDATE CASCADE;
-
-
---
--- Name: cfg_area_comissao_modalidade fk_area_comissao_modalidade_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_area_comissao_modalidade
-    ADD CONSTRAINT fk_area_comissao_modalidade_id FOREIGN KEY (modalidade_id) REFERENCES public.cad_modalidade(modalidade_id) ON UPDATE CASCADE;
-
-
---
 -- Name: cfg_area_cotacao fk_area_cotacao_area_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7126,14 +6930,6 @@ ALTER TABLE ONLY public.cfg_extracao_modalidade
 
 
 --
--- Name: cfg_grade_comissao_itens fk_grade_comissao_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_grade_comissao_itens
-    ADD CONSTRAINT fk_grade_comissao_id FOREIGN KEY (grade_comissao_id) REFERENCES public.cfg_grade_comissao(grade_comissao_id) ON UPDATE CASCADE;
-
-
---
 -- Name: mov_jb fk_jb_area; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7238,14 +7034,6 @@ ALTER TABLE ONLY public.mov_jb
 
 
 --
--- Name: cfg_grade_comissao_itens fk_modalidade_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cfg_grade_comissao_itens
-    ADD CONSTRAINT fk_modalidade_id FOREIGN KEY (modalidade_id) REFERENCES public.cad_modalidade(modalidade_id) ON UPDATE CASCADE;
-
-
---
 -- Name: cad_modalidade fk_modalidade_jogo; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7299,22 +7087,6 @@ ALTER TABLE ONLY public.cfg_vendedor_mod_comissao
 
 ALTER TABLE ONLY public.cad_vendedor
     ADD CONSTRAINT fk_vendedor_usuario FOREIGN KEY (usuario_id) REFERENCES public.system_users(id) ON UPDATE CASCADE;
-
-
---
--- Name: system_user_area jhi_user_area_cad_area_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.system_user_area
-    ADD CONSTRAINT jhi_user_area_cad_area_fk FOREIGN KEY (area_id) REFERENCES public.cad_area(area_id) ON DELETE CASCADE;
-
-
---
--- Name: system_user_area jhi_user_area_jhi_user_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.system_user_area
-    ADD CONSTRAINT jhi_user_area_jhi_user_fk FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE CASCADE;
 
 
 --

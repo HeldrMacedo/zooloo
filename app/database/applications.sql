@@ -5623,8 +5623,6 @@ INSERT INTO public.system_group_program (id, system_group_id, system_program_id)
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (84, 1, 77);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (86, 1, 79);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (87, 1, 78);
-INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (88, 1, 80);
-INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (89, 1, 81);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (90, 1, 82);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (91, 1, 83);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (92, 1, 84);
@@ -5686,8 +5684,6 @@ INSERT INTO public.system_group_program (id, system_group_id, system_program_id)
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (150, 6, 77);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (151, 6, 78);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (152, 6, 79);
-INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (153, 6, 80);
-INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (154, 6, 81);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (155, 6, 82);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (156, 6, 83);
 INSERT INTO public.system_group_program (id, system_group_id, system_program_id) VALUES (157, 6, 84);
@@ -5943,8 +5939,6 @@ INSERT INTO public.system_program (id, name, controller) VALUES (76, 'Area Cotac
 INSERT INTO public.system_program (id, name, controller) VALUES (77, 'Area Cotacao List', 'AreaCotacaoList');
 INSERT INTO public.system_program (id, name, controller) VALUES (79, 'Area Limite List', 'AreaLimiteList');
 INSERT INTO public.system_program (id, name, controller) VALUES (78, 'Area Limit Form', 'AreaLimiteForm');
-INSERT INTO public.system_program (id, name, controller) VALUES (80, 'Area Comissao Modalidade List', 'AreaComissaoModalidadeList');
-INSERT INTO public.system_program (id, name, controller) VALUES (81, 'Area Comissao Modalidade Form', 'AreaComissaoModalidadeForm');
 INSERT INTO public.system_program (id, name, controller) VALUES (82, 'Palpite Cotado Form', 'PalpiteCotadoForm');
 INSERT INTO public.system_program (id, name, controller) VALUES (83, 'Palpite Cotado List', 'PalpiteCotadoList');
 INSERT INTO public.system_program (id, name, controller) VALUES (84, 'Extracao Descarga Form', 'ExtracaoDescargaForm');

@@ -30,13 +30,13 @@ final class Coleta
     public const MAX_VALOR = 9999999.99;
     public const MAX_OBSERVACAO = 200;
 
-    /** @return array{coletor_id:int, nome:string, area_id:?int, outras_areas:string} */
+    /** @return array{coletor_id:int, nome:string, area_id:?int} */
     public static function resolverColetor(PDO $conn, $usuario_id): array
     {
         if (!$usuario_id) throw new BusinessException('Usuário não autenticado');
 
         $stmt = $conn->prepare(
-            "SELECT coletor_id, nome, area_id, outras_areas FROM cad_coletor
+            "SELECT coletor_id, nome, area_id FROM cad_coletor
              WHERE usuario_id = :uid AND ativo = 'S' ORDER BY coletor_id LIMIT 1"
         );
         $stmt->execute([':uid' => $usuario_id]);
@@ -44,18 +44,16 @@ final class Coleta
         if (!$row) throw new BusinessException('Acesso restrito ao coletor.');
 
         return [
-            'coletor_id'   => (int) $row['coletor_id'],
-            'nome'         => (string) $row['nome'],
-            'area_id'      => $row['area_id'] !== null ? (int) $row['area_id'] : null,
-            'outras_areas' => (string) $row['outras_areas'],
+            'coletor_id' => (int) $row['coletor_id'],
+            'nome'       => (string) $row['nome'],
+            'area_id'    => $row['area_id'] !== null ? (int) $row['area_id'] : null,
         ];
     }
 
     /**
      * Vendedores das áreas do coletor (`cfg_coletor_area` ativa), ativos ou não: o inativo só fica
      * na carteira com saldo ou lançamento na data, e quem decide é `saldos`. Mesma regra do escopo
-     * do gerente no painel (EscopoAcesso); cada área tem no máximo um gerente. `outras_areas` não é
-     * mais usado.
+     * do gerente no painel (EscopoAcesso); cada área tem no máximo um gerente.
      *
      * @return array<int,string> vendedor_id => nome
      */

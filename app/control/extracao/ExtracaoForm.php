@@ -64,7 +64,6 @@ class ExtracaoForm extends TPage
         $ultimoSorteio = new TEntry('ultimo_sorteio_numero');
         $ultimoSorteio->setMask('9999999');
         $calculoSorteio = new  TDBCombo('calculo_id', 'permission', 'IntCalculoSorteio', 'calculo_id', 'descricao', 'descricao');
-        //$limitePalpite = new TNumeric('limite_palpite', 2,',','.', true);
         $ativo = new TCombo('ativo');
         $ativo->addItems([
             'S' => 'Sim',
@@ -112,7 +111,6 @@ class ExtracaoForm extends TPage
         $dataPrimeiroSorteio->setSize('100%');
         $ultimoSorteio->setSize('100%');
         $calculoSorteio->setSize('100%');
-        //$limitePalpite->setSize('100%');
         $ativo->setSize('100%');
         $ativo->setValue('S');
         $semanas->setSize('100%');
@@ -127,7 +125,6 @@ class ExtracaoForm extends TPage
         $this->form->addFields([new TLabel('Data Primeiro Sorteio')], [$dataPrimeiroSorteio]);
         $this->form->addFields([new TLabel('Número do Último Sorteio')], [$ultimoSorteio]);
         $this->form->addFields([new TLabel('Calculo Sorteio')], [$calculoSorteio]);
-        //$this->form->addFields([new TLabel('Limite Palpite')], [$limitePalpite]);
         $this->form->addFields([new TLabel('Semanas')], [$semanas]);
         $this->form->addFields([new TLabel('Ativo')], [$ativo]);
 

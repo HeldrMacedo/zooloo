@@ -31,7 +31,7 @@ Tokens:
 - HS256, chave `APPLICATION_NAME + APP_SEED` (variável de ambiente; trocar derruba todas as sessões,
   ver [configuracao-ambiente.md](../design-docs/configuracao-ambiente.md)).
 - Login resolve `system_users.id -> cad_vendedor.usuario_id` e devolve as flags do vendedor.
-- Login também devolve `coletor` (`{ coletor_id, nome, area_id, outras_areas }`, de `cad_coletor.usuario_id` com `ativo = 'S'`) ou `null`. É o perfil que habilita a Coleta. Coletor sem `cad_vendedor` loga em terminal `multi_usuario = 'S'` e não recebe `warning`.
+- Login também devolve `coletor` (`{ coletor_id, nome, area_id }`, de `cad_coletor.usuario_id` com `ativo = 'S'`) ou `null` (`outras_areas` saiu em 2026-12-26). É o perfil que habilita a Coleta. Coletor sem `cad_vendedor` loga em terminal `multi_usuario = 'S'` e não recebe `warning`.
 - Erro de login é genérico (evita enumeração de usuário).
 - `login` não diferencia maiúsculas (desde 2026-12-09): `Fulano` e `fulano` são o mesmo usuário.
   O backend grava o login em minúsculas e devolve `user`/`login` como está gravado.
@@ -153,7 +153,7 @@ depois). Desde 2026-12-26 o prêmio que a banca pagou pelo painel, ou o históri
 Coleta do **coletor/gerente** (`cad_coletor`) sobre os pontos (vendedores) da carteira dele: os
 vendedores das áreas do gerente (`cfg_coletor_area` ativa; cada área tem no máximo um
 gerente). Desde 2026-12-26 o vendedor **inativo** continua na carteira, e aceita coleta e pagamento, enquanto o
-saldo for diferente de zero ou houver lançamento na data consultada. Desde 2026-12-05 `outras_areas` não tem mais efeito e `cad_vendedor.coletor_id` segue o
+saldo for diferente de zero ou houver lançamento na data consultada. Desde 2026-12-05 `cad_vendedor.coletor_id` segue o
 gerente da área (migration `2026-12-05_gerente_areas.sql`).
 Usuário que não é coletor ativo recebe 422 `Acesso restrito ao coletor.`. Regras e fórmulas em
 `app/service/jb/Coleta.php`; o app só exibe o que volta. Params planos (não usa o envelope `data`);

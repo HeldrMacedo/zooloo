@@ -376,15 +376,14 @@ namespace {
         resetAuthState();
         ApplicationAuthenticationService::$fakeUser = makeUser();
         MockRepository::$data['Gerente'] = [(object) [
-            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'outras_areas' => 'N', 'ativo' => 'S',
+            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'ativo' => 'S',
         ]];
         seedTerminal(['multi_usuario' => 'S']);
 
         $r = ApplicationAuthenticationRestService::login(loginPayload());
         assertSameValue(true, $r['success']);
         assertSameValue(null, $r['vendedor']);
-        assertSameValue(4, $r['coletor']['coletor_id']);
-        assertSameValue('Coletor', $r['coletor']['nome']);
+        assertSameValue(['coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1], $r['coletor']);
         assertTrue(!isset($r['warning']), 'coletor sem vendedor não é erro de vínculo');
     });
 
@@ -392,7 +391,7 @@ namespace {
         resetAuthState();
         ApplicationAuthenticationService::$fakeUser = makeUser();
         MockRepository::$data['Gerente'] = [(object) [
-            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'outras_areas' => 'N', 'ativo' => 'S',
+            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'ativo' => 'S',
         ]];
         seedTerminal(['vendedor_id' => 7, 'multi_usuario' => 'N']);
 
@@ -405,7 +404,7 @@ namespace {
         resetAuthState();
         ApplicationAuthenticationService::$fakeUser = makeUser();
         MockRepository::$data['Gerente'] = [(object) [
-            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'outras_areas' => 'N', 'ativo' => 'N',
+            'coletor_id' => 4, 'nome' => 'Coletor', 'area_id' => 1, 'usuario_id' => 10, 'ativo' => 'N',
         ]];
         MockRepository::$data['Vendedor'] = [makeVendedor()];
         seedTerminal(['vendedor_id' => 7, 'multi_usuario' => 'N']);

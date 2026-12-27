@@ -45,9 +45,9 @@
 | **Extração** | `ExtracaoList` / `ExtracaoForm` | **Parcial** | Dias da semana, hora, calc_sorteio. **Faltam:** `gerar_restante`, auto `premiacao_maxima` pelo calc. Avisa quando a extração ativa não tem dia |
 | **Modalidade** | `ModalidadeList` / `ModalidadeForm` | **Parcial** | Multiplicador e limites ok. "Valor Palpite" da Milhar Moto e jogos `informar_valores_modalidade = N` sem multiplicador corrigidos (2026-12-11). **Faltam:** max prêmio diário/poule |
 | **Terminal** | `TerminalList` / `TerminalForm` | **Implementado** | No menu (commit 22d80b1). Vincula terminal a vendedor; model sem `area_id` |
-| **Grade Comissão + Itens** | — | **Removido** (2026-12-09) | O legado esconde a tela e nenhuma trigger lê a grade. Tabelas ficam até conferir produção |
+| **Grade Comissão + Itens** | — | **Removido** (2026-12-09) | O legado esconde a tela e nenhuma trigger lê a grade. Tabelas apagadas em 2026-12-26 |
 | **Vendedor Comissão Modalidade** | `VendedorModComissao*` | **Implementado** (2026-12-09) | Área/modalidade/vendedor opcionais (exige área ou modalidade), comissão 0–100%, uma linha por combinação. É a comissão que a venda usa |
-| **Setorista Área** | `GerenteForm` (campo Áreas) | **OK** (2026-12-05) | Gerente com várias áreas em `cfg_coletor_area`; no máximo um gerente por área. `outras_areas` saiu de uso |
+| **Setorista Área** | `GerenteForm` (campo Áreas) | **OK** (2026-12-05) | Gerente com várias áreas em `cfg_coletor_area`; no máximo um gerente por área. `outras_areas` removido |
 | **Modalidade Bilhetinho** | só model | **Não implementado** | Sem tela de multiplicadores por colocação |
 | **Milhar instantânea (MINST)** | `InstantaneaModalidadeList` / `InstantaneaModalidadeForm` (JB → Instantânea) | **OK** (2026-12-05) | Paridade com o legado: sorteio no ato da venda e trava da banca. Centena, Dezena e Grupo instantâneos (CINST, DINST, GINST) vão **além do allsystem**, vindos das pules da banca |
 
@@ -71,7 +71,7 @@ Sem side effects relevantes.
 | `coletor_id`, `nome`, `area_id` | sim | sim | sim |
 | login / senha | sim | sim | via `SystemUser` |
 | `acesso_web` | editável | **ausente no form** | existe |
-| `outras_areas` | editável | substituído pelo campo Áreas | existe (sem uso) |
+| `outras_areas` | editável | substituído pelo campo Áreas | removido (2026-12-26) |
 | `ativo` | sim | sim | sim |
 
 **Side effects:** allsystem cria User JHipster (`lastName=SETORISTA`); zooloo cria `SystemUser` + grupo GERENTE.
@@ -82,7 +82,7 @@ usuário como o legado (`ColetorService.java:77-81`), mas gerente com vendedor o
 mensagem para desativar em vez do erro de FK. Login em minúsculas e único sem diferenciar
 maiúsculas; senha de 3 a 16 caracteres, como no form do legado.
 
-**Gaps:** `acesso_web` sem UI. `outras_areas` saiu de uso com o vínculo `cfg_coletor_area` (1.9).
+**Gaps:** `acesso_web` sem UI. `outras_areas` foi substituído por `cfg_coletor_area` (1.9).
 
 #### 1.3 Vendedor — Parcial
 
@@ -108,7 +108,7 @@ maiúsculas; senha de 3 a 16 caracteres, como no form do legado.
 | calc_sorteio / dias da semana | sim | sim (cálculo obrigatório, padrão 1) |
 | dia_sorteio_inicial | só na criação | sempre required |
 | ultimo_sorteio_numero | só na criação | só na criação |
-| gerar_restante / limite_palpite | sim (condicional) | **ausente** (`limite_palpite` ninguém lê: remoção em `tech-debt.md`) |
+| gerar_restante / limite_palpite | sim (condicional) | **ausente** (`limite_palpite` não era lido; coluna removida em 2026-12-26) |
 
 Trigger DB `trg_mv_cad_extracao_cria_sorteios` compartilhada (schema).
 
@@ -131,8 +131,8 @@ Zooloo: `TerminalForm`/`TerminalList` no menu (commit 22d80b1) com `serial`, `ve
 #### 1.7 Grade Comissão — Removido (2026-12-09)
 
 O legado esconde a tela (`new-menu.component.html:210-218`, comentado) e nenhuma trigger de
-comissão lê a grade. Telas e models apagados; `cfg_grade_comissao`/`_itens` ficam até conferir
-produção (`tech-debt.md`).
+comissão lê a grade. Telas e models apagados; tabelas `cfg_grade_comissao`/`_itens` removidas em
+2026-12-26.
 
 #### 1.8 Vendedor Comissão Modalidade — Implementado (2026-12-09)
 
@@ -145,7 +145,7 @@ Modalidade**, que não tem efeito.
 
 - Tabela `cfg_coletor_area`, editada no `GerenteForm` (várias áreas; área exclusiva de um gerente).
 - Filtra as áreas e vendedores que o gerente vê no painel (`EscopoAcesso`) e a carteira da coleta.
-- Diferença do legado: `outras_areas` não é mais usado; o gerente vê sempre as áreas dele.
+- Diferença do legado: não há `outras_areas`; o gerente vê sempre as áreas dele.
 
 #### 1.10 Modalidade Bilhetinho — Não implementado
 
@@ -174,7 +174,7 @@ Model `CadModalidadeBilhetinho.php` existe; sem Form/List. PK composta modalidad
 | **Área Extração** | `AreaExtracaoList` | **Implementado** | Toggle criar/apagar vínculo. Gap: setorista multi-área (só 1 área do gerente) |
 | **Área Cotação** | `AreaCotacao*` | **Implementado** | area + modalidade + extração opcional (“TODAS”) + multiplicador; valida duplicata. Combo só com as modalidades em que a trigger aplica a cotação |
 | **Área Limite** | `AreaLimite*` | **Implementado** | CRUD + bloqueio de duplicata na criação e na edição, índice único `(area_id, modalidade_id)`; combo só JB |
-| **Área Comissão Modalidade** | — | **Removido** (2026-12-11) | Sem efeito: nenhuma trigger lê `cfg_area_comissao_modalidade` e o legado esconde a tela. Tela, model e `system_program` apagados; a tabela fica até conferir produção (`tech-debt.md`) |
+| **Área Comissão Modalidade** | — | **Removido** (2026-12-11) | Sem efeito: nenhuma trigger lê `cfg_area_comissao_modalidade` e o legado esconde a tela. Tela, model e `system_program` apagados; a tabela saiu em 2026-12-26 |
 | **Palpite Cotado** | `PalpiteCotado*` | **Implementado** | Cotação especial por palpite, com o tamanho do jogo da modalidade (milhar 4, centena 3, dezena 2, grupo 01–25) |
 | **Extração Descarga** | `ExtracaoDescarga*` | **Implementado** | Limite por extração×modalidade; combo só JB |
 | **Parâmetros** | `Parametros*` | **Parcial** | Muitos flags expostos (legado esconde). Cascata sena→quadra / quina→terno do Angular **não portada** |
@@ -193,7 +193,7 @@ CRUD com paridade de campos e, em vários casos, validações de duplicidade mai
 
 #### 2.7 Parâmetros — Parcial
 
-Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, site, email, mensagem_01..05, valor_milhar_brinde, valor_bilhetinho, ativo_bilhetinho, ativo_modalidade, qtde_num_mi/ci/mci, ativo_instantaneo, ativo_quininha/seninha/lotinha/jb, sena_inc_*, quina_inc_*, limite_extracao, ativo_milharpremiada, valor_milharpremiada.
+Campos no model (`cfg_parametros`): nome_banca, cnpj, telefone, cidade, estado, site, email, mensagem_01..05, valor_milhar_brinde, valor_bilhetinho, ativo_bilhetinho, ativo_modalidade, qtde_num_mi/ci/mci, ativo_instantaneo, ativo_quininha/seninha/lotinha/jb, sena_inc_*, quina_inc_*, ativo_milharpremiada, valor_milharpremiada.
 
 | Item | allsystem | zooloo |
 |---|---|---|

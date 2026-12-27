@@ -13,7 +13,7 @@ class Gerente extends TRecord
     /** Tabelas que saem junto com o usuário do gerente (SystemUser::delete ou cascata). */
     private const TABELAS_DO_USUARIO = [
         'system_user_group', 'system_user_unit', 'system_user_program', 'system_user_role',
-        'system_user_old_password', 'system_user_area',
+        'system_user_old_password',
     ];
 
 
@@ -24,7 +24,6 @@ class Gerente extends TRecord
         parent::addAttribute('area_id');
         parent::addAttribute('usuario_id');
         parent::addAttribute('acesso_web');
-        parent::addAttribute('outras_areas');
         parent::addAttribute('ativo');
         
     }
