@@ -73,7 +73,8 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 - [ ] B78 **Telas e serviços abaixo de 90% de cobertura** (B43, 2026-12-23): 39 arquivos nossos em
       `tests/coverage-fora-do-alvo.php`, com o percentual medido. Os piores são `AreaForm`,
       `LotinhaModalidadeForm`, as telas `*Extracao*` de loteria e `TerminalRestService`. A cada lote
-      coberto, mover o arquivo para `tests/coverage-targets.php`.
+      coberto, mover o arquivo para `tests/coverage-targets.php`. A WelcomeView saiu das exceções de template
+      com o BI de 27/12 e passou a ter o mesmo limite de cobertura dos serviços.
 - [ ] B79 **A CI não testa a migration, só o retrato** (B36, 2026-12-23): o banco da CI vem de
       `docs/generated/schema.sql`. Migration nova sem `scripts/exportar-schema.sh` passa na CI com a trigger
       antiga; quem pega é o `composer check` local, que compara o retrato com o banco `teste`.

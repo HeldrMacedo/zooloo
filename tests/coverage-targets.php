@@ -5,6 +5,8 @@
  * Regra: código de regra de negócio criado/alterado por feature entra aqui.
  */
 return [
+    'app/service/jb/PainelGestao.php',
+    'app/control/WelcomeView.php',
     'app/service/jb/SorteioDisponibilidade.php',
     'app/service/rest/SorteioRestService.php',
     'app/service/jb/CaixaResumo.php',

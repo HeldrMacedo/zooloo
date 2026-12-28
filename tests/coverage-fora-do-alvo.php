@@ -12,7 +12,6 @@ return [
     'app/control/CommonPage.php' => $modelo,
     'app/control/ExtracaoDescarga/ExtracaoDescargaForm.php' => '78,8% em 2026-12-23',
     'app/control/SearchBox.php' => $modelo,
-    'app/control/WelcomeView.php' => $modelo,
     'app/control/area-cotacao/AreaCotacaoForm.php' => '47,9% em 2026-12-23',
     'app/control/area-cotacao/AreaCotacaoList.php' => '83,5% em 2026-12-23',
     'app/control/area-extracao/AreaExtracaoList.php' => '76,6% em 2026-12-23',
