@@ -78,6 +78,45 @@ test('PainelGestao: eventos, escopo, filtros e frequências na WelcomeView', fun
     }
 });
 
+test('PainelGestao: gráfico destaca só o primeiro maior dia e a legenda segue o indicador', function () {
+    $db = fx_pdo();
+    [$extracao, $sorteio, $modalidade] = rpt_sorteio($db);
+    $antes = $_REQUEST;
+    try {
+        eg_com_fixture(function ($f) use ($db, $sorteio, $modalidade) {
+            $tela = fn() => eg_saida(fn() => (new WelcomeView())->show());
+            try {
+                foreach (['2001-03-01' => '10.00', '2001-03-02' => '30.00', '2001-03-03' => '30.00'] as $dia => $valor) {
+                    rpt_venda($db, $f, 0, $sorteio, $modalidade, "{$dia} 10:00:00", $valor);
+                }
+                eg_como($f['usuarios'][0], function () use ($tela, $modalidade) {
+                    $_REQUEST = ['inicio' => '2001-03-01', 'fim' => '2001-03-04'];
+                    $html = $tela();
+                    assertSameValue(1, substr_count($html, 'class="day maior"'));
+                    assertContainsText('class="day maior" data-dia="2001-03-02"', $html);
+                    assertContainsText('>Maior dia: 02/03, R$ 30,00.</p>', $html);
+                    // Cada indicador leva a própria legenda e o próprio dia; quantidade não é dinheiro.
+                    assertContainsText('value="bilhetes" data-dia="2001-03-01" data-legenda="Maior dia: 01/03, 1."', $html);
+                    assertContainsText('value="pagos" data-dia="" data-legenda="Sem prêmios pagos no período."', $html);
+                    foreach (['inicio', 'fim', 'modalidade', 'extracao', 'posicao'] as $campo) {
+                        assertSameValue(1, substr_count($html, "name=\"{$campo}\""), $campo);
+                    }
+                    assertContainsText('<details class="filtros">', $html);
+                    $_REQUEST['modalidade'] = $modalidade;
+                    assertContainsText('<details class="filtros" open>', $tela());
+                    $_REQUEST = ['inicio' => '2001-04-01', 'fim' => '2001-04-04'];
+                    assertTrue(!str_contains($tela(), 'day maior'), 'sem vendas não há maior dia');
+                });
+            } finally {
+                rpt_limpar_vendas($db, $f);
+            }
+        });
+    } finally {
+        $_REQUEST = $antes;
+        fx_limpar_extracao($db, $extracao);
+    }
+});
+
 test('PainelGestao: sorteio instantâneo só aparece na área de origem', function () {
     ji_com_modalidade(22, function (PDO $db, int $modalidade, int $extracao) {
         eg_com_fixture(function ($f) use ($db, $modalidade, $extracao) {

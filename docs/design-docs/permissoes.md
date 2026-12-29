@@ -141,11 +141,15 @@ Tela do Administrador (o Master também abre). Regras em `GestaoUsuarios`
 A tela do template (Administração › Usuários, `SystemUserList`) é só do Master: ela atribui
 programas soltos e qualquer grupo.
 
-## Barra superior
+## Barra superior e rodapé
 
-`NavbarPorPermissao` (`app/lib/util/`) esconde os atalhos do template (mensagens, notificações,
-drive, contatos, suporte, wiki, posts) que o usuário não abre. Sem isso o ícone aparecia para todos
-e o clique dava "Permissão negada".
+`NavbarPorPermissao` (`app/lib/util/`) esconde o sino de notificações de quem não abre a tela. Sem
+isso o ícone aparecia para todos e o clique dava "Permissão negada". Mensagens, documentos, contatos,
+manuais, notícias e suporte ficam no menu Administração, com a permissão de cada tela (hoje, só Master).
+
+`RodapePorPerfil` (`app/lib/util/`) monta o rodapé: o Master vê a unidade e as ferramentas técnicas
+(Trace, DB, PHP, Framework, Sistema); o Administrador, só a unidade; os demais, nada. O que o perfil
+não pode ver é retirado do HTML, não escondido. Vale pelo perfil, não pelo login `admin`.
 
 ## Tutorial: criar um perfil novo (exemplo: Financeiro)
 

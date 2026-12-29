@@ -98,10 +98,12 @@ blockquote {
 
 .btn-outline-default {
     --bs-btn-color: var(--bs-body-color);
-    --bs-btn-border-color: var(--bs-border-color);
-    --bs-btn-hover-color: #fff;
-    --bs-btn-active-color: #fff;
+    --bs-btn-border-color: var(--zoo-borda-campo);
+    --bs-btn-hover-color: var(--bs-body-color);
+    --bs-btn-hover-border-color: var(--bs-primary);
+    --bs-btn-active-color: var(--zoo-on-brand);
     --bs-btn-active-bg: var(--bs-primary);
+    --bs-btn-active-border-color: var(--bs-primary);
 }
 
 .superlight, .superlight *, .superlight:hover, .superlight:active
@@ -142,14 +144,6 @@ blockquote {
     --bs-card-cap-padding-x: 1.25rem;
 }
 
-[data-menu-theme=dark] .container-fluid .card {
-    box-shadow: var(--bs-card-box-shadow);
-}
-
-[data-menu-theme=light][data-bs-theme=light] .card {
-    --bs-border-color-translucent: rgba(0, 0, 0, 0.12);
-}
-
 .card-title {
     margin-bottom: 0;
 }
@@ -161,7 +155,7 @@ blockquote {
 }
 
 [data-bs-theme=light] .card {
-    --bs-card-cap-bg: white;
+    --bs-card-cap-bg: var(--zoo-surface);
 }
 
 .card.noborder {
@@ -398,7 +392,7 @@ div[page_name="SystemContactsList"] .card {
 .system_contacts .system-contact .contact-card .contact-name {
     font-weight: 700;
     font-size: 18px;
-    color: #3c8dbc;
+    color: var(--bs-link-color);
     margin-bottom: 10px;
 }
 
@@ -460,7 +454,7 @@ div[page_name="SystemContactsList"] .card {
     overflow: hidden;
     text-overflow: ellipsis;
     text-transform: uppercase;
-    color: gray;
+    color: var(--zoo-slate-500);
 }
 
 .info-box-number
@@ -468,7 +462,7 @@ div[page_name="SystemContactsList"] .card {
     display: block;
     font-weight: bold;
     font-size: 25px !important;
-    color: #5f5f5f;
+    color: var(--zoo-slate-500);
 }
 
 .info-box-content
@@ -477,12 +471,18 @@ div[page_name="SystemContactsList"] .card {
     margin-left: 100px;
 }
 
-.chart {
-}
-
 .chart svg {
     border-radius: var(--bs-border-radius);
-}/************************* DATABASE EXPLORER **************************************/
+}
+
+/* Google Charts grava as cores no SVG; trocar aqui acompanha o modo escuro sem redesenhar */
+.chart svg > rect:first-of-type { fill: transparent; }
+.chart svg text:not([fill="#ffffff"]) { fill: var(--zoo-slate-800); }
+.chart svg [fill="#3366cc"] { fill: var(--zoo-grafico); }
+.chart svg [fill="#dc3912"] { fill: var(--zoo-destaque); }
+.chart svg text[fill="#ffffff"] { fill: var(--zoo-on-destaque); }
+.chart svg :is([fill="#cccccc"], [fill="#ebebeb"]) { fill: var(--zoo-slate-200); }
+/************************* DATABASE EXPLORER **************************************/
 #database_browser_container .card-body
 {
     padding:0;
@@ -589,9 +589,9 @@ div[page_name="SystemContactsList"] .card {
     border-top: unset;
 }
 
-[data-bs-theme=light] .table {
-    --bs-table-striped-color: #212529;
-    --bs-table-striped-bg: rgba(248, 248, 248, 0.5);
+.table {
+    --bs-table-striped-color: var(--zoo-slate-800);
+    --bs-table-striped-bg: transparent;
 }
 /********************************* DIALOGS ********************************************/
 div:where(.swal2-container) {
@@ -620,7 +620,7 @@ div:where(.swal2-container) {
 }
 
 .system-drive .tbreadcrumb li span {
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .system-drive-menu {
@@ -807,9 +807,9 @@ footer {
 .tfield:focus {
     color: var(--bs-body-color);
     background-color: var(--bs-body-bg);
-    border-color: #86b7fe;
+    border-color: var(--zoo-brand-600);
     outline: 0;
-    box-shadow: 0 0 0 0.25rem rgba(13,110,253,.25);
+    box-shadow: var(--zoo-focus-ring);
 }
 
 .tfield {
@@ -826,7 +826,7 @@ footer {
 }
 
 body {
-    font-family: 'Source Sans Pro', 'Open Sans', sans-serif;
+    font-family: var(--zoo-font);
     font-size: var(--ad-font-size);
     opacity: 1;
     overflow-y: scroll;
@@ -852,7 +852,7 @@ table.vertical-middle td
 }
 
 [data-bs-theme=light] .popover {
-    --bs-popover-header-bg: white;
+    --bs-popover-header-bg: var(--zoo-surface);
 }
 
 .fade {
@@ -933,12 +933,12 @@ table.vertical-middle td
 
 .folder-box:hover > .item-ellipsis {
     display: block;
-    color: rgba(1,123,255, 1);
+    color: var(--zoo-brand-600);
 }
 
 .folder-box > .item-ellipsis:hover {
-    background: rgba(1,123,255, 1);
-    color: white;
+    background: var(--zoo-brand-600);
+    color: var(--zoo-on-brand);
     border-radius: 5px;
 }
 
@@ -1241,7 +1241,7 @@ table.vertical-middle td
     display: flex;
     flex-direction: column;
     position: relative;
-    color: gray;
+    color: var(--zoo-slate-500);
     background: var(--bs-light-bg-subtle);
     border-radius: var(--bs-border-radius);
     margin: 10px;
@@ -1261,7 +1261,7 @@ table.vertical-middle td
     position: absolute;
     top: 8px;
     right: 8px;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .system_post .post-comments > div > b {
@@ -1272,23 +1272,23 @@ table.vertical-middle td
     --bs-progress-height: 1.5rem;
 }
 .progress-bar-light-blue,.progress-bar-primary {
-    background-color: #3c8dbc
+    background-color: var(--zoo-brand-500)
 }
 
 .progress-bar-green,.progress-bar-success {
-    background-color: #00a65a
+    background-color: var(--zoo-success)
 }
 
 .progress-bar-aqua,.progress-bar-info {
-    background-color: #00c0ef
+    background-color: var(--zoo-grafico)
 }
 
 .progress-bar-yellow,.progress-bar-warning {
-    background-color: #f39c12
+    background-color: var(--zoo-warning)
 }
 
 .progress-bar-red,.progress-bar-danger {
-    background-color: #dd4b39
+    background-color: var(--zoo-danger)
 }/********************** SELECT 2 *****************************************/
 .select2-dropdown
 {
@@ -1350,7 +1350,7 @@ table.vertical-middle td
     max-width: var(--ad-menu-size);
     min-width: var(--ad-menu-size);
     transition: all 0.35s ease-in-out;
-    font-family: 'Source Sans Pro';
+    font-family: var(--zoo-font);
     z-index: 1;
     
     position: sticky;

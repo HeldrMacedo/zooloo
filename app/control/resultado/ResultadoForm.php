@@ -71,13 +71,11 @@ class ResultadoForm extends TPage
             $grupo->setMask('99');
             $grupo->setSize('60px');
             $grupo->setEditable(false);
-            $grupo->style = 'background-color: #f5f5f5';
             $grupos[$i] = $grupo;
             
             $descricao_grupo = new TEntry("descricao_grupo_{$i}");
             $descricao_grupo->setSize('120px');
             $descricao_grupo->setEditable(false);
-            $descricao_grupo->style = 'background-color: #f5f5f5';
             $descricoes_grupos[$i] = $descricao_grupo;
         }
         

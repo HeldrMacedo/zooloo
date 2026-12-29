@@ -348,6 +348,10 @@ O responsável autorizou as correções e decidiu: DEF-009 avisa o vendedor e n�
 
 **Observação nova:** o limite de tentativas só existe no login do app. O login do painel (`LoginForm`) não passa por `AuthRateLimiter` (B106).
 
+**Base da R3 (29/12):** a próxima rodada parte da identidade visual nova. No alwaysdata estão o painel do merge `b4b5b41` e o APK 7
+(SHA-256 `13336c49a2552887ff76b46b5fa62c7ddc317cfde3a209791e01dc4b01e26d58`). Capturas e textos de tela da R1 e da R2 não servem mais de
+comparação. Quem tem o APK 4 ou 6 precisa desinstalar antes do 7, porque a chave de assinatura é outra.
+
 ## Índice inicial das fichas
 
 Cada linha é o ponto de partida para Opus. Duplicar com sufixos por variante e tentativa conforme a convenção, sem perder o histórico. Não concluir o ID pai enquanto houver ramo obrigatório sem prova.

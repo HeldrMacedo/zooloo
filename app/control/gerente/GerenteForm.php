@@ -75,10 +75,10 @@ class GerenteForm extends TPage
         $this->carregarAreas(null);
 
         $this->form->addFields([new TLabel('Id')], [$id]);
-        $this->form->addFields([new TLabel('Nome <span style="color:red;">*</span>')], [$nome], [new TLabel('Login <span style="color:red;">*</span>')], [$login]);
+        $this->form->addFields([new TLabel('Nome <span class="text-danger">*</span>')], [$nome], [new TLabel('Login <span class="text-danger">*</span>')], [$login]);
         $this->form->addFields([new TLabel('Senha')], [$senha], [new TLabel('Confirmar Senha')], [$confirmar_senha]);
         $this->form->addFields([new TLabel('Ativo')], [$ativo]);
-        $this->form->addFields([new TLabel('Áreas <span style="color:red;">*</span>')], [$this->areas]);
+        $this->form->addFields([new TLabel('Áreas <span class="text-danger">*</span>')], [$this->areas]);
         if (!$restrito) {
             $this->form->addContent(['<small class="text-muted">Só aparecem as áreas sem outro gerente.</small>']);
         }

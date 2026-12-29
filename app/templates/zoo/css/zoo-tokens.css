@@ -1,68 +1,124 @@
 /* ─── TOKENS DO TEMA ZOO ───────────────────────────────────────────────────
    Paleta, tipografia, raios, sombras e mapeamento Bootstrap 5 / Adianti.
-   Baseado em docs/references/padrao-layout-zoo.md (prefixo --zoo-*).
+   Fonte dos valores: docs/design-docs/2026-12-28-identidade-visual.md
+   Único arquivo css/zoo-* que pode ter cor literal.
    ───────────────────────────────────────────────────────────────────────── */
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+@font-face {
+  font-family: Lexend;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/lexend-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: Lexend;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/lexend-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: Onest;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/onest-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: Onest;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/onest-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 :root {
   color-scheme: light;
 
-  /* Marca (azul) */
-  --zoo-brand-50: #eff6ff;
-  --zoo-brand-100: #dbeafe;
-  --zoo-brand-500: #3b82f6;
-  --zoo-brand-600: #0066ff;
-  --zoo-brand-700: #0052cc;
+  /* Marca */
+  --zoo-brand-50: #efeae1;
+  --zoo-brand-100: #c7d8e2;
+  --zoo-brand-500: #3c849c;
+  --zoo-brand-600: #16324a;
+  --zoo-brand-700: #0e2231;
+  --zoo-on-brand: #ffffff;
+  --zoo-marca: #16324a;
+  --zoo-on-marca: #ffffff;
+  --zoo-destaque: #e59934;
+  --zoo-on-destaque: #0e2231;
+  --zoo-grafico: #78a5b0;
 
-  /* Neutros (slate) */
-  --zoo-canvas: #f4f6fb;
-  --zoo-surface: #ffffff;
-  --zoo-slate-50: #f8fafc;
-  --zoo-slate-100: #f1f5f9;
-  --zoo-slate-200: #e2e8f0;
-  --zoo-slate-300: #cbd5e1;
-  --zoo-slate-400: #94a3b8;
-  --zoo-slate-500: #64748b;
-  --zoo-slate-600: #475569;
-  --zoo-slate-700: #334155;
-  --zoo-slate-800: #1e293b;
-  --zoo-slate-900: #0f172a;
+  /* Neutros */
+  --zoo-canvas: #f5f1eb;
+  --zoo-surface: #faf7f2;
+  --zoo-borda-campo: #3c849c;
+  --zoo-slate-50: #f5f1eb;
+  --zoo-slate-100: #efeae1;
+  --zoo-slate-200: #e6dfd3;
+  --zoo-slate-300: #d6ccbc;
+  --zoo-slate-400: #5a6874;
+  --zoo-slate-500: #5a6874;
+  --zoo-slate-600: #16324a;
+  --zoo-slate-700: #16324a;
+  --zoo-slate-800: #16324a;
+  --zoo-slate-900: #0e2231;
+
+  /* Menu lateral (sempre escuro) */
+  --zoo-menu: #16324a;
+  --zoo-menu-texto: #ffffff;
+  --zoo-menu-hover: rgba(255, 255, 255, 0.1);
+  --zoo-menu-ativo: #faf7f2;
+  --zoo-menu-ativo-texto: #16324a;
 
   /* Semânticas */
-  --zoo-danger: #f43f5e;
-  --zoo-danger-strong: #e11d48;
-  --zoo-danger-soft: #fff1f2;
-  --zoo-success: #10b981;
-  --zoo-success-strong: #047857;
-  --zoo-success-soft: #ecfdf5;
-  --zoo-warning: #f59e0b;
-  --zoo-warning-strong: #b45309;
-  --zoo-warning-soft: #fffbeb;
+  --zoo-danger: #ad4621;
+  --zoo-danger-strong: #ad4621;
+  --zoo-danger-soft: #f2e5dd;
+  --zoo-on-danger: #ffffff;
+  --zoo-success: #18744c;
+  --zoo-success-strong: #18744c;
+  --zoo-success-soft: #dfe7de;
+  --zoo-warning: #e59934;
+  --zoo-warning-strong: #0e2231;
+  --zoo-warning-soft: #e59934;
 
   /* Raios */
-  --zoo-radius-sm: 8px;
-  --zoo-radius: 12px;
-  --zoo-radius-lg: 16px;
+  --zoo-radius-sm: 10px;
+  --zoo-radius: 14px;
+  --zoo-radius-lg: 20px;
   --zoo-radius-pill: 9999px;
 
   /* Sombras e anel de foco */
-  --zoo-shadow-card: 0 2px 12px 0 rgba(0, 0, 0, 0.04);
-  --zoo-shadow-soft: 0 4px 20px -2px rgba(18, 38, 63, 0.05);
-  --zoo-shadow-primary: 0 4px 6px -1px rgba(0, 102, 255, 0.2);
+  --zoo-shadow-card: none;
+  --zoo-shadow-soft: none;
+  --zoo-shadow-primary: none;
   --zoo-shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-  --zoo-focus-ring: 0 0 0 3px rgba(0, 102, 255, 0.15);
+  --zoo-focus-ring: 0 0 0 3px rgba(60, 132, 156, 0.35);
 
   /* Tipografia */
-  --zoo-font: Inter, "Segoe UI", Arial, sans-serif;
+  --zoo-font: Onest, "Segoe UI", Arial, sans-serif;
+  --zoo-font-titulo: Lexend, "Segoe UI", Arial, sans-serif;
 
   /* Mapeamento Bootstrap 5 & Adianti */
   --bs-primary: var(--zoo-brand-600);
-  --bs-primary-rgb: 0, 102, 255;
-  --bs-link-color: var(--zoo-brand-600);
-  --bs-link-color-rgb: 0, 102, 255;
+  --bs-primary-rgb: 22, 50, 74;
+  --bs-primary-bg-subtle: var(--zoo-brand-100);
+  --bs-primary-text-emphasis: var(--zoo-slate-800);
+  --bs-primary-border-subtle: var(--zoo-brand-500);
+  --bs-secondary: var(--zoo-slate-500);
+  --bs-secondary-rgb: 90, 104, 116;
+  --bs-success-rgb: 24, 116, 76;
+  --bs-danger-rgb: 173, 70, 33;
+  --bs-warning-rgb: 229, 153, 52;
+  --bs-info-rgb: 45, 110, 133;
+  --bs-link-color: #2d6e85;
+  --bs-link-color-rgb: 45, 110, 133;
   --bs-link-hover-color: var(--zoo-brand-700);
-  --bs-link-hover-color-rgb: 0, 82, 204;
+  --bs-link-hover-color-rgb: 14, 34, 49;
   --bs-body-font-family: var(--zoo-font);
   --bs-body-bg: var(--zoo-canvas);
   --bs-body-color: var(--zoo-slate-800);
@@ -75,15 +131,17 @@
   --bs-dark: var(--zoo-slate-900);
   --bs-dark-bg-subtle: var(--zoo-canvas);
   --bs-light-bg-subtle: var(--zoo-slate-50);
+  --bs-secondary-bg: var(--zoo-slate-100);
+  --bs-tertiary-bg: var(--zoo-slate-50);
 
-  --ad-font-size: 0.875rem;
+  --ad-font-size: 0.9375rem;
   --ad-font-size-plus: 1rem;
-  --ad-font-size-less: 0.75rem;
-  --ad-font-size-mini: 0.6875rem;
-  --ad-font-size-menu: 0.875rem;
+  --ad-font-size-less: 0.875rem;
+  --ad-font-size-mini: 0.875rem;
+  --ad-font-size-menu: 0.9375rem;
   --ad-font-size-super: 1.125rem;
-  --ad-menu-item-color: var(--zoo-brand-600);
-  --ad-menu-size: 276px;
+  --ad-menu-item-color: var(--zoo-menu-ativo);
+  --ad-menu-size: 236px;
 
   accent-color: var(--zoo-brand-600);
   scrollbar-color: var(--zoo-slate-300) transparent;
@@ -95,44 +153,60 @@
   --bs-body-color: var(--zoo-slate-800);
   --bs-border-color: var(--zoo-slate-200);
   --bs-dark-bg-subtle: var(--zoo-canvas);
+  --bs-card-bg: var(--zoo-surface);
+  --bs-card-cap-bg: var(--zoo-surface);
 }
 
 [data-bs-theme="dark"] {
   color-scheme: dark;
 
-  --zoo-brand-50: rgba(59, 130, 246, 0.14);
-  --zoo-brand-100: rgba(59, 130, 246, 0.28);
-  --zoo-brand-500: #60a5fa;
-  --zoo-brand-600: #3b82f6;
-  --zoo-brand-700: #2563eb;
+  --zoo-brand-50: #18344b;
+  --zoo-brand-100: #1e3d56;
+  --zoo-brand-500: #3c849c;
+  --zoo-brand-600: #c7d8e2;
+  --zoo-brand-700: #f1f5f9;
+  --zoo-on-brand: #0e2231;
+  --zoo-grafico: #3c849c;
 
-  --zoo-canvas: #0b1120;
-  --zoo-surface: #111827;
-  --zoo-slate-50: #1e293b;
-  --zoo-slate-100: #1f2937;
-  --zoo-slate-200: #334155;
-  --zoo-slate-300: #475569;
+  --zoo-canvas: #0b1d2c;
+  --zoo-surface: #132b3e;
+  --zoo-slate-50: #18344b;
+  --zoo-slate-100: #18344b;
+  --zoo-slate-200: #1e3d56;
+  --zoo-slate-300: #2a506f;
   --zoo-slate-400: #94a3b8;
-  --zoo-slate-500: #cbd5e1;
-  --zoo-slate-600: #cbd5e1;
-  --zoo-slate-700: #e2e8f0;
+  --zoo-slate-500: #94a3b8;
+  --zoo-slate-600: #f1f5f9;
+  --zoo-slate-700: #f1f5f9;
   --zoo-slate-800: #f1f5f9;
-  --zoo-slate-900: #f8fafc;
+  --zoo-slate-900: #f1f5f9;
 
-  --zoo-danger-soft: rgba(244, 63, 94, 0.16);
-  --zoo-success-soft: rgba(16, 185, 129, 0.16);
-  --zoo-warning-soft: rgba(245, 158, 11, 0.16);
+  --zoo-menu: #0e2231;
+  --zoo-menu-ativo: #c7d8e2;
+  --zoo-menu-ativo-texto: #0e2231;
 
-  --zoo-shadow-card: 0 2px 12px 0 rgba(0, 0, 0, 0.35);
-  --zoo-shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.45);
-  --zoo-shadow-primary: 0 4px 10px -1px rgba(59, 130, 246, 0.35);
-  --zoo-focus-ring: 0 0 0 3px rgba(59, 130, 246, 0.25);
+  --zoo-danger: #ea8461;
+  --zoo-danger-strong: #ea8461;
+  --zoo-danger-soft: #283442;
+  --zoo-on-danger: #0e2231;
+  --zoo-success: #80ed99;
+  --zoo-success-strong: #80ed99;
+  --zoo-success-soft: #22464b;
 
+  --bs-primary-rgb: 199, 216, 226;
+  --bs-primary-bg-subtle: var(--zoo-brand-100);
+  --bs-primary-text-emphasis: var(--zoo-slate-800);
+  --bs-primary-border-subtle: var(--zoo-brand-500);
+  --bs-link-color: #c7d8e2;
+  --bs-link-color-rgb: 199, 216, 226;
+  --bs-link-hover-color-rgb: 241, 245, 249;
   --bs-body-bg: var(--zoo-canvas);
   --bs-body-color: var(--zoo-slate-800);
   --bs-border-color: var(--zoo-slate-200);
   --bs-dark-bg-subtle: var(--zoo-canvas);
   --bs-light-bg-subtle: var(--zoo-slate-50);
+  --bs-secondary-bg: var(--zoo-slate-100);
+  --bs-tertiary-bg: var(--zoo-slate-50);
   --bs-card-bg: var(--zoo-surface);
   --bs-card-cap-bg: var(--zoo-surface);
 

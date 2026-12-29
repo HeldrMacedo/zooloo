@@ -1,22 +1,15 @@
 <?php
 
 /**
- * Esconde da barra superior os atalhos do template (mensagens, notificações, drive, contatos,
- * suporte, wiki, posts) que o usuário logado não pode abrir. Sem isso o ícone aparece para todos
- * (template.navbar em application.php) e o clique dá "Permission denied" (decisão D4: essas
- * telas ficaram só para o Master).
+ * Esconde da barra superior o atalho de notificações quando o usuário logado não pode abrir a
+ * tela. Sem isso o ícone aparece para todos (template.navbar em application.php) e o clique dá
+ * "Permission denied" (decisão D4: a tela ficou só para o Master).
  */
 class NavbarPorPermissao
 {
     /** Opção de template.navbar => tela que ela abre. */
     public const TELAS = [
         'has_notifications' => 'SystemNotificationList',
-        'has_messages'      => 'SystemMessageList',
-        'has_docs'          => 'SystemDriveList',
-        'has_contacts'      => 'SystemContactsList',
-        'has_support_form'  => 'SystemSupportForm',
-        'has_wiki'          => 'SystemWikiSearchList',
-        'has_news'          => 'SystemPostFeedView',
     ];
 
     public static function aplicar(): void

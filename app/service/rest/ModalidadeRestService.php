@@ -25,7 +25,7 @@ class ModalidadeRestService {
      * a banca toda (o Jogo do Bicho não tem).
      */
     private const JOGOS = [
-        1 => ['sigla' => 'JB',  'nome' => 'Jogo do Bicho', 'parametro' => null],
+        1 => ['sigla' => 'JB',  'nome' => 'JB Zooloo',     'parametro' => null],
         2 => ['sigla' => 'QUI', 'nome' => 'Quininha',      'parametro' => 'ativo_quininha'],
         3 => ['sigla' => 'SEN', 'nome' => 'Seninha',       'parametro' => 'ativo_seninha'],
         4 => ['sigla' => 'LOT', 'nome' => 'Lotinha',       'parametro' => 'ativo_lotinha'],

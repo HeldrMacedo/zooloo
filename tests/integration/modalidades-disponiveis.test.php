@@ -42,3 +42,11 @@ test('modalidades disponíveis: cotação TODAS e da extração dão uma linha, 
         fx_limpar_extracao($pdo, $extracao);
     }
 });
+
+test('jogos: o item JB vai para o app como "JB Zooloo" e os outros nomes não mudam', function () {
+    bd_com_parametros(['ativo_quininha' => 'S', 'ativo_seninha' => 'S', 'ativo_lotinha' => 'S'], function () {
+        $jogos = ModalidadeRestService::jogos([]);
+        assertSameValue(['filtro_banca' => 1, 'sigla' => 'JB', 'nome' => 'JB Zooloo'], $jogos[0]);
+        assertSameValue(['Quininha', 'Seninha', 'Lotinha'], array_column(array_slice($jogos, 1, 3), 'nome'));
+    });
+});

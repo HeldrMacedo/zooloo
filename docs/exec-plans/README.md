@@ -31,6 +31,8 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
+- [Homologação de campo](active/2026-12-27-homologacao-campo-zooloo-app.md) — rodadas R1 e R2 feitas; a R3 parte do visual novo
+
 ### Planos de dívida técnica de 22/12/2026
 
 Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.
@@ -43,8 +45,10 @@ Backlog de paridade: `docs/references/comparativo-allsystem-zooloo.md` §8.
 
 ## Concluídos recentes
 
+- [2026-12-28-identidade-visual](completed/2026-12-28-identidade-visual.md) — cores, fontes, menu, login e Visão geral; "JB Zooloo" no app.
+  Publicado no alwaysdata em 2026-12-29 com o APK 7 (falta ver Administrador e Gerente lá, B107)
 - [2026-12-22-dt-circulares](completed/2026-12-22-dt-circulares.md) — B54: avisos da banca ao vendedor, por área e vigência,
-  com leitura por usuário (migration `circulares`). Falta publicar: B100
+  com leitura por usuário (migration `circulares`). Publicado: painel em 27/12, app no APK 7 em 2026-12-29
 - [2026-12-22-dt-repositorio](completed/2026-12-22-dt-repositorio.md) — B49 a B51: configs e bancos SQLite do template,
   scripts manuais e `.idea/` fora do repo; B45: `.agents/skills/` é a fonte e `.claude/skills/` a cópia conferida por teste.
   Ativar/desativar Palpite Cotado voltou a funcionar

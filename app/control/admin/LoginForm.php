@@ -25,7 +25,11 @@ class LoginForm extends TPage
         
         // creates the form
         $this->form = new TModalForm('form_login');
-        $this->form->setFormTitle('Login');
+
+        $title = new TElement('div');
+        $title->add(TElement::tag('h1', 'Entrar'));
+        $title->add(TElement::tag('p', 'Painel de gestão da banca'));
+        $this->form->setFormTitle($title);
         
         if (!empty($ini['login']['logo']))
         {
@@ -45,13 +49,11 @@ class LoginForm extends TPage
         $password->disableAutoComplete();
         $login->setSize('100%');
         $password->setSize('100%');
-        $login->placeholder = _t('User');
-        $password->placeholder = _t('Password');
         $password->disableToggleVisibility();
         $login->autofocus = 'autofocus';
         
-        $this->form->addRowField(_t('Login'), $login, true );
-        $this->form->addRowField(_t('Password'), $password, true );
+        $this->form->addRowField(_t('Login'), $login );
+        $this->form->addRowField(_t('Password'), $password );
         
         $this->form->addRowContent( $previous_class );
         $this->form->addRowContent( $previous_method );
@@ -63,7 +65,7 @@ class LoginForm extends TPage
             $unit_id->setSize('100%');
             $login->setExitAction(new TAction( [$this, 'onExitUser'] ) );
             
-            $this->form->addRowField(_t('Unit'), $unit_id, true );
+            $this->form->addRowField(_t('Unit'), $unit_id );
         }
         
         if (!empty($ini['general']['multi_lang']) and $ini['general']['multi_lang'] == '1')
@@ -95,7 +97,7 @@ class LoginForm extends TPage
             $previous_parameters->setValue(base64_encode(json_encode($param)));
         }
         
-        $this->form->addAction(_t('Log in'), new TAction([$this, 'onLogin']), '' );
+        $this->form->addAction('Entrar', new TAction([$this, 'onLogin']), '' );
         
         if (isset($ini['permission']['user_register']) && $ini['permission']['user_register'] == '1')
         {

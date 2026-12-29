@@ -192,7 +192,7 @@ class VendasPorSorteioList extends TPage
 
             $sorteio_num = str_pad($sorteio->sorteio_numero, 6, '0', STR_PAD_LEFT);
             $form = new BootstrapFormBuilder('form_alterar_data_sorteio');
-            $form->setFormTitle("<span class='text-nowrap'>Sorteio nº {$sorteio_num} - {$sorteio->descricao}</span>");
+            $form->setFormTitle("Sorteio nº {$sorteio_num} - {$sorteio->descricao}");
 
             $sorteio_id_field = new THidden('sorteio_id');
             $sorteio_id_field->setValue($sorteio->sorteio_id);
@@ -204,11 +204,11 @@ class VendasPorSorteioList extends TPage
             $nova_data->setSize('100%');
 
             $info = new TElement('div');
-            $info->style = 'margin-bottom: 12px; font-size: 13px; line-height: 1.6;';
+            $info->style = 'margin-bottom: 12px; line-height: 1.6;';
             $info->add("
                 <strong>Extração:</strong> {$sorteio->descricao}<br>
                 <strong>Hora Limite:</strong> " . substr($sorteio->hora_sorteio, 0, 5) . "<br>
-                <strong>DataAtual:</strong> " . date('d/m/Y', strtotime($sorteio->data_sorteio)) . "
+                <strong>Data Atual:</strong> " . date('d/m/Y', strtotime($sorteio->data_sorteio)) . "
             ");
 
             $form->addFields([$sorteio_id_field]);
