@@ -61,7 +61,7 @@ class MeioPagamentoList extends TPage
         $container->style = 'width: 100%';
         $container->add(new TXMLBreadCrumb('menu.xml', __CLASS__));
         if (!InfinitePay::configurada()) {
-            $container->add(new TLabel('Pix indisponível: falta configurar o handle ou o endereço HTTPS da InfinitePay no servidor.', 'red'));
+            $container->add(new TLabel('<span class="text-danger">Pix indisponível: falta configurar o handle ou o endereço HTTPS da InfinitePay no servidor.</span>'));
         }
         $container->add($this->form);
         $container->add($panel);

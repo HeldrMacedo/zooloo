@@ -779,7 +779,7 @@ body.zoo-login-page .zoo-login-form .modal-body .btn-outline-secondary {
 .zoo-shell .table > thead > tr > th,
 .zoo-shell table.tdatagrid_table > thead > tr > th,
 .zoo-shell table.tdatagrid_table .tdatagrid_head > th {
-  padding: 10px 12px;
+  padding: 10px;
   background-color: var(--zoo-slate-100);
   border-top: 0;
   border-bottom: 1px solid var(--zoo-slate-200);
@@ -791,7 +791,7 @@ body.zoo-login-page .zoo-login-form .modal-body .btn-outline-secondary {
 .zoo-shell .table > tbody > tr > td,
 .zoo-shell table.tdatagrid_table > tbody > tr > td {
   color: var(--zoo-slate-800);
-  padding: 11px 12px;
+  padding: 11px 10px;
   border-bottom: 1px solid var(--zoo-slate-200);
   font-size: 15px;
   vertical-align: middle;
@@ -873,6 +873,20 @@ body.zoo-login-page .zoo-login-form .modal-body .btn-outline-secondary {
   box-shadow: var(--zoo-shadow-modal) !important;
   background: var(--zoo-surface);
   overflow: hidden;
+}
+
+/* TWindow vem com largura fixa em px: no celular o botão Fechar ficava fora da tela */
+.zoo-shell .ui-dialog {
+  max-width: 100vw;
+}
+
+.zoo-shell .ui-dialog-titlebar-close {
+  color: var(--zoo-slate-800);
+}
+
+/* O "x" do jQuery UI é imagem cinza média */
+[data-bs-theme="dark"] .zoo-shell .ui-dialog-titlebar-close .ui-icon {
+  filter: brightness(2);
 }
 
 .zoo-shell .modal-header,
@@ -1000,4 +1014,33 @@ body.zoo-login-page .zoo-login-form .modal-body .btn-outline-secondary {
 .zoo-shell .badge.bg-green {
   background: var(--zoo-success-soft) !important;
   color: var(--zoo-success) !important;
+}
+
+.zoo-shell small {
+  font-size: 14px;
+}
+
+/* Linha marcada em lista com caixa de seleção: a faixa listrada do Adianti usa um tom escuro demais para o texto */
+.zoo-shell .table tbody tr.selected td {
+  --bs-table-striped-bg: transparent;
+  background-color: var(--zoo-brand-100);
+}
+
+/* Valor em dinheiro não quebra entre o "R$" e o número. Em tela média quebra: sem isso o
+   relatório financeiro (11 colunas) esconderia a última atrás da rolagem lateral */
+@media (min-width: 1600px), (max-width: 767px) {
+  .zoo-shell .tdatagrid_cell[align="right"],
+  .zoo-shell .tdatagrid_footer td {
+    white-space: nowrap;
+  }
+}
+
+.zoo-shell .tdatagrid_footer td {
+  color: var(--zoo-slate-800);
+}
+
+.zoo-shell .list-group {
+  --bs-list-group-active-bg: var(--zoo-brand-600);
+  --bs-list-group-active-border-color: var(--zoo-brand-600);
+  --bs-list-group-active-color: var(--zoo-on-brand);
 }

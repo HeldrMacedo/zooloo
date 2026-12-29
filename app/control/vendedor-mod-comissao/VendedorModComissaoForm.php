@@ -65,7 +65,7 @@ class VendedorModComissaoForm extends TPage
         $this->form->addFields([new TLabel('Área')], [$area_id]);
         $this->form->addFields([new TLabel('Modalidade')], [$modalidade_id]);
         $this->form->addFields([new TLabel('Vendedor')], [$vendedor_id]);
-        $this->form->addFields([new TLabel('Comissão (%)', 'red')], [$comissao]);
+        $this->form->addFields([new TLabel('Comissão (%) <span class="text-danger">*</span>')], [$comissao]);
 
         // Botões de ação
         $btn = $this->form->addAction(_t('Save'), new TAction(array($this, 'onSave')), 'far:save');

@@ -73,8 +73,8 @@ class TerminalForm extends TPage
         $this->form->addActionLink(_t('Clear'), new TAction([$this, 'onEdit']), 'fa:eraser red');
 
         $this->form->addFields([new TLabel('Id')], [$id]);
-        $this->form->addFields([new TLabel('Serial <span style="color:red;">*</span>')], [$serial]);
-        $this->form->addFields([new TLabel('Vendedor <span style="color:red;">*</span>')], [$vendedor_id]);
+        $this->form->addFields([new TLabel('Serial <span class="text-danger">*</span>')], [$serial]);
+        $this->form->addFields([new TLabel('Vendedor <span class="text-danger">*</span>')], [$vendedor_id]);
         $this->form->addFields([new TLabel('Tipo')], [$tipo]);
         $this->form->addFields([new TLabel('Multi usuário')], [$multi_usuario]);
         $this->form->addFields([new TLabel('Ativo')], [$ativo]);

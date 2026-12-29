@@ -689,6 +689,8 @@ linha em `cfg_parametros` = ligado). Vale para a banca toda, não por vendedor.
 - O item `filtro_banca` 5 traz `modo_resultado` (`'N'` pule direto, `'C'` cartas, `'A'` cartas
   com revelação), de `cfg_parametros.modo_resultado_instantaneo` (desde 2026-12-08). Os outros
   itens não têm o campo. App sem suporte ignora o campo.
+- O item `filtro_banca` 1 vem com o nome `JB Zooloo` (antes `Jogo do Bicho`, até 2026-12-28). `sigla` e os outros nomes não
+  mudaram. O nome é só para mostrar na tela: identifique o jogo por `filtro_banca`.
 
 ### `SorteioRestService::abertos` e `::datas`
 

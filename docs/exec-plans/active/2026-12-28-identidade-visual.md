@@ -253,7 +253,7 @@ test('rodapé: no layout real, Trace e DB só chegam ao Master', function (): vo
 ### Portão 1 — aprovação do dono
 
 - [x] Capturar login, menu, barra, uma listagem e um formulário, em claro e escuro, em 1440 e 390 px, ao lado das pranchas.
-- [ ] Apresentar e **parar até a resposta**. Registrar no log o que foi aprovado e o que mudou.
+- [x] Apresentar e **parar até a resposta**. Registrar no log o que foi aprovado e o que mudou.
 
 ---
 
@@ -265,16 +265,16 @@ test('rodapé: no layout real, Trace e DB só chegam ao Master', function (): vo
 - Alterar: `app/resources/painel-gestao.php`
 - Teste: `tests/integration/painel-gestao.test.php`
 
-- [ ] Escrever o teste e vê-lo falhar, renderizando a página: com vendas em três dias e o maior repetido, há exatamente uma
+- [x] Escrever o teste e vê-lo falhar, renderizando a página: com vendas em três dias e o maior repetido, há exatamente uma
       `class="day maior"`, na primeira ocorrência; sem vendas, nenhuma; os cinco nomes de filtro (`inicio`, `fim`, `modalidade`,
       `extracao`, `posicao`) continuam no formulário.
-- [ ] Primeira dobra: título e nome da unidade à esquerda; De, Até e Aplicar à direita; cinco cards, com o saldo em
+- [x] Primeira dobra: título e nome da unidade à esquerda; De, Até e Aplicar à direita; cinco cards, com o saldo em
       `--zoo-destaque`; gráfico e tabela lado a lado.
-- [ ] Modalidade, Extração, Prêmio e "Últimos 14 dias" ficam em `<details>` "Mais filtros", aberto quando algum estiver ativo.
-- [ ] Gráfico: barras arredondadas em `--zoo-grafico`, maior dia do indicador em laranja, legenda "Maior dia: 26/12, R$ 4.620,00.".
+- [x] Modalidade, Extração, Prêmio e "Últimos 14 dias" ficam em `<details>` "Mais filtros", aberto quando algum estiver ativo.
+- [x] Gráfico: barras arredondadas em `--zoo-grafico`, maior dia do indicador em laranja, legenda "Maior dia: 26/12, R$ 4.620,00.".
       Trocar o indicador move a classe `maior` e a legenda junto. A legenda sempre fala do indicador escolhido; em Apostas e Bilhetes, sem "R$".
-- [ ] Bilhetes e apostas do período, valores por dia, notas de cálculo e histórico ficam abaixo, no mesmo estilo.
-- [ ] Rodar o teste e conferir com 1, 14 e 60 dias, saldo negativo, valores de sete dígitos, claro, escuro e 390 px.
+- [x] Bilhetes e apostas do período, valores por dia, notas de cálculo e histórico ficam abaixo, no mesmo estilo.
+- [x] Rodar o teste e conferir com 1, 14 e 60 dias, saldo negativo, valores de sete dígitos, claro, escuro e 390 px.
 
 ### Tarefa 7: revisão das demais telas
 
@@ -282,13 +282,13 @@ test('rodapé: no layout real, Trace e DB só chegam ao Master', function (): vo
 - Alterar: `app/control/resultado/ResultadoForm.php:74,80`, `app/control/relatorio/ConsultaVendasList.php:355`, `pix.php` e o que a revisão achar
 - Alterar: `docs/references/padrao-layout-zoo.md`
 
-- [ ] Trocar os estilos fixos dos dois controles por classes do tema. Página de retorno do `pix.php`: cores, logotipo e fonte da marca,
+- [x] Trocar os estilos fixos dos dois controles por classes do tema. Página de retorno do `pix.php`: cores, logotipo e fonte da marca,
       sem mudar os textos nem a resposta do webhook.
-- [ ] Abrir **cada item do `menu.xml`** e o formulário que ele abre, como Master, em claro e escuro. Anotar no log a lista com ok ou o
+- [x] Abrir **cada item do `menu.xml`** e o formulário que ele abre, como Master, em claro e escuro. Anotar no log a lista com ok ou o
       ajuste feito. Procurar texto ilegível, campo cortado, botão sem contraste e azul antigo.
-- [ ] Repetir em 390 px com uma tela de cada tipo: listagem, formulário, janela, relatório com totais e resultado.
-- [ ] Gerar um PDF de relatório e o Descarrego: iguais aos de antes.
-- [ ] Reescrever cores, fontes, raios e princípios de `padrao-layout-zoo.md`, apontando para a especificação em vez de repetir a tabela.
+- [x] Repetir em 390 px com uma tela de cada tipo: listagem, formulário, janela, relatório com totais e resultado.
+- [x] Gerar um PDF de relatório e o Descarrego: iguais aos de antes.
+- [x] Reescrever cores, fontes, raios e princípios de `padrao-layout-zoo.md`, apontando para a especificação em vez de repetir a tabela.
 
 ### Tarefa 8: "JB Zooloo" para o app
 
@@ -296,12 +296,12 @@ test('rodapé: no layout real, Trace e DB só chegam ao Master', function (): vo
 - Alterar: `app/service/rest/ModalidadeRestService.php:28`, `docs/references/api-contract.md`, `../app-zooloo/docs/references/backend-zooloo.md`
 - Teste: `tests/integration/modalidades-disponiveis.test.php`
 
-- [ ] Escrever o teste e vê-lo falhar: `jogos` devolve `['filtro_banca' => 1, 'sigla' => 'JB', 'nome' => 'JB Zooloo']` no primeiro item, e os
+- [x] Escrever o teste e vê-lo falhar: `jogos` devolve `['filtro_banca' => 1, 'sigla' => 'JB', 'nome' => 'JB Zooloo']` no primeiro item, e os
       nomes dos outros jogos não mudam.
-- [ ] Trocar `'Jogo do Bicho'` por `'JB Zooloo'` em `JOGOS[1]['nome']`. Não trocar os textos do painel (`ModalidadeList`, `ModalidadeForm`,
+- [x] Trocar `'Jogo do Bicho'` por `'JB Zooloo'` em `JOGOS[1]['nome']`. Não trocar os textos do painel (`ModalidadeList`, `ModalidadeForm`,
       `ParametrosSistemaForm`, `painel-gestao.php`).
-- [ ] Registrar nos dois documentos de contrato. Classe e método não mudam, então o catálogo REST do app fica igual.
-- [ ] Rodar `composer check` e `composer test:integration`; fazer o commit da fase.
+- [x] Registrar nos dois documentos de contrato. Classe e método não mudam, então o catálogo REST do app fica igual.
+- [x] Rodar `composer check` e `composer test:integration`; fazer o commit da fase.
 
 ---
 
@@ -331,3 +331,37 @@ test('rodapé: no layout real, Trace e DB só chegam ao Master', function (): vo
   - Nenhum usuário do banco de desenvolvimento, exceto `vend_pix`, tem unidade. Sem unidade, o rodapé do
     Administrador ficaria vazio, então a faixa some; com unidade cadastrada ela aparece.
   - Letras menores que 14 px da Visão geral e o fundo fixo do `ResultadoForm` ficam para a fase 2.
+- 2026-12-28 — Portão 1: fase 1 apresentada; o dono mandou seguir com a tarefa 6 e parar depois dela, sem pedir ajuste.
+- 2026-12-28 — Tarefa 6 pronta. Decisões tomadas durante a execução:
+  - O gráfico se chama "Movimento por dia", porque o indicador pode ser outro além de Vendas.
+  - "Parte" mantém uma casa decimal (a prancha mostra número inteiro), para não esconder modalidade abaixo de 1%.
+  - Até 31 dias o gráfico mostra só o dia; acima disso mostra dia e mês e rola na horizontal.
+  - Valor a partir de um milhão usa letra menor no card, para caber em uma linha.
+- 2026-12-28 — Tarefa 7 pronta. Os 69 itens do `menu.xml` foram abertos como Master em 1440 px, claro e escuro, com o formulário (editar
+  ou novo) e os filtros que cada um tem, e de novo em 390 px. Uma auditoria automática mediu contraste, tamanho de letra, azul antigo,
+  texto cortado e rolagem lateral da página. Além do menu: detalhe da venda, troca de data do sorteio, pergunta de exclusão, perfil e
+  Área x Extração com dados. Nenhum formulário foi salvo.
+
+  | Telas | Resultado |
+  |---|---|
+  | Extração (JB, Lotinha, Quininha, Seninha), Usuários, Agendamentos, Gestão de páginas | Opção marcada tinha texto branco sobre fundo claro no escuro; opção não marcada não tinha contorno |
+  | Gerente, Terminal, Usuários, Vendedor Comissão Modalidade, Meios de pagamento | Vermelho fixo trocado por `text-danger` |
+  | Gerente, Usuários, Instantânea | Texto de apoio menor que 14 px |
+  | Programas, Grupos e Usuários (Administração) | Linha marcada em tom escuro demais para o texto |
+  | Dashboard de Administração e de Logs | Gráficos com azul do Google e fundo branco no escuro; agora usam as cores do tema |
+  | Documentos | Azul antigo na pasta ativa e no ícone "Mais" |
+  | Consulta Vendas | Caixa de palpites e letra fixa; no celular a janela passava da tela e o "Fechar" ficava fora; "x" da janela apagado no escuro |
+  | Sorteios Abertos | Janela de data com letra de 13 px e título cortado no celular; rótulo "DataAtual" virou "Data Atual" |
+  | Resultado (JB) | Fundo fixo dos campos bloqueados |
+  | Listagens com dinheiro | "R$" não se separa do número no celular e a partir de 1600 px; total em azul-marinho em vez de preto |
+  | Todas as outras | Ok, sem ajuste |
+
+  - Entre 768 e 1599 px o "R$" ainda pode quebrar de linha. Sem a quebra, o relatório financeiro (11 colunas) esconderia a última coluna.
+  - Textos de eixo dos dashboards têm de 11 a 13 px: o tamanho é decidido pelo Google Charts. São telas só do Master.
+  - Já era assim e não mudou: fotos inexistentes em Contatos, aviso de `log_errors` em Erros do PHP, e o item "Movimento Geral Caixa", que
+    abre uma tela com o título "Movimento Geral Financeiro".
+  - PDF de Modalidade, Extração, Vendedor, Gerente e Descarrego comparados com os de antes da identidade visual (`03093d9`): nenhum pixel diferente. O Descarrego foi gerado com
+    linhas fictícias, direto do método que monta o PDF.
+- 2026-12-28 — Tarefa 8 pronta e fase 2 fechada em um commit. O app identifica o jogo por `filtro_banca`, então o nome novo aparece até no
+  app já instalado, assim que o backend for publicado. O texto reserva do app sem resposta do servidor muda no plano irmão. Se um dia a
+  venda de JB for recusada por jogo desligado, a mensagem também dirá "JB Zooloo", porque usa a mesma tabela.

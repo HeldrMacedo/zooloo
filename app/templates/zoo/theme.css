@@ -98,10 +98,12 @@ blockquote {
 
 .btn-outline-default {
     --bs-btn-color: var(--bs-body-color);
-    --bs-btn-border-color: var(--bs-border-color);
-    --bs-btn-hover-color: #fff;
-    --bs-btn-active-color: #fff;
+    --bs-btn-border-color: var(--zoo-borda-campo);
+    --bs-btn-hover-color: var(--bs-body-color);
+    --bs-btn-hover-border-color: var(--bs-primary);
+    --bs-btn-active-color: var(--zoo-on-brand);
     --bs-btn-active-bg: var(--bs-primary);
+    --bs-btn-active-border-color: var(--bs-primary);
 }
 
 .superlight, .superlight *, .superlight:hover, .superlight:active
@@ -469,12 +471,18 @@ div[page_name="SystemContactsList"] .card {
     margin-left: 100px;
 }
 
-.chart {
-}
-
 .chart svg {
     border-radius: var(--bs-border-radius);
-}/************************* DATABASE EXPLORER **************************************/
+}
+
+/* Google Charts grava as cores no SVG; trocar aqui acompanha o modo escuro sem redesenhar */
+.chart svg > rect:first-of-type { fill: transparent; }
+.chart svg text:not([fill="#ffffff"]) { fill: var(--zoo-slate-800); }
+.chart svg [fill="#3366cc"] { fill: var(--zoo-grafico); }
+.chart svg [fill="#dc3912"] { fill: var(--zoo-destaque); }
+.chart svg text[fill="#ffffff"] { fill: var(--zoo-on-destaque); }
+.chart svg :is([fill="#cccccc"], [fill="#ebebeb"]) { fill: var(--zoo-slate-200); }
+/************************* DATABASE EXPLORER **************************************/
 #database_browser_container .card-body
 {
     padding:0;

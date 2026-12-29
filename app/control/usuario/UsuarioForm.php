@@ -63,10 +63,10 @@ class UsuarioForm extends TPage
         $email->addValidation('Email', new TEmailValidator);
 
         $this->form->addFields([new TLabel('ID')], [$id]);
-        $this->form->addFields([new TLabel('Nome <span style="color:red;">*</span>')], [$name], [new TLabel('Login <span style="color:red;">*</span>')], [$login]);
+        $this->form->addFields([new TLabel('Nome <span class="text-danger">*</span>')], [$name], [new TLabel('Login <span class="text-danger">*</span>')], [$login]);
         $this->form->addFields([new TLabel('Email')], [$email], [new TLabel('Ativo')], [$active]);
         $this->form->addFields([new TLabel('Senha')], [$password], [new TLabel('Confirmar senha')], [$repassword]);
-        $this->form->addFields([new TLabel('Perfis <span style="color:red;">*</span>')], [$grupos]);
+        $this->form->addFields([new TLabel('Perfis <span class="text-danger">*</span>')], [$grupos]);
         $this->form->addContent(['<small class="text-muted">Gerente e vendedor com área e carteira se cadastram em Cadastros › Gerente / Vendedor.</small>']);
 
         $btn = $this->form->addAction(_t('Save'), new TAction([$this, 'onSave']), 'far:save');

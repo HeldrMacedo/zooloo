@@ -10,60 +10,46 @@ O tema trabalha em modelo **híbrido**:
 
 ## 1. Princípios
 
-- **Página clara, conteúdo em cards brancos.** Fundo `--zoo-canvas` (`#f4f6fb`); cada bloco lógico é um card com borda fina e sombra suave.
-- **Hierarquia pelo peso da fonte, não pelo tamanho.** Título em `700`, rótulo em `600`, corpo em `400`.
-- **Um azul só para ação.** `--zoo-brand-600` (`#0066ff`) aparece no botão principal, foco dos campos, ícones de seção e totais em destaque. O restante usa escala `slate`.
-- **Cantos arredondados generosos.** `12px` em campos e botões, `16px` em cards e modais, `8px` em ícones de seção e botões de tabela.
-- **Cada seção se explica.** Título curto + frase de apoio.
+Os valores (cores, fontes, medidas) moram em dois lugares e não são repetidos aqui: a especificação da
+[identidade visual](../design-docs/2026-12-28-identidade-visual.md) diz o que cada um é, e
+[zoo-tokens.css](../../app/templates/zoo/css/zoo-tokens.css) declara as variáveis.
+
+- **Fundo creme, conteúdo em cards sem sombra.** A página usa `--zoo-canvas`; cada bloco é um card em `--zoo-surface` com borda fina.
+  Só janela e painel lateral têm sombra.
+- **Azul-marinho para a ação principal.** `--zoo-brand-600` com texto em `--zoo-on-brand`, um botão cheio por bloco. Os outros são de contorno.
+- **Laranja é destaque, não ação.** `--zoo-destaque` marca um valor por tela (saldo, maior dia do gráfico), com texto em `--zoo-on-destaque`.
+- **O menu é escuro nos dois modos.** Usa `--zoo-menu`, não os tons da página.
+- **Texto com pelo menos 14 px e contraste de 4,5:1**, no claro e no escuro.
 
 ---
 
-## 2. Cores (`--zoo-*`)
+## 2. Cores
 
-Declaradas em [zoo-tokens.css](../../app/templates/zoo/css/zoo-tokens.css). Use sempre a variável CSS, evitando hex solto.
+- Use sempre a variável. Cor escrita à mão em `css/zoo-layout.css` ou `css/zoo-adianti.css` reprova `tests/zoo-theme.test.php`.
+- Em PHP não use `style` com cor, fundo ou tamanho de letra, nem o segundo parâmetro de cor do `TLabel`: não acompanham o modo escuro.
+  Use as classes que o tema já pinta.
 
-### Marca (azul)
+| Preciso de | Use |
+|---|---|
+| Asterisco de campo obrigatório | `<span class="text-danger">*</span>` no texto do `TLabel` |
+| Ícone colorido | `fas:nome blue`, `green`, `red` ou `orange` |
+| Selo de situação | `badge bg-success`, `bg-danger`, `bg-warning` ou `bg-info` |
+| Texto de apoio | `<small class="text-muted">` |
+| Quadro com texto ou números | `zoo-note`; para palpites, `zoo-note zoo-palpites` |
 
-| Variável | Hex | Uso |
-|---|---|---|
-| `--zoo-brand-50` | `#eff6ff` | Fundo do ícone de seção, hover de botão outline, item ativo sutil |
-| `--zoo-brand-100` | `#dbeafe` | Borda do ícone de título, seleção de texto |
-| `--zoo-brand-500` | `#3b82f6` | Destaque secundário / borda de foco |
-| `--zoo-brand-600` | `#0066ff` | **Cor primária**: botão principal, foco, ícones, totais, menu ativo |
-| `--zoo-brand-700` | `#0052cc` | Hover do botão principal, texto sobre `brand-50` |
-
-### Neutros (slate)
-
-| Variável | Hex | Uso |
-|---|---|---|
-| `--zoo-canvas` | `#f4f6fb` | Fundo do `body` / `.main` |
-| `--zoo-surface` | `#ffffff` | Cards, modais, campos, navbar, sidebar clara |
-| `--zoo-slate-50` | `#f8fafc` | Cabeçalho de tabela, barra de totais, hover de linha, campo em modal |
-| `--zoo-slate-100` | `#f1f5f9` | Bordas de card, divisórias, campo desabilitado |
-| `--zoo-slate-200` | `#e2e8f0` | Borda de campo e de botão secundário |
-| `--zoo-slate-300` | `#cbd5e1` | Placeholder, ícone de estado vazio, borda de checkbox |
-| `--zoo-slate-400` | `#94a3b8` | Texto de apoio, ícones inativos, rótulos em maiúsculas |
-| `--zoo-slate-500` | `#64748b` | Subtítulo da página, cabeçalho de tabela |
-| `--zoo-slate-600` | `#475569` | Rótulo de campo, texto de botão secundário, corpo de tabela |
-| `--zoo-slate-700` | `#334155` | Valor digitado no campo |
-| `--zoo-slate-800` | `#1e293b` | Títulos, texto padrão do corpo |
-| `--zoo-slate-900` | `#0f172a` | Valores de destaque na tabela, sidebar escura |
-
-### Semânticas
-
-| Variável | Hex | Uso |
-|---|---|---|
-| `--zoo-danger` / `-strong` / `-soft` | `#f43f5e` / `#e11d48` / `#fff1f2` | Obrigatório, erro, exclusão |
-| `--zoo-success` / `-strong` / `-soft` | `#10b981` / `#047857` / `#ecfdf5` | Sucesso, ativo, concluído |
-| `--zoo-warning` / `-strong` / `-soft` | `#f59e0b` / `#b45309` / `#fffbeb` | Alerta, pendente |
+- Texto sobre fundo de destaque usa o par próprio: `--zoo-on-brand`, `--zoo-on-destaque`, `--zoo-on-danger`. Branco fixo some no escuro.
+- PDF e impressão não usam o tema: os estilos deles ficam em `app/resources/styles-print*` e no HTML de cada relatório.
 
 ---
 
-## 3. Tipografia, Espaçamento, Raios e Sombras
+## 3. Fontes, raios e sombras
 
-- **Fonte:** `Inter` (`400, 500, 600, 700`), fallback `"Segoe UI", Arial, sans-serif`, `-webkit-font-smoothing: antialiased`.
-- **Raios:** `--zoo-radius-sm` (`8px`), `--zoo-radius` (`12px`), `--zoo-radius-lg` (`16px`), `--zoo-radius-pill` (`9999px`).
-- **Sombras:** `--zoo-shadow-card`, `--zoo-shadow-soft`, `--zoo-shadow-primary`, `--zoo-shadow-modal`, `--zoo-focus-ring`.
+- **Fontes:** `--zoo-font` (Onest) no texto e `--zoo-font-titulo` (Lexend) em título e número de destaque. Os arquivos ficam em
+  `app/templates/zoo/fonts/`; nada vem de servidor externo.
+- **Raios:** `--zoo-radius-sm` em campos, `--zoo-radius` em quadros e alertas, `--zoo-radius-lg` em cards e janelas, `--zoo-radius-pill`
+  em botões e selos.
+- **Sombras:** `--zoo-shadow-modal` em janelas; o foco usa `--zoo-focus-ring`.
+- **Valor em dinheiro** em listagem: coluna alinhada à direita. No celular e a partir de 1600 px o tema impede a quebra entre o "R$" e o número.
 
 ---
 
@@ -91,7 +77,7 @@ Declaradas em [zoo-tokens.css](../../app/templates/zoo/css/zoo-tokens.css). Use 
 | `zoo-filter-badges`, `zoo-filter-badge` + `-primary`/`-success`/`-warning`/`-danger`, `.ativo` | Contadores clicáveis de filtro |
 | `zoo-alert` + `zoo-alert-warning`/`-danger`, `zoo-alert-title` | Alertas de estado |
 | `zoo-inline-form`, `zoo-inline-form-actions` | Formulário embutido em card |
-| `zoo-scroll-area`, `zoo-timeline`, `zoo-timeline-item`, `zoo-timeline-meta`, `zoo-timeline-title`, `zoo-timeline-body`, `zoo-note` | Histórico / linha do tempo |
+| `zoo-scroll-area`, `zoo-timeline`, `zoo-timeline-item`, `zoo-timeline-meta`, `zoo-timeline-title`, `zoo-timeline-body`, `zoo-note`, `zoo-palpites` | Histórico, linha do tempo e quadro de texto |
 | `zoo-choice-grid`, `zoo-choice-group`, `zoo-choice-title`, `zoo-choice-list`, `zoo-choice`, `zoo-choice-other`, `zoo-check-list`, `zoo-check-inline` | Grupos de opções |
 | `zoo-photo`, `zoo-photo-frame`, `zoo-photo-actions` | Foto de cadastro |
 | `zoo-tabs`, `zoo-subtabs`, `zoo-segmented`, `zoo-segment` | Abas e controle segmentado |
@@ -103,4 +89,4 @@ Declaradas em [zoo-tokens.css](../../app/templates/zoo/css/zoo-tokens.css). Use 
 
 - Tema selecionado em [application.php](../../app/config/application.php) (`'theme' => 'zoo'`).
 - Menu gerado em [AdiantiMenuBuilder.php](../../app/lib/menu/AdiantiMenuBuilder.php) (`case 'zoo':`).
-- Suporte opcional aos switches de modo claro/escuro mantido via `Template.toggleGlobalTheme()` e `Template.toggleMenuTheme()`.
+- Modo claro ou escuro: botão da barra superior, `Template.toggleGlobalTheme()`. A escolha fica no navegador.

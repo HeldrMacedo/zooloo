@@ -81,7 +81,7 @@ class SystemDriveList extends TPage
         $more->type = 'button';
         $more->addFunction("$('[name=global]').toggle();");
         $more->setLabel(_t('More'));
-        $more->setImage('fas:sliders-h #017bff');
+        $more->setImage('fas:sliders-h blue');
 
         $formLine = new TElement('div');
         $formLine->add($fuse);

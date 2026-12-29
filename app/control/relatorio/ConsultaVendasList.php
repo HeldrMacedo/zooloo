@@ -352,14 +352,14 @@ class ConsultaVendasList extends TPage
 
                         <div>
                             <strong>Palpites:</strong>
-                            <div style='color: #000000; background:#f8f9fa;padding:10px;border-radius:4px;font-family:monospace;font-size:15px;word-break:break-all;margin-top:5px;border:1px solid #e9ecef;'>
+                            <div class='zoo-note zoo-palpites'>
                                 {$palpites}
                             </div>
                         </div>
 
                         <hr style='margin: 12px 0;'>
 
-                        <div class='row text-muted' style='font-size: 12px;'>
+                        <div class='row text-muted'>
                             <div class='col-md-6'>
                                 <strong>NSU:</strong> {$venda->nsu}<br>
                                 <strong>MD5:</strong> " . ($venda->md5 ?: '—') . "

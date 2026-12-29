@@ -19,5 +19,23 @@ if ($webhook)
 http_response_code(200);
 header('Content-Type: text/html; charset=utf-8');
 $texto = $codigo === 200 ? 'Pagamento recebido.' : 'Pagamento em verificação.';
-print "<!doctype html><html lang=\"pt-BR\"><meta name=\"viewport\" content=\"width=device-width\"><title>Pix</title>"
-    . "<p style=\"font:20px sans-serif;text-align:center;margin-top:30vh\">{$texto}<br>Feche esta página e volte ao app.</p></html>";
+print <<<HTML
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Pix</title>
+<link rel="stylesheet" href="app/templates/zoo/css/zoo-tokens.css">
+<style>
+body { margin:0; min-height:100vh; display:grid; place-content:center; justify-items:center; gap:32px; padding:24px; box-sizing:border-box;
+       background:var(--zoo-canvas); color:var(--zoo-slate-800); font:500 20px/1.5 var(--zoo-font); text-align:center }
+p { margin:0 }
+</style>
+</head>
+<body>
+<img src="app/templates/zoo/img/logotipo-claro.svg" width="180" alt="Zooloo">
+<p>{$texto}<br>Feche esta página e volte ao app.</p>
+</body>
+</html>
+HTML;
