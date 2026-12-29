@@ -22,7 +22,7 @@ return [
         'timezone' => 'America/Sao_Paulo',
         'language' => 'pt',
         'application' => 'template',
-        'title' => 'Adianti Template 8.1',
+        'title' => 'Zooloo',
         'theme' => 'zoo',
         'seed' => getenv('APP_SEED'),
         'rest_key' => getenv('REST_KEY'),
@@ -31,7 +31,7 @@ return [
         'public_entry' => '',
         'debug' => $dev ? '1' : '0',
         'strict_request' => '0',
-        'multi_lang' => '1',
+        'multi_lang' => '0',
         'require_terms' => '0',
         'concurrent_sessions' => '1',
         'lang_options' => [
@@ -93,21 +93,12 @@ return [
         'navbar' => [
             'has_program_search' => '1',
             'has_notifications' => '1',
-            'has_messages' => '1',
-            'has_docs' => '1',
-            'has_contacts' => '1',
-            'has_support_form' => '1',
-            'has_wiki' => '1',
-            'has_news' => '1',
-            'has_menu_mode_switch' => '1',
             'has_main_mode_switch' => '1'
         ],
         'dialogs' => [
             'use_swal' => '1'
         ],
         'theme' => [
-            'menu_dark_color' => '#0f172a',
-            'menu_mode'  => 'light',
             'main_mode'  => 'light'
         ]
     ]

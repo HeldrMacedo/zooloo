@@ -31,6 +31,9 @@ Feature que envolve o app: o plano nasce **aqui** (contrato primeiro) e o plano 
 
 ## Ativos
 
+- [Identidade visual Zooloo](active/2026-12-28-identidade-visual.md) — cores, fontes, menu, login e Visão geral do painel; nome
+  "JB Zooloo" no app. Plano irmão no `../app-zooloo`. Entra antes da rodada R3 da homologação de campo
+
 ### Planos de dívida técnica de 22/12/2026
 
 Os 71 itens iniciais da [fila](tech-debt.md) têm identificadores estáveis B01–B71; de B72 em diante são achados da execução. As prioridades são propostas. P0 trata riscos imediatos e pré-requisitos, P1 protege a operação, P2 amplia cobertura e eficiência e P3 reúne melhorias opcionais. Os planos de decisão exigem resposta antes de mudar regras.

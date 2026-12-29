@@ -31,3 +31,29 @@ test('integração: AdiantiMenuBuilder e AdiantiTemplateParser renderizam tema z
         TSession::setValue('programs', $prevPrograms);
     }
 });
+
+test('integração: menu tem Visão geral primeiro e as telas de comunicação em Administração, por permissão', function (): void {
+    $root = dirname(__DIR__, 2);
+    $prevPrograms = TSession::getValue('programs');
+    $movidas = ['SystemMessageList', 'SystemDriveList', 'SystemContactsList', 'SystemWikiSearchList', 'SystemPostFeedView', 'SystemSupportForm'];
+
+    try {
+        TSession::setValue('programs', array_fill_keys(['WelcomeView', 'AreaList', ...$movidas], true));
+        $menu = (string) AdiantiMenuBuilder::parse($root . '/menu.xml', 'zoo');
+        assertTrue(str_contains($menu, 'class=WelcomeView'), 'Menu sem Visão geral');
+        assertTrue(strpos($menu, 'Visão geral') < strpos($menu, 'Cadastros'), 'Visão geral deve ser o primeiro item');
+        foreach ($movidas as $classe) {
+            assertTrue(str_contains($menu, "class={$classe}"), "Menu sem {$classe}");
+        }
+        assertTrue(str_contains($menu, 'class=SystemDriveList&method=onLoad&filter=my'), 'Documentos deve abrir nos arquivos do usuário');
+
+        TSession::setValue('programs', ['AreaList' => true]);
+        $menu = (string) AdiantiMenuBuilder::parse($root . '/menu.xml', 'zoo');
+        foreach ($movidas as $classe) {
+            assertTrue(!str_contains($menu, $classe), "{$classe} aparece sem permissão");
+        }
+        assertTrue(!str_contains($menu, 'Administra'), 'Administração vazia não pode aparecer');
+    } finally {
+        TSession::setValue('programs', $prevPrograms);
+    }
+});

@@ -23,6 +23,7 @@ if ( TSession::getValue('logged') )
     else
     {
         $content = file_get_contents("app/templates/{$theme}/layout.html");
+        $content = RodapePorPerfil::aplicar($content, EscopoAcesso::perfil());
         $content = str_replace('{MENU}', AdiantiMenuBuilder::parse('menu.xml', $theme), $content);
         $content = str_replace('{MENUTOP}', AdiantiMenuBuilder::parseNavBar('menu-top.xml', $theme), $content);
         $content = str_replace('{MENUBOTTOM}', AdiantiMenuBuilder::parseNavBar('menu-bottom.xml', $theme), $content);

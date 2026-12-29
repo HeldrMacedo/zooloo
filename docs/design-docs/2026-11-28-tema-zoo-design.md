@@ -2,6 +2,8 @@
 
 Data: 2026-11-28 · Status: aprovado (2026-11-28) · Repo: `zooloo`
 
+> Paleta e fonte substituídas pela [identidade visual de 2026-12-28](2026-12-28-identidade-visual.md), a aplicar pelo plano ativo.
+
 ## Intenção
 
 Criar um novo tema Adianti 8.1 chamado `zoo` em `app/templates/zoo/` inspirado na identidade visual e nos padrões de layout definidos em `PADROES_LAYOUT_TELAS.md` e `_eco-layout.scss` (do projeto `eco_gestao_novo-main`), substituindo todos os prefixos `eco` por `zoo` (`--zoo-*`, `.zoo-*`).

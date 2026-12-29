@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&amp;family=Onest:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{text-decoration:underline}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;overflow:hidden;background:#F5F1EB;color:#16324A;font-family:Onest,'Segoe UI',sans-serif;display:flex;flex-direction:column;"><header style="display:flex;align-items:center;gap:8px;padding:44px 16px 16px"><button type="button" aria-label="Voltar" style="width:44px;height:44px;border:0;background:transparent;display:flex;align-items:center;justify-content:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display:block;flex:none"><path fill="#16324A" fill-rule="nonzero" d="M4.5 9.8L20 9.8A2.2 2.2 0 0 1 20 14.2L4.5 14.2A2.2 2.2 0 0 1 4.5 9.8ZM2.94 10.44L9.44 3.94A2.2 2.2 0 0 1 12.56 7.06L6.06 13.56A2.2 2.2 0 0 1 2.94 10.44ZM6.06 10.44L12.56 16.94A2.2 2.2 0 0 1 9.44 20.06L2.94 13.56A2.2 2.2 0 0 1 6.06 10.44Z"/></svg></button><h1 style="margin:0;font-family:Lexend,'Segoe UI',sans-serif;font-weight:600;font-size:22px">Terminal / Dispositivo</h1></header>
+<main style="padding:12px 28px 32px;display:flex;flex-direction:column;gap:24px;flex:1"><div style="background:#16324A;border-radius:28px;height:200px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 96 96" width="132" height="132" aria-hidden="true" preserveAspectRatio="xMidYMid slice" style="display:block;flex:none"><circle cx="24" cy="24" r="18" fill="#2A506F"/><circle cx="72" cy="24" r="18" fill="#2A506F"/><circle cx="24" cy="72" r="18" fill="#2A506F"/><circle cx="72" cy="72" r="18" fill="#E59934"/></svg></div>
+<p style="margin:0;font-size:16px;line-height:1.5">Este número de serial identifica o aparelho de venda. Ele precisa estar cadastrado no sistema Zooloo (Cadastros → Terminal) para permitir login e emissão de apostas.</p>
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:15px;font-weight:600">Serial do dispositivo</span><div style="background:#FAF7F2;border:1.5px solid #3C849C;border-radius:14px;padding:16px;font-size:20px;font-weight:600;letter-spacing:.04em;font-variant-numeric:tabular-nums">7F3A-91C2-0D4E</div></div>
+<div style="display:flex;flex-direction:column;gap:12px;margin-top:auto"><div style="display:flex"><button type="button" style="flex:1 0 auto;height:54px;border-radius:999px;font:600 17px Onest,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;border:0;background:#16324A;color:#FFFFFF">Copiar serial</button></div><div style="display:flex"><button type="button" style="flex:1 0 auto;height:54px;border-radius:999px;font:600 17px Onest,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;border:2px solid #16324A;background:transparent;color:#16324A">Voltar ao login</button></div></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

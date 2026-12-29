@@ -1,9 +1,13 @@
 <menu>
+    <menuitem label="Visão geral">
+        <icon>fas:zi-inicio fa-fw</icon>
+        <action>WelcomeView</action>
+    </menuitem>
     <menuitem label="Cadastros">
-        <icon>far:address-card fa-fw</icon>
+        <icon>fas:zi-cadastros fa-fw</icon>
         <menu>
             <menuitem label="Área">
-                <icon>far:map fa-fw</icon>
+                <icon>fas:draw-polygon fa-fw</icon>
                 <action>AreaList</action>
             </menuitem>
             <menuitem label="Gerente">
@@ -22,7 +26,7 @@
         </menu>
     </menuitem>
     <menuitem label="JB">
-        <icon>fas:paw fa-fw</icon>
+        <icon>fas:zi-bicho fa-fw</icon>
         <menu>
             <menuitem label="Extração">
                 <icon>fas:clock fa-fw</icon>
@@ -43,7 +47,7 @@
         </menu>
     </menuitem>
      <menuitem label="Lotinha">
-        <icon>fas:ticket-alt fa-fw</icon>
+        <icon>fas:zi-cartela fa-fw</icon>
         <menu>
             <menuitem label="Extração">
                 <icon>fas:clock fa-fw</icon>
@@ -60,7 +64,7 @@
         </menu>
     </menuitem>
       <menuitem label="Quininha">
-        <icon>fas:star fa-fw</icon>
+        <icon>fas:zi-cartela fa-fw</icon>
         <menu>
             <menuitem label="Extração">
                 <icon>fas:clock fa-fw</icon>
@@ -77,7 +81,7 @@
         </menu>
     </menuitem>
     <menuitem label="Seninha">
-        <icon>fas:star-half-alt fa-fw</icon>
+        <icon>fas:zi-cartela fa-fw</icon>
         <menu>
             <menuitem label="Extração">
                 <icon>fas:clock fa-fw</icon>
@@ -94,7 +98,7 @@
         </menu>
     </menuitem>
     <menuitem label="Operacional">
-        <icon>fas:chart-bar fa-fw</icon>
+        <icon>fas:zi-caixa fa-fw</icon>
         <menu>
             <menuitem label="Consulta Vendas">
                 <icon>fas:search fa-fw</icon>
@@ -128,7 +132,7 @@
         </menu>
     </menuitem>
     <menuitem label="Configurações">
-        <icon>fas:cog fa-fw</icon>
+        <icon>fas:zi-ajustes fa-fw</icon>
         <menu>
             <menuitem label="Área Extração">
                 <icon>fas:user-cog fa-fw</icon>
@@ -173,7 +177,7 @@
         </menu>
     </menuitem>
     <menuitem label="Relatórios">
-        <icon>fas:file-alt fa-fw</icon>
+        <icon>fas:zi-relatorios fa-fw</icon>
         <menu>
             <menuitem label="Movimento Geral Extração">
                 <icon>fas:chart-line fa-fw</icon>
@@ -221,7 +225,7 @@
                   <action>SystemAdministrationDashboard</action>
               </menuitem>
               <menuitem label='_t{Programs}'>
-                  <icon>far:file-code fa-fw</icon>
+                  <icon>fas:file-code fa-fw</icon>
                   <action>SystemProgramList</action>
               </menuitem>
               <menuitem label='_t{Groups}'>
@@ -259,6 +263,30 @@
               <menuitem label='Parâmetros do Sistema'>
                   <icon>fas:cogs fa-fw</icon>
                   <action>ParametrosSistemaList</action>
+              </menuitem>
+              <menuitem label='Mensagens'>
+                  <icon>fas:envelope fa-fw</icon>
+                  <action>SystemMessageList</action>
+              </menuitem>
+              <menuitem label='Documentos'>
+                  <icon>fas:folder fa-fw</icon>
+                  <action>SystemDriveList#method=onLoad#filter=my</action>
+              </menuitem>
+              <menuitem label='Contatos'>
+                  <icon>fas:address-card fa-fw</icon>
+                  <action>SystemContactsList</action>
+              </menuitem>
+              <menuitem label='Manuais'>
+                  <icon>fas:book fa-fw</icon>
+                  <action>SystemWikiSearchList</action>
+              </menuitem>
+              <menuitem label='Notícias'>
+                  <icon>fas:rss fa-fw</icon>
+                  <action>SystemPostFeedView</action>
+              </menuitem>
+              <menuitem label='Suporte'>
+                  <icon>fas:life-ring fa-fw</icon>
+                  <action>SystemSupportForm</action>
               </menuitem>
         </menu>
     </menuitem>
@@ -301,8 +329,8 @@
         </menu>
     </menuitem>
     
-    <menuitem label='Logout'>
+    <menuitem label='Sair'>
         <action>LoginForm#method=onLogout#static=1</action>
-        <icon>fas:sign-out-alt fa-fw</icon>
+        <icon>fas:zi-sair fa-fw</icon>
     </menuitem>
 </menu>

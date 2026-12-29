@@ -5,7 +5,7 @@
 
 body.zoo-shell {
   font-family: var(--zoo-font);
-  font-size: 14px;
+  font-size: 15px;
   color: var(--zoo-slate-800);
   background-color: var(--zoo-canvas);
   -webkit-font-smoothing: antialiased;
@@ -20,125 +20,137 @@ body.zoo-shell ::selection {
   background: var(--zoo-canvas) !important;
 }
 
-/* ─── Sidebar ────────────────────────────────────────────────────────────── */
+.zoo-shell :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--zoo-font-titulo);
+  font-weight: 600;
+}
+
+/* ─── Menu lateral (sempre escuro) ───────────────────────────────────────── */
 
 #sidebar {
   font-family: var(--zoo-font);
 }
 
-[data-menu-theme="light"] #sidebar {
-  background: var(--zoo-surface);
-  border-right: 1px solid var(--zoo-slate-100);
-  box-shadow: none;
+[data-menu-theme] #sidebar,
+[data-menu-theme="dark"] #sidebar:not(.collapsed) {
+  background: var(--zoo-menu);
+  border-right: 0;
+  box-shadow: none !important;
+  scrollbar-color: var(--zoo-menu-hover) transparent;
 }
 
-[data-menu-theme="dark"] #sidebar {
-  background: var(--zoo-slate-900);
+#sidebar .sidebar-logotipo {
+  display: block;
+  padding: 28px 28px 20px;
 }
 
-#sidebar .sidebar-system-name {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 60px;
-  padding: 0 16px;
-  font-weight: 700;
-}
-
-[data-menu-theme="light"] #sidebar .sidebar-system-name {
-  color: var(--zoo-slate-800);
-  border-bottom: 1px solid var(--zoo-slate-100) !important;
-}
-
-[data-menu-theme="dark"] #sidebar .sidebar-system-name {
-  background: rgba(0, 0, 0, 0.18);
-  color: #ffffff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-}
-
-.sidebar-menu-title {
-  position: relative;
-  text-align: left;
-  padding: 8px 16px 4px;
-  margin: 8px 6px 2px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-[data-menu-theme="light"] .sidebar-menu-title {
-  color: var(--zoo-slate-400);
-}
-
-[data-menu-theme="dark"] .sidebar-menu-title {
-  color: rgba(255, 255, 255, 0.55);
+#sidebar .sidebar-logotipo img {
+  display: block;
+  width: 155px;
+  height: auto;
 }
 
 #sidebar .sidebar-nav {
-  padding: 8px 10px 24px;
+  padding: 0 16px 28px;
 }
 
-#sidebar a.sidebar-link {
-  padding: 9px 12px;
+#sidebar .sidebar-dropdown {
+  padding-left: 0;
+  margin-bottom: 4px;
+}
+
+[data-menu-theme] #sidebar a.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 46px;
+  padding: 6px 16px;
   margin: 0 0 4px;
-  border-radius: var(--zoo-radius-sm);
-  font-size: 13.5px;
+  border-radius: var(--zoo-radius-pill);
+  background: transparent;
+  color: var(--zoo-menu-texto);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  transition: background-color 0.18s ease;
+}
+
+[data-menu-theme] #sidebar .sidebar-dropdown a.sidebar-link {
+  min-height: 40px;
+  padding-left: 24px;
+  border-radius: var(--zoo-radius-lg);
   font-weight: 500;
-  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-[data-menu-theme="light"] #sidebar a.sidebar-link {
-  color: var(--zoo-slate-600);
+[data-menu-theme] #sidebar a.sidebar-link:hover {
+  background: var(--zoo-menu-hover);
+  color: var(--zoo-menu-texto);
 }
 
-[data-menu-theme="light"] #sidebar a.sidebar-link:hover {
-  background: var(--zoo-slate-50);
-  color: var(--zoo-slate-900);
+[data-menu-theme] #sidebar a.sidebar-link:focus-visible {
+  outline: 2px solid var(--zoo-destaque);
+  outline-offset: -2px;
 }
 
-[data-menu-theme="light"] #sidebar a.sidebar-link[aria-expanded="true"] {
-  background: var(--zoo-brand-50);
-  color: var(--zoo-brand-700);
-  font-weight: 600;
+[data-menu-theme] #sidebar a.sidebar-link.active,
+[data-menu-theme] #sidebar a.sidebar-link.active:hover {
+  background: var(--zoo-menu-ativo) !important;
+  color: var(--zoo-menu-ativo-texto) !important;
 }
 
-[data-menu-theme="dark"] #sidebar a.sidebar-link {
-  color: #cbd5e1;
-}
-
-[data-menu-theme="dark"] #sidebar a.sidebar-link:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #ffffff;
-}
-
-[data-menu-theme="dark"] #sidebar a.sidebar-link[aria-expanded="true"] {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-}
-
-#sidebar a.sidebar-link.active,
-#sidebar a.sidebar-link.active:hover {
-  background: var(--zoo-brand-600) !important;
-  color: #ffffff !important;
-  font-weight: 600;
-  box-shadow: var(--zoo-shadow-primary);
+#sidebar a.sidebar-link[data-bs-toggle="collapse"] {
+  padding-right: 32px;
 }
 
 #sidebar a.sidebar-link i {
+  flex: none;
   width: 20px;
-  margin-right: 6px;
+  margin: 0;
   text-align: center;
 }
 
-/* ─── Navbar & Footer ────────────────────────────────────────────────────── */
+/* Ícones da marca: TImage gera "fas fa-zi-<nome>"; o SVG entra como máscara na cor do texto */
+i[class*="fa-zi-"] {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: var(--zi) center / contain no-repeat;
+  mask: var(--zi) center / contain no-repeat;
+}
 
-.zoo-shell .navbar {
+i[class*="fa-zi-"]::before {
+  content: none;
+}
+
+.fa-zi-inicio { --zi: url("../img/icones/inicio.svg"); }
+.fa-zi-bicho { --zi: url("../img/icones/bicho.svg"); }
+.fa-zi-cartela { --zi: url("../img/icones/cartela.svg"); }
+.fa-zi-caixa { --zi: url("../img/icones/caixa.svg"); }
+.fa-zi-cadastros { --zi: url("../img/icones/cadastros.svg"); }
+.fa-zi-relatorios { --zi: url("../img/icones/relatorios.svg"); }
+.fa-zi-ajustes { --zi: url("../img/icones/ajustes.svg"); }
+.fa-zi-sair { --zi: url("../img/icones/sair.svg"); }
+
+/* ─── Barra superior e rodapé ────────────────────────────────────────────── */
+
+.zoo-shell .main > .navbar {
   min-height: 60px;
-  background: var(--zoo-surface) !important;
-  border-bottom: 1px solid var(--zoo-slate-100) !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  padding: 8px 36px;
+  background: var(--zoo-canvas) !important;
+  border: 0;
+  box-shadow: none;
+}
+
+.zoo-shell .main > .navbar .navbar-collapse {
+  min-height: 0;
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.zoo-shell .main > .content {
+  padding: 8px 24px 32px;
 }
 
 .zoo-navbar-actions {
@@ -148,55 +160,269 @@ body.zoo-shell ::selection {
   margin-left: auto;
 }
 
+.zoo-shell .superlight,
+.zoo-shell .superlight * {
+  color: var(--zoo-slate-800);
+}
+
+.zoo-shell .superlight {
+  border: 0;
+  border-radius: var(--zoo-radius-pill);
+}
+
+.zoo-shell .superlight:hover:not(:disabled) {
+  background: var(--zoo-slate-100) !important;
+  border: 0;
+}
+
 .zoo-nav-btn,
 .zoo-nav-user {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px !important;
-  font-size: 14px !important;
-  border-radius: var(--zoo-radius-sm);
-  color: var(--zoo-slate-600) !important;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
 }
 
 .zoo-nav-btn i,
 .zoo-nav-user i {
-  font-size: 1.1rem;
-  color: var(--zoo-slate-500);
+  font-size: 1.125rem;
 }
 
-.zoo-shell .superlight:hover:not(:disabled) {
-  background: var(--zoo-slate-50) !important;
-  border-color: var(--zoo-slate-200) !important;
-  color: var(--zoo-slate-800) !important;
+.zoo-nav-btn.dropdown-toggle::after {
+  display: none;
+}
+
+.zoo-nav-btn[aria-checked] .fa-sun,
+[data-bs-theme="dark"] .zoo-nav-btn[aria-checked] .fa-moon {
+  display: none;
+}
+
+[data-bs-theme="dark"] .zoo-nav-btn[aria-checked] .fa-sun {
+  display: inline-block;
 }
 
 .zoo-shell footer.footer {
-  background: var(--zoo-surface) !important;
-  border-top: 1px solid var(--zoo-slate-100) !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px 36px;
+  background: var(--zoo-canvas) !important;
+  border-top: 1px solid var(--zoo-slate-200) !important;
   color: var(--zoo-slate-500);
-  padding: 0.75rem 1rem;
-  font-size: 13px;
+  font-size: 14px;
 }
 
-/* ─── Login Page ─────────────────────────────────────────────────────────── */
-
-body.zoo-login-page .main {
-  background-color: var(--zoo-canvas) !important;
+/* Usuário sem unidade no cadastro: sem ferramentas, a faixa ficaria vazia */
+.zoo-shell .footer:not(:has(.zoo-ferramentas)):has(> span:empty) {
+  display: none;
 }
 
-body.zoo-login-page .card,
-body.zoo-login-page .modal-content {
-  border-radius: var(--zoo-radius-lg);
-  border: 1px solid var(--zoo-slate-100);
-  box-shadow: var(--zoo-shadow-modal);
+.zoo-ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.zoo-shell .dropdown-item:is(:active, .active) {
+  background: var(--zoo-brand-600);
+  color: var(--zoo-on-brand);
+}
+
+.zoo-shell .dropdown-header {
+  padding: 6px 12px 0;
+  font-size: 14px;
+  color: var(--zoo-slate-500);
+}
+
+.zoo-shell .dropdown-header:empty {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .zoo-shell .main > .navbar {
+    padding: 8px 12px;
+  }
+
+  .zoo-shell .main > .content {
+    padding: 8px 4px 24px;
+  }
+
+  .zoo-shell footer.footer {
+    padding: 8px 16px;
+  }
+
+  .zoo-nav-user span {
+    display: none;
+  }
+}
+
+/* ─── Login e telas públicas ─────────────────────────────────────────────── */
+
+.zoo-login {
+  display: flex;
+  min-height: 100vh;
   background: var(--zoo-surface);
 }
 
-body.zoo-login-page .card-header {
-  border-bottom: 1px solid var(--zoo-slate-100);
+.zoo-login-marca {
+  position: relative;
+  flex: 1 1 50%;
+  overflow: hidden;
+  background: var(--zoo-marca) url("../img/casas.svg") left top / 768px 960px;
+}
+
+.zoo-login-marca img {
+  position: absolute;
+  left: 56px;
+  bottom: 56px;
+  box-sizing: content-box;
+  width: 297px;
+  height: auto;
+  padding: 20px 24px 20px 0;
+  background: var(--zoo-marca);
+}
+
+.zoo-login-form {
+  flex: 1 1 50%;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  padding: 20px 24px;
+  min-width: 0;
+  padding: 48px 28px;
+}
+
+.zoo-login-form #adianti_div_content {
+  width: 100%;
+  max-width: 380px;
+}
+
+@media (max-width: 839.98px) {
+  .zoo-login {
+    flex-direction: column;
+  }
+
+  .zoo-login-marca {
+    flex: 0 0 260px;
+  }
+
+  .zoo-login-marca img {
+    left: 28px;
+    bottom: 28px;
+    width: 220px;
+  }
+
+  .zoo-login-form {
+    flex: 1 1 auto;
+    align-items: flex-start;
+    padding-top: 32px;
+  }
+}
+
+.zoo-login-form .modal {
+  z-index: auto;
+  padding: 0 !important;
+  overflow: visible;
+}
+
+.zoo-login-form .modal-dialog {
+  max-width: none;
+  margin: 0;
+}
+
+body.zoo-login-page .zoo-login-form .modal-content {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible;
+}
+
+.zoo-login-form .modal-header,
+.zoo-login-form .modal-body,
+.zoo-login-form .modal-footer {
+  padding: 0 !important;
+  border: 0;
+  background: transparent;
+}
+
+.zoo-login-form .modal-header {
+  display: block;
+  margin-bottom: 22px;
+}
+
+.zoo-login-form .modal-header h1 {
+  margin: 0;
+  font-family: var(--zoo-font-titulo);
+  font-size: 32px !important;
+  font-weight: 600 !important;
+  line-height: 1.15;
+}
+
+.zoo-login-form .modal-header p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  color: var(--zoo-slate-500);
+}
+
+.zoo-login-form .modal-body label {
+  margin-bottom: 8px;
+  font-size: 15px !important;
+  font-weight: 600;
+  color: var(--zoo-slate-800);
+}
+
+/* Rótulo sempre acima do campo, também nas telas que pedem rótulo flutuante */
+.zoo-login-form .form-floating {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.zoo-login-form .form-floating > label {
+  position: static;
+  height: auto;
+  padding: 0;
+  opacity: 1;
+  transform: none !important;
+}
+
+.zoo-login-form .form-floating > label::after {
+  content: none;
+}
+
+.zoo-login-form .form-floating > .form-control::placeholder {
+  color: transparent;
+}
+
+body.zoo-login-page .zoo-login-form .modal-body .form-control {
+  height: 54px;
+  padding: 0 16px;
+  border-radius: var(--zoo-radius) !important;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+body.zoo-login-page .zoo-login-form .modal-body .btn:not(.superlight) {
+  width: 100%;
+  min-height: 54px;
+  border-radius: var(--zoo-radius-pill) !important;
+  font-size: 17px;
+}
+
+/* "Redefinir senha" e "Criar conta": ação de apoio, sem disputar com Entrar */
+.zoo-login-form .modal-body hr {
+  display: none;
+}
+
+body.zoo-login-page .zoo-login-form .modal-body .btn-outline-secondary {
+  border-color: transparent;
+  color: var(--bs-link-color);
 }
 
 /* ─── Cards & Panels (BootstrapFormBuilder / TPanelGroup) ────────────────── */
@@ -204,7 +430,7 @@ body.zoo-login-page .card-header {
 .zoo-shell .card,
 .zoo-shell .panel {
   background: var(--zoo-surface);
-  border: 1px solid var(--zoo-slate-100);
+  border: 1px solid var(--zoo-slate-200);
   border-radius: var(--zoo-radius-lg);
   box-shadow: var(--zoo-shadow-card);
 }
@@ -212,17 +438,17 @@ body.zoo-login-page .card-header {
 .zoo-shell .card-header,
 .zoo-shell .panel-heading {
   background: var(--zoo-surface);
-  border-bottom: 1px solid var(--zoo-slate-100);
+  border-bottom: 1px solid var(--zoo-slate-200);
   padding: 16px 24px;
   border-top-left-radius: var(--zoo-radius-lg);
   border-top-right-radius: var(--zoo-radius-lg);
 }
 
 .zoo-shell .card-title {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 20px;
+  font-family: var(--zoo-font-titulo);
+  font-weight: 600;
   color: var(--zoo-slate-800);
-  letter-spacing: -0.01em;
 }
 
 .zoo-shell .card-body {
@@ -231,25 +457,49 @@ body.zoo-login-page .card-header {
 
 .zoo-shell .card-footer,
 .zoo-shell .panel-footer {
-  background: var(--zoo-slate-50);
-  border-top: 1px solid var(--zoo-slate-100);
+  background: transparent;
+  border-top: 1px solid var(--zoo-slate-200);
   padding: 14px 24px;
   border-bottom-left-radius: var(--zoo-radius-lg);
   border-bottom-right-radius: var(--zoo-radius-lg);
 }
 
+.zoo-shell :is(.card-footer, .panel-footer) .btn {
+  margin-right: 8px;
+}
+
 .zoo-shell .header-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.zoo-shell .header-actions form {
+  gap: 8px;
+}
+
+/* As telas fixam 37px no style dos botões da barra da listagem */
+.zoo-shell .header-actions :is(.btn, .btn-group) {
+  height: 44px !important;
+  margin: 0 !important;
+}
+
+.zoo-shell .header-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  padding: 0 16px;
 }
 
 /* ─── Form Controls, Labels & Select2 ────────────────────────────────────── */
 
 .zoo-shell .control-label label,
 .zoo-shell .form-label {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--zoo-slate-600);
   margin-bottom: 4px;
 }
@@ -259,14 +509,14 @@ body.zoo-login-page .card-header {
 .zoo-shell select.form-select,
 .zoo-shell textarea.form-control,
 .zoo-shell .tfield {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid var(--zoo-slate-200);
-  border-radius: var(--zoo-radius);
+  border: 1.5px solid var(--zoo-borda-campo);
+  border-radius: var(--zoo-radius-sm);
   background-color: var(--zoo-surface);
   color: var(--zoo-slate-700);
   font-family: var(--zoo-font);
-  font-size: 14px;
+  font-size: 15px;
   box-shadow: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -279,7 +529,7 @@ body.zoo-login-page .card-header {
 .zoo-shell input.form-control::placeholder,
 .zoo-shell textarea.form-control::placeholder,
 .zoo-shell .tfield::placeholder {
-  color: var(--zoo-slate-300);
+  color: var(--zoo-slate-500);
 }
 
 .zoo-shell .input-group > .form-control:not(:last-child),
@@ -298,10 +548,10 @@ body.zoo-login-page .card-header {
 .zoo-shell .input-group-text,
 .zoo-shell .tdate-group .btn,
 .zoo-shell .tdate-group .input-group-addon {
-  border-color: var(--zoo-slate-200);
+  border: 1.5px solid var(--zoo-borda-campo);
   background-color: var(--zoo-slate-50);
-  color: var(--zoo-slate-500);
-  border-radius: var(--zoo-radius);
+  color: var(--zoo-slate-800);
+  border-radius: var(--zoo-radius-sm);
 }
 
 .zoo-shell .input-group > .input-group-text:last-child,
@@ -331,21 +581,21 @@ body.zoo-login-page .card-header {
 
 .zoo-shell .select2-container--default .select2-selection--single,
 .zoo-shell .select2-container--default .select2-selection--multiple {
-  min-height: 40px;
-  border: 1px solid var(--zoo-slate-200);
-  border-radius: var(--zoo-radius);
+  min-height: 44px;
+  border: 1.5px solid var(--zoo-borda-campo);
+  border-radius: var(--zoo-radius-sm);
   background-color: var(--zoo-surface);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .zoo-shell .select2-container--default .select2-selection--single .select2-selection__rendered {
-  padding: 7px 14px;
-  font-size: 14px;
+  padding: 8px 14px;
+  font-size: 15px;
   color: var(--zoo-slate-700);
 }
 
 .zoo-shell .select2-container--default .select2-selection--single .select2-selection__arrow {
-  height: 38px;
+  height: 41px;
   right: 6px;
 }
 
@@ -366,16 +616,37 @@ body.zoo-login-page .card-header {
 
 .zoo-shell .select2-container--default .select2-results__option--highlighted[aria-selected] {
   background-color: var(--zoo-brand-600);
-  color: #ffffff;
+  color: var(--zoo-on-brand);
 }
 
-/* ─── Buttons ────────────────────────────────────────────────────────────── */
+/* ─── Botões ─────────────────────────────────────────────────────────────── */
 
 .zoo-shell .btn {
-  border-radius: var(--zoo-radius);
+  border-radius: var(--zoo-radius-pill);
   font-family: var(--zoo-font);
-  font-weight: 500;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  font-weight: 600;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+/* Botão de texto: 44px. Dentro de grade, grupo de campo e barra de editor fica compacto. */
+.zoo-shell .btn:not(.superlight, .btn-xs, .btn-close, .btn-link) {
+  min-height: 44px;
+  padding: 8px 22px;
+  border-width: 2px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.zoo-shell .btn-xs,
+.zoo-shell :is(table, .input-group, .tdate-group, .note-editor, .toggle-wrapper, .fc) .btn:not(.superlight) {
+  min-height: 0;
+  padding: 6px 12px;
+  border-width: 1px;
+  font-size: 14px;
+}
+
+.zoo-shell :is(.input-group, .tdate-group, .note-editor, .toggle-wrapper) .btn {
+  border-radius: var(--zoo-radius-sm);
 }
 
 .zoo-shell .btn:focus-visible {
@@ -383,58 +654,124 @@ body.zoo-login-page .card-header {
   box-shadow: var(--zoo-focus-ring);
 }
 
-.zoo-shell .btn-sm {
-  border-radius: var(--zoo-radius-sm);
-  padding: 6px 12px;
-  font-size: 13px;
-}
-
 .zoo-shell .btn-primary {
   background-color: var(--zoo-brand-600);
   border-color: var(--zoo-brand-600);
-  color: #ffffff;
-  font-weight: 600;
-  box-shadow: var(--zoo-shadow-primary);
+  color: var(--zoo-on-brand);
 }
 
 .zoo-shell .btn-primary:hover:not(:disabled),
 .zoo-shell .btn-primary:active:not(:disabled) {
   background-color: var(--zoo-brand-700);
   border-color: var(--zoo-brand-700);
-  color: #ffffff;
+  color: var(--zoo-on-brand);
 }
 
-.zoo-shell .btn-default,
-.zoo-shell .btn-secondary {
-  background-color: var(--zoo-surface);
-  border-color: var(--zoo-slate-200);
-  color: var(--zoo-slate-600);
-  box-shadow: var(--zoo-shadow-card);
+.zoo-shell .btn:is(.btn-default, .btn-secondary, .btn-light, .btn-outline-primary, .btn-outline-secondary) {
+  background-color: transparent;
+  border-color: var(--zoo-slate-800);
+  color: var(--zoo-slate-800);
 }
 
-.zoo-shell .btn-default:hover:not(:disabled),
-.zoo-shell .btn-secondary:hover:not(:disabled) {
-  background-color: var(--zoo-slate-50);
-  border-color: var(--zoo-slate-300);
-  color: var(--zoo-slate-700);
+.zoo-shell .btn:is(.btn-default, .btn-secondary, .btn-light, .btn-outline-primary, .btn-outline-secondary):is(:hover, :active):not(:disabled) {
+  background-color: var(--zoo-slate-100);
+  border-color: var(--zoo-slate-800);
+  color: var(--zoo-slate-800);
 }
 
-.zoo-shell .btn-outline-primary {
-  border-color: var(--zoo-brand-600);
-  color: var(--zoo-brand-600);
+.zoo-shell .btn-success {
+  background-color: var(--zoo-success);
+  border-color: var(--zoo-success);
+  color: var(--zoo-on-brand);
+}
+
+.zoo-shell .btn-danger {
+  background-color: var(--zoo-danger);
+  border-color: var(--zoo-danger);
+  color: var(--zoo-on-danger);
+}
+
+.zoo-shell .btn-warning {
+  background-color: var(--zoo-warning);
+  border-color: var(--zoo-warning);
+  color: var(--zoo-on-destaque);
+}
+
+.zoo-shell .btn-info {
+  background-color: var(--bs-link-color);
+  border-color: var(--bs-link-color);
+  color: var(--zoo-on-brand);
+}
+
+.zoo-shell .btn:is(.btn-success, .btn-danger, .btn-warning, .btn-info):hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* Ícone acompanha a cor do texto em botão cheio (o Adianti pinta .blue/.green/.red) */
+.zoo-shell .btn:is(.btn-primary, .btn-success, .btn-danger, .btn-warning, .btn-info) i {
+  color: inherit !important;
+}
+
+/* ─── Etiquetas e cores de estado ────────────────────────────────────────── */
+
+.zoo-shell :is(.badge, .label-success, .label-danger, .label-warning, .label-info, .label-primary, .label-secondary) {
+  padding: 4px 10px;
+  border-radius: var(--zoo-radius-pill);
+  font-size: 14px !important;
   font-weight: 600;
+  line-height: 1.3;
 }
 
-.zoo-shell .btn-outline-primary:hover:not(:disabled) {
-  background-color: var(--zoo-brand-50);
-  border-color: var(--zoo-brand-600);
-  color: var(--zoo-brand-700);
+.zoo-shell :is(.label-success, .badge-success, .alert-success),
+.zoo-shell .badge.bg-success {
+  background-color: var(--zoo-success-soft) !important;
+  color: var(--zoo-success-strong) !important;
+}
+
+.zoo-shell :is(.label-danger, .badge-danger, .alert-danger),
+.zoo-shell .badge.bg-danger {
+  background-color: var(--zoo-danger-soft) !important;
+  color: var(--zoo-danger-strong) !important;
+}
+
+.zoo-shell :is(.label-warning, .badge-warning, .alert-warning),
+.zoo-shell .badge.bg-warning {
+  background-color: var(--zoo-warning-soft) !important;
+  color: var(--zoo-warning-strong) !important;
+}
+
+.zoo-shell :is(.label-info, .label-primary, .label-secondary, .badge-info, .badge-primary, .badge-secondary, .alert-info),
+.zoo-shell .badge:is(.bg-info, .bg-primary, .bg-secondary) {
+  background-color: var(--zoo-brand-100) !important;
+  color: var(--zoo-slate-800) !important;
+}
+
+.zoo-shell .alert {
+  border: 0;
+  border-radius: var(--zoo-radius);
+}
+
+.zoo-shell .bg-primary {
+  color: var(--zoo-on-brand) !important;
+}
+
+.zoo-shell :is(.text-success, .green) {
+  color: var(--zoo-success) !important;
+}
+
+.zoo-shell :is(.text-danger, .red) {
+  color: var(--zoo-danger) !important;
+}
+
+.zoo-shell :is(.text-info, .text-primary, .blue) {
+  color: var(--bs-link-color) !important;
 }
 
 /* ─── Datagrids & Tables ─────────────────────────────────────────────────── */
 
 .zoo-shell .table,
 .zoo-shell table.tdatagrid_table {
+  --bs-table-bg: transparent;
   border-collapse: collapse;
   color: var(--zoo-slate-600);
 }
@@ -443,22 +780,22 @@ body.zoo-login-page .card-header {
 .zoo-shell table.tdatagrid_table > thead > tr > th,
 .zoo-shell table.tdatagrid_table .tdatagrid_head > th {
   padding: 10px 12px;
-  background-color: var(--zoo-slate-50);
+  background-color: var(--zoo-slate-100);
   border-top: 0;
   border-bottom: 1px solid var(--zoo-slate-200);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--zoo-slate-500);
+  color: var(--zoo-slate-800);
 }
 
 .zoo-shell .table > tbody > tr > td,
 .zoo-shell table.tdatagrid_table > tbody > tr > td {
+  color: var(--zoo-slate-800);
   padding: 11px 12px;
-  border-bottom: 1px solid var(--zoo-slate-100);
-  font-size: 14px;
+  border-bottom: 1px solid var(--zoo-slate-200);
+  font-size: 15px;
   vertical-align: middle;
+  font-variant-numeric: tabular-nums;
 }
 
 .zoo-shell .table-hover > tbody > tr:hover > *,
@@ -468,12 +805,14 @@ body.zoo-login-page .card-header {
 
 /* Paginação Adianti (TPageNavigation) */
 .zoo-shell .pagination {
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 4px;
 }
 
 .zoo-shell .pagination .page-link {
-  min-width: 34px;
-  height: 34px;
+  min-width: 36px;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -481,7 +820,7 @@ body.zoo-login-page .card-header {
   border-radius: var(--zoo-radius-sm);
   background: var(--zoo-surface);
   color: var(--zoo-slate-600);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -493,7 +832,7 @@ body.zoo-login-page .card-header {
 .zoo-shell .pagination .page-item.active .page-link {
   background-color: var(--zoo-brand-600);
   border-color: var(--zoo-brand-600);
-  color: #ffffff;
+  color: var(--zoo-on-brand);
   font-weight: 600;
   box-shadow: var(--zoo-shadow-primary);
 }
@@ -529,7 +868,7 @@ body.zoo-login-page .card-header {
 
 .zoo-shell .modal-content,
 .zoo-shell .ui-dialog {
-  border: 1px solid var(--zoo-slate-100) !important;
+  border: 1px solid var(--zoo-slate-200) !important;
   border-radius: var(--zoo-radius-lg) !important;
   box-shadow: var(--zoo-shadow-modal) !important;
   background: var(--zoo-surface);
@@ -539,21 +878,22 @@ body.zoo-login-page .card-header {
 .zoo-shell .modal-header,
 .zoo-shell .ui-dialog-titlebar {
   background: var(--zoo-surface);
-  border-bottom: 1px solid var(--zoo-slate-100);
+  border-bottom: 1px solid var(--zoo-slate-200);
   padding: 16px 24px;
 }
 
 .zoo-shell .modal-title,
 .zoo-shell .ui-dialog-title {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 20px;
+  font-family: var(--zoo-font-titulo);
+  font-weight: 600;
   color: var(--zoo-slate-800);
 }
 
 .zoo-shell .modal-footer,
 .zoo-shell .ui-dialog-buttonpane {
   background: var(--zoo-slate-50);
-  border-top: 1px solid var(--zoo-slate-100);
+  border-top: 1px solid var(--zoo-slate-200);
   padding: 14px 24px;
 }
 
@@ -574,30 +914,47 @@ body.zoo-login-page .card-header {
 
 .zoo-shell .swal2-popup {
   border-radius: var(--zoo-radius-lg) !important;
-  border: 1px solid var(--zoo-slate-100);
+  border: 1px solid var(--zoo-slate-200);
   box-shadow: var(--zoo-shadow-modal);
   font-family: var(--zoo-font);
   background: var(--zoo-surface);
   color: var(--zoo-slate-800);
 }
 
+.zoo-shell .swal2-title,
+.zoo-shell .ui-dialog-title,
+.zoo-shell .zoo-titulo {
+  font-family: var(--zoo-font-titulo);
+}
+
+.zoo-shell .swal2-styled {
+  min-height: 44px;
+  padding: 8px 24px;
+  font-size: 15px;
+}
+
 .zoo-shell .swal2-confirm.swal2-styled {
   background-color: var(--zoo-brand-600) !important;
-  border-radius: var(--zoo-radius) !important;
+  color: var(--zoo-on-brand) !important;
+  border-radius: var(--zoo-radius-pill) !important;
   font-weight: 600 !important;
   box-shadow: var(--zoo-shadow-primary) !important;
 }
 
 .zoo-shell .swal2-deny.swal2-styled,
 .zoo-shell .swal2-cancel.swal2-styled {
-  border-radius: var(--zoo-radius) !important;
+  background-color: transparent !important;
+  color: var(--zoo-slate-800) !important;
+  border: 2px solid var(--zoo-slate-800);
+  border-radius: var(--zoo-radius-pill) !important;
 }
 
 /* ─── Dropdowns & Breadcrumbs ────────────────────────────────────────────── */
 
 .zoo-shell .dropdown-menu {
-  border: 1px solid var(--zoo-slate-100);
+  border: 1px solid var(--zoo-slate-200);
   border-radius: var(--zoo-radius);
+  background: var(--zoo-surface);
   box-shadow: var(--zoo-shadow-soft);
   padding: 6px;
 }
@@ -605,7 +962,7 @@ body.zoo-login-page .card-header {
 .zoo-shell .dropdown-item {
   border-radius: var(--zoo-radius-sm);
   padding: 7px 12px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--zoo-slate-700);
 }
 
@@ -622,6 +979,25 @@ body.zoo-login-page .card-header {
 
 .zoo-shell ol.tbreadcrumb li a,
 .zoo-shell ol.tbreadcrumb li span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--zoo-slate-500);
+}
+
+
+.zoo-shell .select2-container--default .select2-selection__placeholder,
+.zoo-shell .tpagenavigation_resume {
+  color: var(--zoo-slate-500) !important;
+}
+
+.zoo-shell :is(code, pre, pre span) {
+  font-size: 14px;
+}
+
+.zoo-shell code {
+  color: var(--zoo-slate-800);
+}
+
+.zoo-shell .badge.bg-green {
+  background: var(--zoo-success-soft) !important;
+  color: var(--zoo-success) !important;
 }
