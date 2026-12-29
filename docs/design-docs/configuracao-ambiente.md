@@ -37,6 +37,23 @@ O usuário do servidor web precisa gravar em `app/output` (PDF e exportações) 
 `tmp/ratelimit`, o limite de tentativas de login usa uma pasta própria no diretório temporário do sistema; se nem
 essa grava, o login do app para (503) e o log do PHP recebe `AuthRateLimiter: ...`.
 
+## Cookie de sessão fora da URL
+
+O PHP da imagem e o da homologação (alwaysdata) rodam com `request_order` vazio e `variables_order = EGPCS`; nesse caso
+`$_REQUEST` inclui os cookies, e o Adianti copia `$_REQUEST` para a URL das telas. O `init.php` remonta `$_REQUEST` só com
+GET e POST, então a proteção vai com o código e não depende do `php.ini`. Código novo que precise de cookie lê `$_COOKIE`.
+
+**Homologação:** conferido em 2026-12-28, ainda com a versão antiga: o login devolve `PHPSESSID_template` na URL. Falta publicar o
+`init.php`. Opcional, como segunda barreira: `request_order = "GP"` na configuração de PHP do site, no painel do alwaysdata.
+Conferir depois; o comando não deve mostrar nada:
+
+```bash
+curl -s -H 'Cookie: PHPSESSID_template=sonda' 'https://zooloo.alwaysdata.net/index.php?class=LoginForm' | grep PHPSESSID
+```
+
+Os logs de acesso anteriores à publicação podem conter identificadores de sessão. Depois de publicar, encerrar as sessões
+abertas do painel (apagar os arquivos de sessão do PHP; todos entram de novo).
+
 ## Pix (InfinitePay)
 
 1. No app da InfinitePay, ligar "Habilitar checkout integrado" e gerar a chave.
