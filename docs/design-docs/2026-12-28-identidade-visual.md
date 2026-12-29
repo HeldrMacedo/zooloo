@@ -1,11 +1,11 @@
 # Identidade visual Zooloo (painel e app)
 
-Data: 2026-12-28 · Status: aprovado pelo dono do produto (2026-12-28) · Repos: `zooloo` e `app-zooloo`
+Data: 2026-12-28 · Status: aprovado pelo dono do produto (2026-12-28), implementado (2026-12-29) · Repos: `zooloo` e `app-zooloo`
 
 Fonte única das cores, fontes, medidas e decisões. Os planos só dizem onde e em que ordem aplicar:
 
-- Painel: [2026-12-28-identidade-visual.md](../exec-plans/active/2026-12-28-identidade-visual.md)
-- App: `../app-zooloo/docs/exec-plans/active/2026-12-28-identidade-visual.md`
+- Painel: [2026-12-28-identidade-visual.md](../exec-plans/completed/2026-12-28-identidade-visual.md)
+- App: `../app-zooloo/docs/exec-plans/completed/2026-12-28-identidade-visual.md`
 
 Pranchas: <https://claude.ai/artifact/XkRhCyw3hCwaDthMb3ijN9> (artefato privado, versão `1798503306-6009`). São 16 arquivos
 `project/*.dc.html`; a primeira tarefa do plano do painel os copia para `docs/references/identidade-visual/`. Onde a prancha e as

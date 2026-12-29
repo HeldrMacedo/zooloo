@@ -4,13 +4,13 @@ Fila de coisas conhecidas para limpar. Ao resolver um item, remova-o daqui no me
 
 ## Crítico
 
-- [ ] B105 **Fechar a homologação no alwaysdata** (2026-12-27). Painel e API conferidos lá. Falta: venda pelo A71 (o serial do aparelho está
-      ligado a outro vendedor no servidor), DEF-010 e MC (duque, terno, passe e MC não estão cadastrados lá) e Pix. A extração 9
+- [ ] B105 **Fechar a homologação no alwaysdata** (2026-12-27). Painel e API conferidos lá. Venda em dinheiro, 2ª via,
+      cancelamento e consulta de prêmio pelo A71 passaram em 2026-12-29. Falta: pagamento de prêmio pelo A71, DEF-010 e MC (duque, terno, passe e MC não estão cadastrados lá) e Pix. A extração 9
       está ativa com Prêmio Máximo 500: corrigir pelo painel. No fim, desativar `hml_master`, `hml_vendedor` e o terminal 13.
 - [ ] B106 **Login do painel sem limite de tentativas** (2026-12-27, homologação R2). `AuthRateLimiter` só é chamado pelo login e pela
       troca de senha do app; `LoginForm` aceita tentativas sem limite. Decidir se o painel usa o mesmo contador.
-- [ ] B100 **Publicar o APK com os avisos ao vendedor (B54)** (2026-12-27). Migration e painel já estão no alwaysdata; o APK de lá ainda é o
-      `zooloo-5`. Depois do commit do backend, rodar `npm run rest:exportar` em `../app-zooloo`.
+- [ ] B107 **Menu e rodapé de Administrador e Gerente não vistos no alwaysdata** (2026-12-29,
+      [identidade visual](completed/2026-12-28-identidade-visual.md)). No servidor só o Master foi aberto; os outros perfis têm teste automático. Conferir na R3.
 
 - [ ] B98 **Aposta instantânea sem saída segura as vendas da banca** (medido em 2026-12-26). Uma aposta que quase sempre ganha
       acima da trava (99 dezenas do 1º ao 5º) gasta os 100 sorteios de `func_sorteio_milhar_instanaea` e é recusada depois de

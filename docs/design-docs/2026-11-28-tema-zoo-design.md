@@ -2,7 +2,7 @@
 
 Data: 2026-11-28 · Status: aprovado (2026-11-28) · Repo: `zooloo`
 
-> Paleta e fonte substituídas pela [identidade visual de 2026-12-28](2026-12-28-identidade-visual.md), a aplicar pelo plano ativo.
+> Paleta e fonte substituídas pela [identidade visual de 2026-12-28](2026-12-28-identidade-visual.md), já aplicada.
 
 ## Intenção
 

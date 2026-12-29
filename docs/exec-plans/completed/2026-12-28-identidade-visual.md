@@ -1,6 +1,6 @@
 ---
 created: 2026-12-28
-status: em-andamento
+status: concluido
 branch: identidade-visual
 ---
 
@@ -16,7 +16,7 @@ usam) e ajustar só o que o token não alcança: menu, barra, rodapé, login e V
 **Stack:** PHP 8.2, Adianti 8.1, Bootstrap 5, harness próprio de testes.
 
 **Especificação:** [docs/design-docs/2026-12-28-identidade-visual.md](../../design-docs/2026-12-28-identidade-visual.md) — cores,
-fontes, medidas e decisões. Plano irmão: `../app-zooloo/docs/exec-plans/active/2026-12-28-identidade-visual.md`.
+fontes, medidas e decisões. Plano irmão: `../app-zooloo/docs/exec-plans/completed/2026-12-28-identidade-visual.md`.
 
 ## Ordem entre os repos
 
@@ -48,12 +48,12 @@ Situações que as pranchas não mostram. Cada uma tem conferência na tarefa in
 
 ## Critérios de aceite
 
-- [ ] Painel fiel às pranchas `Painel-login`, `Painel-claro` e `Painel-escuro`, com as diferenças listadas nas decisões
-- [ ] Todas as telas do menu conferidas em claro e escuro, em 1440 px e 390 px
-- [ ] Rodapé correto para Master, Administrador e Gerente
-- [ ] App recebe "JB Zooloo"; painel continua com "Jogo do Bicho"
-- [ ] Dono aprovou a fase 1 e autorizou a publicação
-- [ ] `composer check` verde
+- [x] Painel fiel às pranchas `Painel-login`, `Painel-claro` e `Painel-escuro`, com as diferenças listadas nas decisões
+- [x] Todas as telas do menu conferidas em claro e escuro, em 1440 px e 390 px
+- [x] Rodapé correto para Master, Administrador e Gerente (no servidor, só o de Master foi visto: B107)
+- [x] App recebe "JB Zooloo"; painel continua com "Jogo do Bicho"
+- [x] Dono aprovou a fase 1 e autorizou a publicação
+- [x] `composer check` verde
 
 ## Comandos
 
@@ -309,14 +309,15 @@ test('rodapé: no layout real, Trace e DB só chegam ao Master', function (): vo
 
 ### Tarefa 9: conferência final e publicação
 
-- [ ] `composer check` verde no commit final e `npm run check` verde no app.
-- [ ] Pedir o ok do dono para publicar. Sem ele, parar aqui.
-- [ ] Publicar no alwaysdata com backup, na mesma ordem usada em 27/12. O `app/config/application.php` do servidor é próprio e não é
+- [x] `composer check` verde no commit final e `npm run check` verde no app.
+- [x] Pedir o ok do dono para publicar. Sem ele, parar aqui.
+- [x] Publicar no alwaysdata com backup, na mesma ordem usada em 27/12. O `app/config/application.php` do servidor é próprio e não é
       sobrescrito: aplicar **à mão** `title`, `multi_lang`, `menu_mode`, `has_menu_mode_switch` e a retirada de `menu_dark_color` e das
       opções `has_messages`, `has_docs`, `has_contacts`, `has_support_form`, `has_wiki` e `has_news`.
-- [ ] Conferir no servidor: login, menu, rodapé por perfil, fontes sem erro 404 e "JB Zooloo" no app já instalado.
-- [ ] Publicar o APK pelo roteiro do plano irmão.
-- [ ] Mover este plano para `completed/`, atualizar o README dos planos, `QUALITY_SCORE.md` e `tech-debt.md`. Avisar no plano de
+- [x] Conferir no servidor: tela de login, menu e rodapé do Master, fontes sem erro 404 e "JB Zooloo" no app (visto no APK 7).
+- [ ] Conferir no servidor o menu e o rodapé de Administrador e Gerente (B107).
+- [x] Publicar o APK pelo roteiro do plano irmão.
+- [x] Mover este plano para `completed/`, atualizar o README dos planos, `QUALITY_SCORE.md` e `tech-debt.md`. Avisar no plano de
       homologação que a R3 parte deste visual.
 
 **Como voltar atrás:** o visual não toca em banco. Basta republicar o commit anterior e restaurar o `application.php` do backup.
@@ -365,3 +366,15 @@ test('rodapé: no layout real, Trace e DB só chegam ao Master', function (): vo
 - 2026-12-28 — Tarefa 8 pronta e fase 2 fechada em um commit. O app identifica o jogo por `filtro_banca`, então o nome novo aparece até no
   app já instalado, assim que o backend for publicado. O texto reserva do app sem resposta do servidor muda no plano irmão. Se um dia a
   venda de JB for recusada por jogo desligado, a mensagem também dirá "JB Zooloo", porque usa a mesma tabela.
+- 2026-12-29 — Tarefa 9, publicação feita com o ok do dono. Publicado o merge `b4b5b41`, que inclui a correção do identificador da sessão na
+  URL (`63ae4ee`). O que estava no ar era igual a `03093d9`.
+  - Backup dos arquivos em `~/backup-20261229` e pacote em `~/deploy-20261229`. Sem migration: 63 arquivos enviados, nenhum apagado. O banco
+    não teve backup próprio nesta rodada; só dois parâmetros mudaram.
+  - O `application.php` do servidor era igual ao do repositório, então foi trocado inteiro, sem edição à mão.
+  - Conferido: página inicial, Visão geral e Parâmetros do Sistema como Master, fontes e logotipo, sessão fora da URL, `.env` e configuração
+    bloqueados.
+  - App: `zooloo-7.apk` no servidor, versão atual 7, sem versão mínima. Antes era 6. Para voltar o anúncio, regravar 6 e `zooloo-6.apk`.
+  - Os APKs 4 e 6 têm outra chave de assinatura: quem está neles precisa desinstalar antes de instalar o 7. Decisão do dono.
+- 2026-12-29 — Plano encerrado. Tela de login vista no servidor sem sessão, sem entrar por ela. No A71, com operador, "JB Zooloo" veio do
+  servidor e a jornada de venda, segunda via, cancelamento e consulta de prêmio passou (detalhes no plano irmão). Menu e rodapé de
+  Administrador e Gerente no servidor ficaram em B107.
