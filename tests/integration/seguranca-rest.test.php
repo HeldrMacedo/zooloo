@@ -158,3 +158,21 @@ test('painel: visitante não abre nem executa SystemRegistrationForm', function 
     $st->execute([$login]);
     assertSameValue(0, (int) $st->fetchColumn());
 });
+
+test('painel: cookie de sessão não vai para a URL carregada pelo index.php', function () {
+    seg_com_servidor([], function ($pedir) {
+        $r = $pedir('index.php?class=LoginForm&origem=menu', [], ['Cookie: ' . session_name() . '=sessaodeteste']);
+        assertSameValue(200, $r['http']);
+        assertContainsText('origem=menu', $r['corpo'], 'os parâmetros da URL continuam repassados');
+        assertTrue(!str_contains($r['corpo'], 'PHPSESSID') && !str_contains($r['corpo'], 'sessaodeteste'), 'cookie na URL');
+    });
+});
+
+test('init.php: $_REQUEST tem só GET e POST, e o POST prevalece', function () {
+    $codigo = '$_GET = ["a" => "get", "b" => "get"]; $_POST = ["a" => "post"]; $_REQUEST = ["PHPSESSID_x" => "cookie"];'
+        . 'require "init.php"; echo json_encode($_REQUEST);';
+    $proc = proc_open([PHP_BINARY, '-r', $codigo], [1 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2));
+    $saida = stream_get_contents($pipes[1]);
+    proc_close($proc);
+    assertSameValue(['a' => 'post', 'b' => 'get'], json_decode((string) $saida, true), (string) $saida);
+});
