@@ -426,7 +426,7 @@ test('pix: jogo instantâneo só sorteia depois de pago', function () {
 });
 
 test('pix: chamada HTTP manda a chave no cabeçalho só quando existe e recusa resposta de erro', function () {
-    $porta = random_int(20000, 40000);
+    $porta = random_int(20000, 32000); // abaixo das portas de saída: conexão recém-fechada ao banco prenderia a porta
     $dir = sys_get_temp_dir() . '/pix-http-' . $porta;
     mkdir($dir);
     file_put_contents("{$dir}/r.php", <<<'PHP'

@@ -5,7 +5,7 @@ declare(strict_types=1);
 /** Sobe o app em produção (servidor embutido, banco `teste`) com o ambiente dado e chama $fn($pedir, $porta). */
 function seg_com_servidor(array $env, callable $fn): void
 {
-    $porta = random_int(20000, 40000);
+    $porta = random_int(20000, 32000); // abaixo das portas de saída: conexão recém-fechada ao banco prenderia a porta
     $raiz = dirname(__DIR__, 2);
     $proc = proc_open(
         [PHP_BINARY, '-S', "127.0.0.1:{$porta}", '-t', $raiz],
