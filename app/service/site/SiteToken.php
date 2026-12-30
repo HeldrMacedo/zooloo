@@ -6,12 +6,14 @@ use Firebase\JWT\Key;
 /**
  * Sessão do site (ADR-002 do site-zooloo). Acesso: JWT de 15 minutos com segredo próprio e `aud = site`. Refresh:
  * valor aleatório de 30 dias, guardado só como hash, trocado a cada renovação. Refresh já trocado que volta é sinal
- * de cópia: a família inteira cai.
+ * de cópia: a família inteira cai. Exceção: nos primeiros segundos, é a resposta que não chegou ao navegador.
  */
 class SiteToken
 {
     public const ACESSO_SEGUNDOS = 900;
     public const REFRESH_DIAS = 30;
+    /** Tempo em que o refresh recém-trocado ainda vale, para quem recarregou a página antes de receber o novo. */
+    public const TOLERANCIA_SEGUNDOS = 10;
 
     /** @return array{acesso: string, refresh: string} */
     public static function emitir(PDO $c, int $usuarioId): array
@@ -27,16 +29,19 @@ class SiteToken
             $hash = hash('sha256', $refresh);
             $dono = SiteBanco::linha($c, 'SELECT usuario_id FROM token WHERE hash = ?', [$hash]);
             $conta = $dono === null ? null : SiteConta::travar($c, $dono['usuario_id']);
-            // Só depois da trava: a segunda de duas renovações simultâneas enxerga a troca da primeira.
+            // Só depois da trava: a segunda de duas renovações simultâneas enxerga a troca da primeira. E now() é o início da
+            // transação, anterior à espera pela trava: a tolerância conta com statement_timestamp().
             $token = SiteBanco::linha(
                 $c,
-                'SELECT token_id, usuario_id, familia, trocado_em, revogado_em, expira_em > now() AS vigente FROM token WHERE hash = ?',
-                [$hash]
+                'SELECT usuario_id, familia, revogado_em, expira_em > now() AS vigente,
+                        trocado_em <= statement_timestamp() - make_interval(secs => ?) AS repetido
+                   FROM token WHERE hash = ?',
+                [self::TOLERANCIA_SEGUNDOS, $hash]
             );
             if ($conta === null || $token === null || $token['revogado_em'] !== null) {
                 return null;
             }
-            if ($token['trocado_em'] !== null) {
+            if ($token['repetido']) {
                 self::revogarFamilia($c, $token['familia']);
                 SiteAuditoria::registrar($c, (int) $token['usuario_id'], 'refresh_repetido');
                 return null;
@@ -44,7 +49,8 @@ class SiteToken
             if (!$token['vigente'] || $conta['bloqueado_em'] !== null || $conta['excluido_em'] !== null) {
                 return null;
             }
-            SiteBanco::rodar($c, 'UPDATE token SET trocado_em = now() WHERE token_id = ?', [$token['token_id']]);
+            // Aposenta o refresh vivo da família: este ou, na tolerância, o sucessor. Com um só vivo, a cópia ainda é descoberta.
+            SiteBanco::rodar($c, 'UPDATE token SET trocado_em = statement_timestamp() WHERE familia = ? AND trocado_em IS NULL', [$token['familia']]);
             return self::gravar($c, (int) $token['usuario_id'], $token['familia']);
         });
     }

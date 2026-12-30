@@ -182,6 +182,12 @@ function sc_codigo(string $login, string $atribuicao): void
     fx_pdo()->exec("UPDATE site.codigo_email SET {$atribuicao} WHERE usuario_id = " . sc_id($login));
 }
 
+/** Envelhece as trocas de refresh da pessoa para além da tolerância de `SiteToken::renovar`. */
+function sc_passar_tolerancia(string $login): void
+{
+    fx_pdo()->exec("UPDATE site.token SET trocado_em = trocado_em - interval '11 seconds' WHERE usuario_id = " . sc_id($login));
+}
+
 test('conta: idade no dia do aniversário, na véspera e em 29 de fevereiro', function () {
     $maior = fn (string $nascimento, string $agora) => SiteConta::maiorDeIdade(new DateTimeImmutable($nascimento), new DateTimeImmutable($agora));
     assertTrue($maior('2008-12-30', '2026-12-30T00:00:00-03:00'), '18 anos hoje');
@@ -336,6 +342,7 @@ test('sessão: renova com rotação, e refresh repetido derruba a família', fun
 
         $ladrao = new ScNavegador();
         $ladrao->cookie = $antigo;
+        sc_passar_tolerancia('sc_ses');
         $ladrao->recusa(401, 'Entre na sua conta', 'renovar');
         assertSameValue('', $ladrao->cookie, 'cookie apagado');
         $n->recusa(401, 'Entre na sua conta', 'me');
@@ -361,6 +368,48 @@ test('sessão: renova com rotação, e refresh repetido derruba a família', fun
         $n->recusa(401, 'Entre na sua conta', 'me');
         $n->recusa(401, 'Entre na sua conta', 'renovar');
         $n->recusa(422, 'Conta bloqueada', 'entrar', ['login' => 'sc_ses', 'senha' => SC_SENHA]);
+    });
+});
+
+test('sessão: resposta perdida da renovação não derruba a pessoa, e a cópia continua sendo descoberta', function () {
+    sc_com_site(function () {
+        $n = sc_conta('sc_tol');
+        $id = sc_id('sc_tol');
+        $vivos = fn () => (int) fx_pdo()->query("SELECT count(*) FROM site.token WHERE usuario_id = {$id} AND trocado_em IS NULL AND revogado_em IS NULL")->fetchColumn();
+        $antigo = $n->cookie;
+        $n->ok('renovar');
+        $perdido = $n->cookie; // a resposta com ele não chegou
+        $n->cookie = $antigo;
+        $n->ok('renovar');
+        $n->ok('me');
+        assertSameValue(1, $vivos(), 'um só refresh vivo por sessão');
+
+        // O refresh recebido na segunda tentativa é o que vale dali em diante.
+        sc_passar_tolerancia('sc_tol');
+        $n->ok('renovar');
+
+        // Quem ficou com o sucessor aposentado é descoberto assim que passa a tolerância.
+        $copia = new ScNavegador();
+        $copia->cookie = $perdido;
+        $copia->recusa(401, 'Entre na sua conta', 'renovar');
+        $n->recusa(401, 'Entre na sua conta', 'renovar');
+        assertSameValue(0, $vivos());
+
+        // Sessão encerrada não volta pela tolerância.
+        $n->ok('entrar', ['login' => 'sc_tol', 'senha' => SC_SENHA]);
+        $antigo = $n->cookie;
+        $n->ok('renovar');
+        $n->ok('sair');
+        $n->cookie = $antigo;
+        $n->recusa(401, 'Entre na sua conta', 'renovar');
+
+        // Nem a de conta bloqueada.
+        $n->ok('entrar', ['login' => 'sc_tol', 'senha' => SC_SENHA]);
+        $antigo = $n->cookie;
+        $n->ok('renovar');
+        sc_sql('sc_tol', 'bloqueado_em = now()');
+        $n->cookie = $antigo;
+        $n->recusa(401, 'Entre na sua conta', 'renovar');
     });
 });
 
@@ -663,16 +712,21 @@ test('site.php: cookie, renovação simultânea e portas separadas, por HTTP', f
             assertSameValue(401, $pedir('rest.php', ['class' => 'VendedorRestService', 'method' => 'me'], ["Authorization: Bearer {$acesso}"])['http']);
             assertSameValue(401, $pedir('site.php', $corpo('me'), ['Authorization: Bearer ' . seg_access((string) getenv('APP_SEED'))])['http']);
 
-            // Das renovações simultâneas com o mesmo refresh, só uma passa, e as outras derrubam a sessão inteira.
+            // Renovações simultâneas com o mesmo refresh: todas passam, e só um refresh fica vivo.
             $cookie = ["Cookie: site_refresh={$m[1]}"];
             $respostas = sc_simultaneas($porta, array_fill(0, 4, ['renovar', [], $cookie]));
-            $codigos = array_column($respostas, 0);
-            sort($codigos);
-            assertSameValue([200, 401, 401, 401], $codigos);
-            $vencedora = array_values(array_filter($respostas, fn ($r) => $r[0] === 200))[0][1];
-            assertTrue(preg_match('/site_refresh=([0-9a-f]{64})/', $vencedora, $v) === 1 && preg_match('/"acesso":"([^"]+)"/', $vencedora, $t) === 1);
-            assertSameValue(401, sc_simultaneas($porta, [['renovar', [], ["Cookie: site_refresh={$v[1]}"]]])[0][0], 'refresh vencedor');
-            assertSameValue(401, sc_simultaneas($porta, [['me', [], ["Authorization: Bearer {$t[1]}"]]])[0][0], 'acesso vencedor');
+            assertSameValue([200, 200, 200, 200], array_column($respostas, 0));
+            $id = sc_id('sc_http');
+            assertSameValue(1, (int) fx_pdo()->query("SELECT count(*) FROM site.token WHERE usuario_id = {$id} AND familia = (SELECT familia FROM site.token WHERE hash = encode(sha256('{$m[1]}'), 'hex')) AND trocado_em IS NULL AND revogado_em IS NULL")->fetchColumn());
+            $vivo = fx_pdo()->query("SELECT hash FROM site.token WHERE usuario_id = {$id} AND trocado_em IS NULL AND revogado_em IS NULL")->fetchAll(PDO::FETCH_COLUMN);
+            $entregues = array_map(fn ($r) => preg_match('/site_refresh=([0-9a-f]{64})/', $r[1], $v) === 1 ? hash('sha256', $v[1]) : '', $respostas);
+            assertSameValue(1, count(array_intersect($entregues, $vivo)), 'o refresh vivo foi entregue');
+
+            // Depois da tolerância, o repetido derruba a sessão inteira.
+            sc_passar_tolerancia('sc_http');
+            assertTrue(preg_match('/"acesso":"([^"]+)"/', $respostas[0][1], $t) === 1);
+            assertSameValue(401, sc_simultaneas($porta, [['renovar', [], $cookie]])[0][0], 'refresh repetido');
+            assertSameValue(401, sc_simultaneas($porta, [['me', [], ["Authorization: Bearer {$t[1]}"]]])[0][0], 'acesso da mesma sessão');
         });
     });
 });
