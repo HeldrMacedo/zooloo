@@ -97,6 +97,15 @@
             </menuitem>
         </menu>
     </menuitem>
+    <menuitem label="Site">
+        <icon>fas:globe fa-fw</icon>
+        <menu>
+            <menuitem label="Carteira do site">
+                <icon>fas:wallet fa-fw</icon>
+                <action>SiteCarteiraList</action>
+            </menuitem>
+        </menu>
+    </menuitem>
     <menuitem label="Operacional">
         <icon>fas:zi-caixa fa-fw</icon>
         <menu>

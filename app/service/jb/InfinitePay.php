@@ -22,28 +22,32 @@ final class InfinitePay
     /**
      * URL do checkout, com os dados de contato já preenchidos (`$comprador`: name, email, phone_number). O cartão não pode ser desligado no link: quem confirma confere o `capture_method`.
      *
+     * `$loja`: outra conta e outro uso, com Pix e cartão (o site público, em `Deposito`). Sem ela, a venda de bilhete da banca.
+     *
      * @param array<string,string> $comprador
+     * @param array{handle:string, chave:string, descricao:string, aviso:string, volta:string, base:?string}|null $loja
      */
-    public static function criarLink(string $order_nsu, Dinheiro $valor, string $expira_em, array $comprador = []): string
+    public static function criarLink(string $order_nsu, Dinheiro $valor, string $expira_em, array $comprador = [], ?array $loja = null): string
     {
         $aviso = rtrim(self::env('INFINITEPAY_URL_PUBLICA'), '/') . '/pix.php';
         $corpo = [
-            'handle'       => self::env('INFINITEPAY_HANDLE'),
-            'items'        => [['quantity' => 1, 'price' => $valor->centavos(), 'description' => 'Bilhete']],
+            'handle'       => $loja['handle'] ?? self::env('INFINITEPAY_HANDLE'),
+            'items'        => [['quantity' => 1, 'price' => $valor->centavos(), 'description' => $loja['descricao'] ?? 'Bilhete']],
             'order_nsu'    => $order_nsu,
-            'webhook_url'  => $aviso,
-            'redirect_url' => $aviso,
+            'webhook_url'  => $loja['aviso'] ?? $aviso,
+            'redirect_url' => $loja['volta'] ?? $aviso,
         ];
+        if ($corpo['webhook_url'] === '') unset($corpo['webhook_url']); // só em desenvolvimento, sem endereço público
         if ($comprador) $corpo['customer'] = $comprador;
-        if (self::env('INFINITEPAY_API_KEY') !== '')
+        if (($loja['chave'] ?? self::env('INFINITEPAY_API_KEY')) !== '')
         {
             $corpo['options'] = [
-                'payment_methods_enabled' => ['pix'],
+                'payment_methods_enabled' => $loja ? ['pix', 'credit_card'] : ['pix'],
                 'single_payment'          => true,
                 'valid_until'             => (new DateTime($expira_em))->format(DATE_ATOM),
             ];
         }
-        $resposta = self::chamar('/links', $corpo);
+        $resposta = self::chamar('/links', $corpo, $loja);
 
         $url = $resposta['url'] ?? null;
         if (!is_string($url) || !self::urlDaInfinitePay($url))
@@ -56,22 +60,24 @@ final class InfinitePay
     /**
      * Pagamento confirmado pela InfinitePay, ou `null` se os dados não batem ou não foi pago.
      * `valor` é o que foi pago de fato; no cartão pode passar do cobrado, por causa dos juros. Sem o campo, ou malformado, vale
-     * zero: a cobrança vai para estorno, à vista do operador, e nunca vira bilhete.
+     * zero: a cobrança vai para estorno, à vista do operador, e nunca vira bilhete. `cobrado` é o valor do link.
      *
-     * @return array{capture_method:string, valor:Dinheiro}|null
+     * @param array{handle:string, chave:string, descricao:string, aviso:string, volta:string, base:?string}|null $loja
+     * @return array{capture_method:string, valor:Dinheiro, cobrado:Dinheiro}|null
      */
-    public static function consultar(string $order_nsu, string $transaction_nsu, string $slug): ?array
+    public static function consultar(string $order_nsu, string $transaction_nsu, string $slug, ?array $loja = null): ?array
     {
         $r = self::chamar('/payment_check', [
-            'handle'          => self::env('INFINITEPAY_HANDLE'),
+            'handle'          => $loja['handle'] ?? self::env('INFINITEPAY_HANDLE'),
             'order_nsu'       => $order_nsu,
             'transaction_nsu' => $transaction_nsu,
             'slug'            => $slug,
-        ]);
+        ], $loja);
         if (($r['success'] ?? false) !== true || ($r['paid'] ?? false) !== true) return null;
         return [
             'capture_method' => (string) ($r['capture_method'] ?? ''),
             'valor'          => Dinheiro::deCentavos((int) filter_var($r['paid_amount'] ?? 0, FILTER_VALIDATE_INT)),
+            'cobrado'        => Dinheiro::deCentavos((int) filter_var($r['amount'] ?? 0, FILTER_VALIDATE_INT)),
         ];
     }
 
@@ -81,13 +87,16 @@ final class InfinitePay
         return parse_url($url, PHP_URL_SCHEME) === 'https' && ($host === 'infinitepay.io' || str_ends_with($host, '.infinitepay.io'));
     }
 
-    /** @return array<mixed> */
-    private static function chamar(string $caminho, array $corpo): array
+    /**
+     * @param array{handle:string, chave:string, descricao:string, aviso:string, volta:string, base:?string}|null $loja
+     * @return array<mixed>
+     */
+    private static function chamar(string $caminho, array $corpo, ?array $loja = null): array
     {
         if (self::$transporte) return (self::$transporte)($caminho, $corpo);
 
-        $chave = self::env('INFINITEPAY_API_KEY');
-        $curl = curl_init(self::$base . $caminho);
+        $chave = $loja['chave'] ?? self::env('INFINITEPAY_API_KEY');
+        $curl = curl_init(($loja['base'] ?? self::$base) . $caminho);
         curl_setopt_array($curl, [
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => json_encode($corpo, JSON_THROW_ON_ERROR),

@@ -40,6 +40,8 @@ Relatórios › Coleta (`ColetaList`, grupos 1, 4 e 6) entrou em `2026-12-26_col
 Meios de pagamento (`MeioPagamentoList`) e Cobranças Pix (`CobrancaPixList`), grupos 1 e 6, entraram em
 `2026-12-26_meio_pagamento_pix.sql`. Avisos ao vendedor (`CircularList`), grupos 1 e 6, entrou em
 `2026-12-27_circulares.sql`. Marcar estorno também confere o perfil no servidor (`CobrancaPix::podeEstornar`).
+Site › Carteira do site (`SiteCarteiraList`), grupos 1 e 6, entrou em `2026-12-31_site_carteira.sql`. Cada ação confere o perfil no
+servidor (`OperadorSite::exigir`) e só aceita o formulário aberto pela própria tela.
 
 ## Camada 2: métodos (`EscopoAcesso::metodoLiberado`)
 

@@ -4,8 +4,8 @@
 
 \restrict zooloo
 
--- Dumped from database version 15.18 (Debian 15.18-1.pgdg13+1)
--- Dumped by pg_dump version 15.18 (Debian 15.18-1.pgdg13+1)
+-- Dumped from database version 15.20 (Debian 15.20-1.pgdg13+1)
+-- Dumped by pg_dump version 15.20 (Debian 15.20-1.pgdg13+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -6089,6 +6089,52 @@ ALTER TABLE site.auditoria ALTER COLUMN auditoria_id ADD GENERATED ALWAYS AS IDE
 
 
 --
+-- Name: carteira; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.carteira (
+    usuario_id integer NOT NULL,
+    disponivel_centavos bigint DEFAULT 0 NOT NULL,
+    reservado_centavos bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT carteira_disponivel_centavos_check CHECK ((disponivel_centavos >= 0)),
+    CONSTRAINT carteira_reservado_centavos_check CHECK ((reservado_centavos >= 0))
+);
+
+
+--
+-- Name: carteira_lancamento; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.carteira_lancamento (
+    lancamento_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    tipo character varying(10) NOT NULL,
+    valor_centavos bigint NOT NULL,
+    chave character varying(80) NOT NULL,
+    estorna_id bigint,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT carteira_lancamento_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['deposito'::character varying, 'saque'::character varying, 'aposta'::character varying, 'premio'::character varying, 'estorno'::character varying])::text[]))),
+    CONSTRAINT carteira_lancamento_valor_centavos_check CHECK ((valor_centavos <> 0)),
+    CONSTRAINT ck_site_lancamento_estorno CHECK ((((tipo)::text = 'estorno'::text) = (estorna_id IS NOT NULL))),
+    CONSTRAINT ck_site_lancamento_sinal CHECK ((((tipo)::text = 'estorno'::text) OR ((valor_centavos > 0) = ((tipo)::text = ANY ((ARRAY['deposito'::character varying, 'premio'::character varying])::text[])))))
+);
+
+
+--
+-- Name: carteira_lancamento_lancamento_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.carteira_lancamento ALTER COLUMN lancamento_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.carteira_lancamento_lancamento_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: codigo_email; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -6100,6 +6146,75 @@ CREATE TABLE site.codigo_email (
     criado_em timestamp with time zone DEFAULT now() NOT NULL,
     expira_em timestamp with time zone NOT NULL,
     CONSTRAINT codigo_email_finalidade_check CHECK (((finalidade)::text = ANY ((ARRAY['confirmar'::character varying, 'senha'::character varying])::text[])))
+);
+
+
+--
+-- Name: deposito; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.deposito (
+    deposito_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    chave character varying(64) NOT NULL,
+    order_nsu character varying(64) NOT NULL,
+    valor_centavos bigint NOT NULL,
+    url text,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    expira_em timestamp with time zone NOT NULL,
+    pago_em timestamp with time zone,
+    CONSTRAINT deposito_valor_centavos_check CHECK ((valor_centavos >= 100))
+);
+
+
+--
+-- Name: deposito_deposito_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.deposito ALTER COLUMN deposito_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.deposito_deposito_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: deposito_pagamento; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.deposito_pagamento (
+    pagamento_id bigint NOT NULL,
+    deposito_id bigint NOT NULL,
+    transaction_nsu character varying(100) NOT NULL,
+    slug character varying(100) NOT NULL,
+    situacao character varying(10) DEFAULT 'conferir'::character varying NOT NULL,
+    metodo character varying(30),
+    pago_centavos bigint,
+    lancamento_id bigint,
+    retido_centavos bigint DEFAULT 0 NOT NULL,
+    motivo character varying(300),
+    avisado_em timestamp with time zone DEFAULT now() NOT NULL,
+    estornado_em timestamp with time zone,
+    operador_id integer,
+    CONSTRAINT deposito_pagamento_retido_centavos_check CHECK ((retido_centavos >= 0)),
+    CONSTRAINT deposito_pagamento_situacao_check CHECK (((situacao)::text = ANY ((ARRAY['conferir'::character varying, 'creditado'::character varying, 'estornar'::character varying, 'estornado'::character varying])::text[])))
+);
+
+
+--
+-- Name: deposito_pagamento_pagamento_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.deposito_pagamento ALTER COLUMN pagamento_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.deposito_pagamento_pagamento_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -6408,6 +6523,44 @@ ALTER TABLE site.push_inscricao ALTER COLUMN inscricao_id ADD GENERATED ALWAYS A
 
 
 --
+-- Name: saque; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.saque (
+    saque_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    chave character varying(64) NOT NULL,
+    valor_centavos bigint NOT NULL,
+    tipo_chave character varying(10) NOT NULL,
+    chave_pix character varying(254),
+    situacao character varying(10) DEFAULT 'solicitado'::character varying NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    decidido_em timestamp with time zone,
+    operador_id integer,
+    comprovante character varying(100),
+    motivo character varying(300),
+    CONSTRAINT ck_site_saque_comprovante CHECK ((((situacao)::text <> ALL ((ARRAY['pago'::character varying, 'devolvido'::character varying])::text[])) OR (comprovante IS NOT NULL))),
+    CONSTRAINT saque_situacao_check CHECK (((situacao)::text = ANY ((ARRAY['solicitado'::character varying, 'pagando'::character varying, 'pago'::character varying, 'recusado'::character varying, 'devolvido'::character varying])::text[]))),
+    CONSTRAINT saque_tipo_chave_check CHECK (((tipo_chave)::text = ANY ((ARRAY['cpf'::character varying, 'email'::character varying, 'telefone'::character varying])::text[]))),
+    CONSTRAINT saque_valor_centavos_check CHECK ((valor_centavos > 0))
+);
+
+
+--
+-- Name: saque_saque_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.saque ALTER COLUMN saque_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.saque_saque_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: tentativa; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -6446,6 +6599,16 @@ ALTER TABLE site.token ALTER COLUMN token_id ADD GENERATED ALWAYS AS IDENTITY (
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: transacao_estornada; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.transacao_estornada (
+    transaction_nsu character varying(100) NOT NULL,
+    informado_em timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -7444,11 +7607,59 @@ ALTER TABLE ONLY site.auditoria
 
 
 --
+-- Name: carteira_lancamento carteira_lancamento_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.carteira_lancamento
+    ADD CONSTRAINT carteira_lancamento_pkey PRIMARY KEY (lancamento_id);
+
+
+--
+-- Name: carteira carteira_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.carteira
+    ADD CONSTRAINT carteira_pkey PRIMARY KEY (usuario_id);
+
+
+--
 -- Name: codigo_email codigo_email_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
 ALTER TABLE ONLY site.codigo_email
     ADD CONSTRAINT codigo_email_pkey PRIMARY KEY (usuario_id, finalidade);
+
+
+--
+-- Name: deposito deposito_order_nsu_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito
+    ADD CONSTRAINT deposito_order_nsu_key UNIQUE (order_nsu);
+
+
+--
+-- Name: deposito_pagamento deposito_pagamento_lancamento_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito_pagamento
+    ADD CONSTRAINT deposito_pagamento_lancamento_id_key UNIQUE (lancamento_id);
+
+
+--
+-- Name: deposito_pagamento deposito_pagamento_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito_pagamento
+    ADD CONSTRAINT deposito_pagamento_pkey PRIMARY KEY (pagamento_id);
+
+
+--
+-- Name: deposito deposito_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito
+    ADD CONSTRAINT deposito_pkey PRIMARY KEY (deposito_id);
 
 
 --
@@ -7540,6 +7751,14 @@ ALTER TABLE ONLY site.push_inscricao
 
 
 --
+-- Name: saque saque_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.saque
+    ADD CONSTRAINT saque_pkey PRIMARY KEY (saque_id);
+
+
+--
 -- Name: tentativa tentativa_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -7561,6 +7780,46 @@ ALTER TABLE ONLY site.token
 
 ALTER TABLE ONLY site.token
     ADD CONSTRAINT token_pkey PRIMARY KEY (token_id);
+
+
+--
+-- Name: transacao_estornada transacao_estornada_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.transacao_estornada
+    ADD CONSTRAINT transacao_estornada_pkey PRIMARY KEY (transaction_nsu);
+
+
+--
+-- Name: deposito uq_site_deposito_chave; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito
+    ADD CONSTRAINT uq_site_deposito_chave UNIQUE (usuario_id, chave);
+
+
+--
+-- Name: carteira_lancamento uq_site_lancamento_chave; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.carteira_lancamento
+    ADD CONSTRAINT uq_site_lancamento_chave UNIQUE (usuario_id, chave);
+
+
+--
+-- Name: deposito_pagamento uq_site_pagamento_aviso; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito_pagamento
+    ADD CONSTRAINT uq_site_pagamento_aviso UNIQUE (deposito_id, transaction_nsu);
+
+
+--
+-- Name: saque uq_site_saque_chave; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.saque
+    ADD CONSTRAINT uq_site_saque_chave UNIQUE (usuario_id, chave);
 
 
 --
@@ -8426,6 +8685,27 @@ CREATE INDEX idx_site_auditoria_usuario ON site.auditoria USING btree (usuario_i
 
 
 --
+-- Name: idx_site_deposito_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_deposito_usuario ON site.deposito USING btree (usuario_id, criado_em);
+
+
+--
+-- Name: idx_site_lancamento_estorna; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_lancamento_estorna ON site.carteira_lancamento USING btree (estorna_id) WHERE (estorna_id IS NOT NULL);
+
+
+--
+-- Name: idx_site_lancamento_extrato; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_lancamento_extrato ON site.carteira_lancamento USING btree (usuario_id, criado_em);
+
+
+--
 -- Name: idx_site_notificacao_usuario; Type: INDEX; Schema: site; Owner: -
 --
 
@@ -8433,10 +8713,31 @@ CREATE INDEX idx_site_notificacao_usuario ON site.notificacao USING btree (usuar
 
 
 --
+-- Name: idx_site_pagamento_situacao; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_pagamento_situacao ON site.deposito_pagamento USING btree (situacao, pagamento_id);
+
+
+--
 -- Name: idx_site_push_inscricao_usuario; Type: INDEX; Schema: site; Owner: -
 --
 
 CREATE INDEX idx_site_push_inscricao_usuario ON site.push_inscricao USING btree (usuario_id);
+
+
+--
+-- Name: idx_site_saque_situacao; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_saque_situacao ON site.saque USING btree (situacao, saque_id);
+
+
+--
+-- Name: idx_site_saque_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_saque_usuario ON site.saque USING btree (usuario_id, criado_em);
 
 
 --
@@ -8556,6 +8857,13 @@ CREATE INDEX mov_jb_vendedor_id_string_autorizacao_idx ON site.mov_jb USING btre
 --
 
 CREATE UNIQUE INDEX mov_sorteio_extracao_id_data_sorteio_idx ON site.mov_sorteio USING btree (extracao_id, data_sorteio) WHERE (situacao = 'A'::bpchar);
+
+
+--
+-- Name: uq_site_pagamento_transacao; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_site_pagamento_transacao ON site.deposito_pagamento USING btree (transaction_nsu) WHERE ((situacao)::text <> 'conferir'::text);
 
 
 --
@@ -9477,11 +9785,59 @@ ALTER TABLE ONLY public.system_wiki_tag
 
 
 --
+-- Name: carteira_lancamento carteira_lancamento_estorna_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.carteira_lancamento
+    ADD CONSTRAINT carteira_lancamento_estorna_id_fkey FOREIGN KEY (estorna_id) REFERENCES site.carteira_lancamento(lancamento_id);
+
+
+--
+-- Name: carteira_lancamento carteira_lancamento_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.carteira_lancamento
+    ADD CONSTRAINT carteira_lancamento_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.carteira(usuario_id);
+
+
+--
+-- Name: carteira carteira_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.carteira
+    ADD CONSTRAINT carteira_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
+
+
+--
 -- Name: codigo_email codigo_email_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
 --
 
 ALTER TABLE ONLY site.codigo_email
     ADD CONSTRAINT codigo_email_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
+
+
+--
+-- Name: deposito_pagamento deposito_pagamento_deposito_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito_pagamento
+    ADD CONSTRAINT deposito_pagamento_deposito_id_fkey FOREIGN KEY (deposito_id) REFERENCES site.deposito(deposito_id);
+
+
+--
+-- Name: deposito_pagamento deposito_pagamento_lancamento_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito_pagamento
+    ADD CONSTRAINT deposito_pagamento_lancamento_id_fkey FOREIGN KEY (lancamento_id) REFERENCES site.carteira_lancamento(lancamento_id);
+
+
+--
+-- Name: deposito deposito_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.deposito
+    ADD CONSTRAINT deposito_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
 
 
 --
@@ -9538,6 +9894,14 @@ ALTER TABLE ONLY site.notificacao
 
 ALTER TABLE ONLY site.push_inscricao
     ADD CONSTRAINT push_inscricao_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
+
+
+--
+-- Name: saque saque_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.saque
+    ADD CONSTRAINT saque_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
 
 
 --

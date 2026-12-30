@@ -19,6 +19,13 @@
         "exportar": "sessao",
         "excluir": "sessao"
     },
+    "SiteCarteiraRestService": {
+        "saldo": "sessao",
+        "extrato": "sessao",
+        "depositar": "sessao",
+        "sacar": "sessao",
+        "consultarOperacao": "sessao"
+    },
     "SiteNotificacaoRestService": {
         "preferencias": "sessao",
         "inscrever": "sessao",

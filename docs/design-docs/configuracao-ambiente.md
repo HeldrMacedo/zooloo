@@ -16,6 +16,10 @@
 | `SITE_SMTP_PORT`, `SITE_SMTP_USER`, `SITE_SMTP_PASS` | não | Porta (padrão 587) e acesso ao SMTP. Com usuário, TLS é obrigatório. A senha é **segredo** |
 | `SITE_VAPID_PUBLICA`, `SITE_VAPID_PRIVADA` | não | Par de chaves dos avisos por push. A privada é **segredo**. Sem as três variáveis, o site esconde os avisos. Trocar o par invalida todas as inscrições |
 | `SITE_VAPID_CONTATO` | não | `mailto:` ou endereço `https` de quem opera o site; os serviços de push o usam para avisar de problema |
+| `SITE_INFINITEPAY_HANDLE` | não | InfiniteTag que recebe os depósitos do site, sem `$`. Conta separada da banca. Sem ela, o depósito fica fechado |
+| `SITE_INFINITEPAY_API_KEY` | não | Opcional. Chave `inchk_...` dessa conta. **Segredo.** Sem ela o link não vence nem fica restrito a um pagamento; o repetido vai para estorno |
+| `SITE_INFINITEPAY_URL_AVISO` | não | Endereço HTTPS completo de `site-pix.php`. Obrigatório fora de `development` e `test` |
+| `SITE_URL_PUBLICA` | não | Endereço HTTPS do site público, para onde a pessoa volta depois de pagar |
 | `INFINITEPAY_HANDLE` | não | InfiniteTag da banca, sem `$`. Sem ela, ou sem a URL pública, o Pix não aparece no app |
 | `INFINITEPAY_API_KEY` | não | Opcional. Chave `inchk_...` da InfinitePay. **Segredo**: só no servidor. Sem ela o link é criado só com o handle, mas não expira na InfinitePay nem é de pagamento único |
 | `INFINITEPAY_URL_PUBLICA` | não | Endereço HTTPS deste backend, sem `pix.php`. A InfinitePay avisa em `<url>/pix.php` |
@@ -75,6 +79,32 @@ Em desenvolvimento, uma caixa de teste local recebe os códigos, sem enviar nada
 `php -r 'require "vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createVapidKeys());'`. Depois de recriar os containers e
 ligar "Segurança da conta" em Conta › Avisos, `php scripts/enviar-push-teste.php <usuário>` envia um aviso de teste. O servidor
 precisa de saída HTTPS para os serviços de push da lista de `EnvioPush` ([ADR-004](adr/ADR-004-push-do-site.md)).
+
+**Carteira.** O depósito nasce fechado. Para abrir:
+
+1. No aplicativo da InfinitePay, ligar "Habilitar checkout integrado" na conta que vai receber. Preencher
+   `SITE_INFINITEPAY_HANDLE`, `SITE_INFINITEPAY_URL_AVISO` e `SITE_URL_PUBLICA` e recriar os containers. `site-pix.php` precisa
+   responder pela internet em HTTPS: é por ele que o crédito entra quando a pessoa fecha a página depois de pagar. Com
+   `SITE_INFINITEPAY_API_KEY`, o link vence e só aceita um pagamento; sem ela, um link antigo ainda pode ser pago e é creditado.
+2. Agendar `php scripts/conferir-carteira.php` a cada 5 minutos. Ele tenta de novo os pagamentos avisados e não confirmados e sai
+   com 1 se saldo e lançamentos não baterem. No fechamento do dia, passar o arquivo com as transações estornadas ou contestadas no
+   aplicativo: a API da InfinitePay não informa estorno. Pagamento que aparece no aplicativo e não aqui (aviso perdido e pessoa
+   que não voltou ao site) entra por um segundo arquivo, com `order_nsu transaction_nsu slug` em cada linha.
+3. `UPDATE site.parametro SET valor = 'S' WHERE chave = 'deposito_aberto'`, com `site_aberto` também em `S`.
+4. Fazer um depósito real de R$ 10,00, um saque e o estorno.
+
+| Parâmetro (`site.parametro`) | Padrão | O que limita |
+|---|---|---|
+| `deposito_minimo`, `deposito_maximo`, `deposito_dia` | 1000, 50000, 100000 | Depósito, em centavos; o último soma o dia, por pessoa |
+| `saque_minimo`, `saque_dia` | 2000, 100000 | Saque, em centavos |
+| `saque_prazo_dias` | 1 | Dias úteis até pagar; não conhece feriado |
+
+**Pagar um saque**, em Site › Carteira do site: Assumir pagamento, fazer o Pix no banco conferindo se o titular da chave é a
+pessoa, e Registrar Pix feito com o identificador do comprovante. Titular diferente: não pagar e Recusar saque. Chave Pix é dado
+pessoal: não copiar para chamado nem log.
+
+**Estornar um depósito:** Abrir estorno separa o valor do saldo; depois do estorno no aplicativo da InfinitePay, Registrar estorno
+feito. Pagamento repetido ou com valor diferente entra sozinho em Depósitos a estornar.
 
 O limite de tentativas usa `REMOTE_ADDR`. Com proxy na frente do servidor, todas as pessoas teriam o mesmo endereço: antes de
 publicar assim, incluir em `SiteLimite::endereco()` a lista explícita de proxies aceitos.

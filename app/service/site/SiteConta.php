@@ -114,8 +114,9 @@ class SiteConta
         if ($u['pausada']) {
             throw new BusinessException('Sua conta está em pausa. Você pode consultar o extrato e sacar.');
         }
-        if ($u['verificacao'] !== 'aprovada') {
-            throw new BusinessException('Conclua a verificação de identidade para depositar e apostar.');
+        // Sem verificação de CPF por decisão do responsável (2026-12-30): só a recusada barra.
+        if ($u['verificacao'] === 'recusada') {
+            throw new BusinessException('Sua verificação de identidade foi recusada. Fale com o suporte.');
         }
     }
 

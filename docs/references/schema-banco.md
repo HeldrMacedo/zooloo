@@ -426,8 +426,20 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   site.tentativa, site.codigo_email, site.token, site.usuario;
   DROP FUNCTION site.liberar_cadastro_abandonado;`.
 - `app/migrations/2026-12-30_site_notificacao.sql` — avisos do site: `site.push_inscricao` (uma por sessão, com os tipos ligados no
-  aparelho) e `site.notificacao` (o que foi avisado). Rodar depois das três anteriores. Idempotente. **Falta aplicar** em
-  `applications` e `teste`. **Reverter**: `DROP TABLE site.push_inscricao, site.notificacao;`, depois de voltar o código.
+  aparelho) e `site.notificacao` (o que foi avisado). Rodar depois das três anteriores. Idempotente. Aplicada em
+  `applications` e `teste` em 2026-12-30. **Reverter**: `DROP TABLE site.push_inscricao, site.notificacao;`, depois de voltar o código.
+- `app/migrations/2026-12-31_site_carteira.sql` — carteira do site em centavos: `site.carteira` (disponível e reservado),
+  `site.carteira_lancamento` (só inserção; estorno aponta o original), `site.deposito` e `site.deposito_pagamento` (pedido e cada
+  pagamento avisado), `site.saque`, os limites em `site.parametro` (`deposito_*`, `saque_*`; o depósito nasce fechado) e o programa
+  `SiteCarteiraList` para Master e Administrador. Rodar depois das anteriores. Idempotente; aplicada em `applications` e `teste` em
+  2026-12-30. **Reverter**, só enquanto não houver operação: `DROP TABLE site.saque, site.deposito_pagamento, site.deposito,
+  site.carteira_lancamento, site.carteira;` e apagar os parâmetros e o programa. Com operação, só fechar: `UPDATE site.parametro SET
+  valor = 'N' WHERE chave = 'deposito_aberto'`.
+- `app/migrations/2026-12-31_site_carteira_estorno.sql` — `site.transacao_estornada` (transações devolvidas na InfinitePay, que não
+  podem virar saldo) e `site.carteira_lancamento.estorna_id` sem `UNIQUE`, para descontar a dívida de estorno em parcelas. Rodar depois
+  da anterior. Idempotente; aplicada em `applications` e `teste` em 2026-12-30. **Reverter**, só sem dívida descontada em parcelas e
+  depois de voltar o código: `DROP TABLE site.transacao_estornada; DROP INDEX site.idx_site_lancamento_estorna; ALTER TABLE
+  site.carteira_lancamento ADD CONSTRAINT carteira_lancamento_estorna_id_key UNIQUE (estorna_id);`.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

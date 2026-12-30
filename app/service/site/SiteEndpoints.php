@@ -30,6 +30,13 @@ class SiteEndpoints
             'exportar' => self::SESSAO,
             'excluir' => self::SESSAO,
         ],
+        'SiteCarteiraRestService' => [
+            'saldo' => self::SESSAO,
+            'extrato' => self::SESSAO,
+            'depositar' => self::SESSAO,
+            'sacar' => self::SESSAO,
+            'consultarOperacao' => self::SESSAO,
+        ],
         'SiteNotificacaoRestService' => [
             'preferencias' => self::SESSAO,
             'inscrever' => self::SESSAO,

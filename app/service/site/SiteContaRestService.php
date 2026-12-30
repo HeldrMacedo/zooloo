@@ -243,6 +243,13 @@ class SiteContaRestService
                 'sessoes' => $todas('SELECT aparelho, criado_em, expira_em, trocado_em, revogado_em FROM token WHERE usuario_id = ? ORDER BY token_id'),
                 'avisos_ligados' => $todas('SELECT endpoint, resultado, brinde, seguranca, criado_em FROM push_inscricao WHERE usuario_id = ? ORDER BY inscricao_id'),
                 'avisos' => $todas('SELECT tipo, titulo, texto, criado_em, lida_em FROM notificacao WHERE usuario_id = ? ORDER BY notificacao_id'),
+                'carteira' => $todas('SELECT disponivel_centavos, reservado_centavos FROM carteira WHERE usuario_id = ?')[0] ?? null,
+                'lancamentos' => $todas('SELECT lancamento_id, tipo, valor_centavos, chave, estorna_id, criado_em FROM carteira_lancamento WHERE usuario_id = ? ORDER BY lancamento_id'),
+                'depositos' => $todas(
+                    'SELECT d.deposito_id, d.valor_centavos, d.criado_em, d.pago_em, p.situacao, p.metodo, p.pago_centavos, p.transaction_nsu, p.motivo, p.estornado_em
+                       FROM deposito d LEFT JOIN deposito_pagamento p ON p.deposito_id = d.deposito_id WHERE d.usuario_id = ? ORDER BY d.deposito_id, p.pagamento_id'
+                ),
+                'saques' => $todas('SELECT saque_id, valor_centavos, tipo_chave, chave_pix, situacao, criado_em, decidido_em, comprovante, motivo FROM saque WHERE usuario_id = ? ORDER BY saque_id'),
                 'historico' => $todas('SELECT evento, detalhe, endereco, criado_em FROM auditoria WHERE usuario_id = ? ORDER BY auditoria_id'),
             ];
         });
@@ -250,13 +257,17 @@ class SiteContaRestService
 
     /**
      * Apaga os dados pessoais e mantém só o número da conta, que liga registros de guarda obrigatória. Pausa em curso
-     * continua valendo para o e-mail, guardado como hash.
-     * O plano 05 acrescenta aqui a recusa com saldo ou operação pendente.
+     * continua valendo para o e-mail, guardado como hash. Com dinheiro na conta, inclusive reservado, recusa. Lançamentos
+     * ficam, sem nome; a chave Pix sai.
      */
     public static function excluir($param): array
     {
         $id = self::usuario($param);
         self::comSenha($param, function (PDO $c) use ($id): void {
+            if (array_sum(Carteira::saldo($c, $id)) > 0) {
+                throw new BusinessException('Sua conta tem saldo ou saque em andamento. Saque tudo e espere a conclusão antes de excluir.');
+            }
+            SiteBanco::rodar($c, 'UPDATE saque SET chave_pix = NULL WHERE usuario_id = ?', [$id]);
             $email = (string) SiteBanco::rodar($c, 'SELECT email FROM usuario WHERE usuario_id = ?', [$id])->fetchColumn();
             SiteBanco::rodar(
                 $c,
@@ -349,21 +360,31 @@ class SiteContaRestService
     /**
      * Roda $fn com a conta travada, a sessão conferida e a senha atual certa, tudo na mesma transação.
      *
+     * @template T
      * @param array<mixed> $param
-     * @param callable(PDO): void $fn
+     * @param callable(PDO): T $fn
+     * @return T
      */
-    private static function comSenha(array $param, callable $fn): void
+    public static function comSenha(array $param, callable $fn)
     {
         $id = self::usuario($param);
         SiteLimite::consumir('senha', (string) $id, 5, self::QUARTO_DE_HORA);
-        SiteBanco::transacao(function (PDO $c) use ($param, $id, $fn): void {
-            $conta = SiteToken::travarSessao($c, $param['_site']);
-            if (!password_verify(self::texto($param, 'senha'), $conta['senha_hash'])) {
-                throw new BusinessException('Senha incorreta.');
+        $certa = false;
+        try {
+            return SiteBanco::transacao(function (PDO $c) use ($param, $fn, &$certa) {
+                $conta = SiteToken::travarSessao($c, $param['_site']);
+                if (!password_verify(self::texto($param, 'senha'), $conta['senha_hash'])) {
+                    throw new BusinessException('Senha incorreta.');
+                }
+                $certa = true;
+                return $fn($c);
+            });
+        } finally {
+            // Fora da transação: senha certa zera a contagem mesmo quando a operação é recusada por outro motivo.
+            if ($certa) {
+                SiteBanco::transacao(fn (PDO $c) => SiteLimite::zerar($c, 'senha', (string) $id));
             }
-            SiteLimite::zerar($c, 'senha', (string) $id);
-            $fn($c);
-        });
+        }
     }
 
     /** @param array<mixed> $param */
