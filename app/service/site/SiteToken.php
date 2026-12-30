@@ -115,7 +115,7 @@ class SiteToken
         });
     }
 
-    /** Encerra as sessões da pessoa, menos a família em `$manter`. Pede a conta travada, senão uma renovação em curso escapa. */
+    /** Encerra as sessões da pessoa e os avisos nos aparelhos delas, menos a família em `$manter`. Pede a conta travada, senão uma renovação em curso escapa. */
     public static function revogarTodos(PDO $c, int $usuarioId, ?string $manter = null): void
     {
         SiteBanco::rodar(
@@ -123,11 +123,13 @@ class SiteToken
             'UPDATE token SET revogado_em = now() WHERE usuario_id = ? AND revogado_em IS NULL AND familia IS DISTINCT FROM ?::uuid',
             [$usuarioId, $manter]
         );
+        SiteBanco::rodar($c, 'DELETE FROM push_inscricao WHERE usuario_id = ? AND familia IS DISTINCT FROM ?::uuid', [$usuarioId, $manter]);
     }
 
     private static function revogarFamilia(PDO $c, string $familia): void
     {
         SiteBanco::rodar($c, 'UPDATE token SET revogado_em = now() WHERE familia = ? AND revogado_em IS NULL', [$familia]);
+        SiteBanco::rodar($c, 'DELETE FROM push_inscricao WHERE familia = ?', [$familia]);
     }
 
     /** @return array{acesso: string, refresh: string} */

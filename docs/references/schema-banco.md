@@ -425,6 +425,9 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   `teste` em 2026-12-29. **Reverter**, só enquanto não houver conta com operação financeira: `DROP TABLE site.pausa_excluida, site.auditoria,
   site.tentativa, site.codigo_email, site.token, site.usuario;
   DROP FUNCTION site.liberar_cadastro_abandonado;`.
+- `app/migrations/2026-12-30_site_notificacao.sql` — avisos do site: `site.push_inscricao` (uma por sessão, com os tipos ligados no
+  aparelho) e `site.notificacao` (o que foi avisado). Rodar depois das três anteriores. Idempotente. **Falta aplicar** em
+  `applications` e `teste`. **Reverter**: `DROP TABLE site.push_inscricao, site.notificacao;`, depois de voltar o código.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

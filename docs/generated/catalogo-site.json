@@ -18,5 +18,12 @@
         "pausar": "sessao",
         "exportar": "sessao",
         "excluir": "sessao"
+    },
+    "SiteNotificacaoRestService": {
+        "preferencias": "sessao",
+        "inscrever": "sessao",
+        "cancelar": "sessao",
+        "lista": "sessao",
+        "marcarLida": "sessao"
     }
 }

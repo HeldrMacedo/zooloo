@@ -30,5 +30,12 @@ class SiteEndpoints
             'exportar' => self::SESSAO,
             'excluir' => self::SESSAO,
         ],
+        'SiteNotificacaoRestService' => [
+            'preferencias' => self::SESSAO,
+            'inscrever' => self::SESSAO,
+            'cancelar' => self::SESSAO,
+            'lista' => self::SESSAO,
+            'marcarLida' => self::SESSAO,
+        ],
     ];
 }

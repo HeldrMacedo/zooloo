@@ -33,7 +33,7 @@ class ScNavegador
             $this->cookie = $valor;
         };
         $inicio = hrtime(true);
-        [$http, $corpo] = SitePorta::atender(['class' => 'SiteContaRestService', 'method' => $metodo] + $dados);
+        [$http, $corpo] = SitePorta::atender(['method' => $metodo] + $dados + ['class' => 'SiteContaRestService']);
         $this->ms = (hrtime(true) - $inicio) / 1e6;
         SiteEmail::enviarPendentes(); // como site.php, depois da resposta
         $resposta = json_decode($corpo, true)['data'];
@@ -478,7 +478,7 @@ test('sessão: o corpo não escolhe a pessoa, e cada um só vê o que é seu', f
         assertSameValue(['Pessoa de Teste', '11987654321'], array_values(array_intersect_key($a->ok('me'), ['nome' => 1, 'telefone' => 1])));
 
         $dados = $b->ok('exportar', $forjado);
-        assertSameValue(['conta', 'sessoes', 'historico'], array_keys($dados));
+        assertSameValue(['conta', 'sessoes', 'avisos_ligados', 'avisos', 'historico'], array_keys($dados));
         assertSameValue(['sc_dois', 'Nome Novo'], [$dados['conta']['login'], $dados['conta']['nome']]);
         $texto = json_encode($dados);
         foreach (['sc_um', 'senha_hash', 'hash'] as $proibido) {
@@ -493,7 +493,7 @@ test('sessão: o corpo não escolhe a pessoa, e cada um só vê o que é seu', f
         assertSameValue([], array_values(array_diff($colunas, $fora, array_keys($dados['conta']))));
         // Tabela nova ligada à pessoa também.
         $tabelas = fx_pdo()->query("SELECT table_name FROM information_schema.columns WHERE table_schema = 'site' AND column_name = 'usuario_id' ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN);
-        assertSameValue(['auditoria', 'codigo_email', 'token', 'usuario'], $tabelas, 'tabela nova: incluir em exportar() e excluir()');
+        assertSameValue(['auditoria', 'codigo_email', 'notificacao', 'push_inscricao', 'token', 'usuario'], $tabelas, 'tabela nova: incluir em exportar() e excluir()');
     });
 });
 
