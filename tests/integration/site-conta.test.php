@@ -67,6 +67,11 @@ function sc_limpar(): void
 {
     $pdo = fx_pdo();
     $ids = "SELECT usuario_id FROM site.usuario WHERE email LIKE '%@sc.teste' OR (excluido_em IS NOT NULL AND nome = 'Conta excluída')";
+    $pdo->exec("UPDATE site.deposito_pagamento SET lancamento_id = NULL WHERE deposito_id IN (SELECT deposito_id FROM site.deposito WHERE usuario_id IN ({$ids}))");
+    $pdo->exec("DELETE FROM site.deposito_pagamento WHERE deposito_id IN (SELECT deposito_id FROM site.deposito WHERE usuario_id IN ({$ids}))");
+    foreach (['deposito', 'saque', 'carteira_lancamento', 'carteira'] as $tabela) {
+        $pdo->exec("DELETE FROM site.{$tabela} WHERE usuario_id IN ({$ids})");
+    }
     $pdo->exec("DELETE FROM site.auditoria WHERE usuario_id IN ({$ids}) OR usuario_id IS NULL");
     $pdo->exec("DELETE FROM site.usuario WHERE usuario_id IN ({$ids})");
     $pdo->exec('DELETE FROM site.tentativa');
@@ -478,7 +483,7 @@ test('sessão: o corpo não escolhe a pessoa, e cada um só vê o que é seu', f
         assertSameValue(['Pessoa de Teste', '11987654321'], array_values(array_intersect_key($a->ok('me'), ['nome' => 1, 'telefone' => 1])));
 
         $dados = $b->ok('exportar', $forjado);
-        assertSameValue(['conta', 'sessoes', 'avisos_ligados', 'avisos', 'historico'], array_keys($dados));
+        assertSameValue(['conta', 'sessoes', 'avisos_ligados', 'avisos', 'carteira', 'lancamentos', 'depositos', 'saques', 'historico'], array_keys($dados));
         assertSameValue(['sc_dois', 'Nome Novo'], [$dados['conta']['login'], $dados['conta']['nome']]);
         $texto = json_encode($dados);
         foreach (['sc_um', 'senha_hash', 'hash'] as $proibido) {
@@ -493,7 +498,7 @@ test('sessão: o corpo não escolhe a pessoa, e cada um só vê o que é seu', f
         assertSameValue([], array_values(array_diff($colunas, $fora, array_keys($dados['conta']))));
         // Tabela nova ligada à pessoa também.
         $tabelas = fx_pdo()->query("SELECT table_name FROM information_schema.columns WHERE table_schema = 'site' AND column_name = 'usuario_id' ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN);
-        assertSameValue(['auditoria', 'codigo_email', 'notificacao', 'push_inscricao', 'token', 'usuario'], $tabelas, 'tabela nova: incluir em exportar() e excluir()');
+        assertSameValue(['auditoria', 'carteira', 'carteira_lancamento', 'codigo_email', 'deposito', 'notificacao', 'push_inscricao', 'saque', 'token', 'usuario'], $tabelas, 'tabela nova: incluir em exportar() e excluir()');
     });
 });
 
@@ -501,7 +506,7 @@ test('conta: pausa não encurta, barra aposta e mantém a consulta', function ()
     sc_com_site(function () {
         $n = sc_conta('sc_pausa');
         $liberada = fn () => SiteBanco::transacao(fn (PDO $c) => SiteConta::exigirLiberada($c, sc_id('sc_pausa')));
-        assertThrows($liberada, 'verificação de identidade');
+        $liberada(); // sem verificação de CPF, por decisão do responsável
         sc_sql('sc_pausa', "verificacao = 'recusada'");
         assertThrows($liberada, 'verificação de identidade');
         sc_sql('sc_pausa', "verificacao = 'aprovada'");

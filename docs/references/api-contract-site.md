@@ -56,8 +56,8 @@ tempo indeterminado).
 | `atualizar` | Sim | `nome`, `telefone` | Perfil |
 | `trocarSenha` | Sim | `senha` (atual), `nova` | `trocada: true`; encerra as outras sessões |
 | `pausar` | Sim | `periodo`: `1`, `7`, `30`, `90`, `180` ou `indeterminada` (texto) | Perfil. Nunca encurta uma pausa em curso |
-| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `historico` |
-| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
+| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `historico` |
+| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais e as chaves Pix, e guarda os lançamentos sem nome. Com saldo ou saque em andamento, 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
 
 Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos, até 20 tentativas por
 conta em 24 horas, somando reenvios e endereços. Cadastro não confirmado libera o e-mail em 15 minutos e o usuário em 24
@@ -72,8 +72,37 @@ Com o site fechado, `cadastrar` responde 422; as contas existentes continuam ent
 | Cadastrar, reenviar, recuperar | endereço | 10 por hora |
 | Senha atual errada | conta | 5 em 15 minutos |
 | Exportar | conta | 5 por hora |
+| Depositar | conta | 20 por hora |
+| Consultar depósito em aberto | conta | 60 em 15 minutos |
 
-Depósito e aposta passam por `SiteConta::exigirLiberada`: site aberto, e-mail confirmado, identidade aprovada e sem pausa. Extrato e saque, não.
+Depósito e aposta passam por `SiteConta::exigirLiberada`: site aberto, e-mail confirmado, sem pausa nem bloqueio e identidade
+não recusada. A aprovação da identidade não é exigida, por decisão do responsável em 2026-12-30. Extrato e saque não passam por ela.
+
+## Carteira (`SiteCarteiraRestService`)
+
+Todos exigem sessão e só mostram o que é da própria pessoa. Valores em centavos inteiros. Decisões em
+[ADR-005](../design-docs/adr/ADR-005-carteira-do-site.md).
+
+| Método | Envia | Resposta |
+|---|---|---|
+| `saldo` | | `disponivel_centavos`, `reservado_centavos`; `deposito`: `bloqueio` (motivo, ou nulo), `minimo_centavos`, `maximo_centavos` (o que resta hoje); `saque`: `minimo_centavos`, `maximo_centavos` (o máximo sacável agora), `prazo_dias_uteis` |
+| `extrato` | `tipo`, `situacao`, `de`, `ate` (`AAAA-MM-DD`), `depois` (todos opcionais) | `itens` (20 por página) e `proxima`, a enviar em `depois`; nula no fim |
+| `depositar` | `valor_centavos`, `chave` | Operação, com `url` do Checkout |
+| `sacar` | `valor_centavos`, `tipo_chave` (`cpf`, `email`, `telefone`), `chave_pix`, `senha`, `chave` | Operação |
+| `consultarOperacao` | `tipo` (`deposito`, `saque`), `id`; na volta do Checkout, também `transaction_nsu` e `slug` | Operação |
+
+- `chave`: de 16 a 64 letras, números ou hífens, criada pelo site para cada pedido. Repetir devolve o pedido que já existe; com
+  outros dados, 422. É assim que o site repete depois de uma resposta perdida.
+- **Item do extrato:** `ref`, `tipo` (`deposito`, `saque`, `aposta`, `premio`, `estorno`), `valor_centavos` (negativo quando sai),
+  `situacao` (`pendente`, `concluido`, `recusado`, `vencido`, `estornado`: pagamento devolvido sem ter sido creditado), `criado_em`, `operacao` e `operacao_id` (nulos quando não há detalhe).
+  Depósito estornado depois de gasto é descontado dos créditos seguintes: um item `estorno` negativo por desconto, ligado ao depósito.
+- **Operação:** `id`, `tipo`, `valor_centavos`, `situacao` (as do extrato, mais `em_estorno`), `criado_em`,
+  `concluido_em`. Depósito traz `metodo` (`pix`, `credit_card`) e `url` (só enquanto dá para pagar). Saque traz `tipo_chave`, `destino`
+  mascarado, `prazo` (`AAAA-MM-DD`), `comprovante` e `motivo`.
+
+A volta do navegador e o aviso em `site-pix.php` (`POST` com `order_nsu`, `transaction_nsu`, `invoice_slug`) não têm assinatura: só
+dizem qual pagamento conferir. O crédito depende do `payment_check` da InfinitePay. `site-pix.php` responde 200 quando o pagamento
+está resolvido e 400 para pedir o reenvio.
 
 ## Avisos (`SiteNotificacaoRestService`)
 
