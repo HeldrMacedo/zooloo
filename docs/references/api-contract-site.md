@@ -31,7 +31,8 @@ Sem CORS: site e API ficam na mesma origem.
   `test`, sai sem `Secure`, porque o WebKit o recusa em `http://localhost`.
 - Entrar de novo no mesmo navegador encerra a sessão anterior dele.
 - `renovar` troca o refresh. Um refresh já trocado que volta derruba a sessão inteira, então o site precisa de uma renovação por
-  vez, inclusive entre abas.
+  vez, inclusive entre abas. Exceção: até 10 segundos depois da troca ele ainda vale, para quem recarregou a página antes de
+  receber o novo. Nesse caso sai outro refresh, e o que se perdeu é aposentado: só um fica vivo por sessão.
 - `entrar`, `confirmarEmail`, `renovar` e `sair` exigem `Origin` igual ao `Host` e, fora de `development` e `test`, em `https`.
 
 ## Conta (`SiteContaRestService`)
