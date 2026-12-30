@@ -56,7 +56,7 @@ tempo indeterminado).
 | `atualizar` | Sim | `nome`, `telefone` | Perfil |
 | `trocarSenha` | Sim | `senha` (atual), `nova` | `trocada: true`; encerra as outras sessões |
 | `pausar` | Sim | `periodo`: `1`, `7`, `30`, `90`, `180` ou `indeterminada` (texto) | Perfil. Nunca encurta uma pausa em curso |
-| `exportar` | Sim | | `conta`, `sessoes`, `historico` |
+| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `historico` |
 | `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
 
 Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos, até 20 tentativas por
@@ -74,6 +74,21 @@ Com o site fechado, `cadastrar` responde 422; as contas existentes continuam ent
 | Exportar | conta | 5 por hora |
 
 Depósito e aposta passam por `SiteConta::exigirLiberada`: site aberto, e-mail confirmado, identidade aprovada e sem pausa. Extrato e saque, não.
+
+## Avisos (`SiteNotificacaoRestService`)
+
+Todos exigem sessão. Tipos: `resultado`, `brinde` e `seguranca`. A escolha vale para a sessão deste aparelho e acaba com ela.
+**Situação** é `{ chave, tipos }`: a chave pública VAPID, nula quando o servidor não envia avisos, e os tipos ligados aqui.
+
+| Método | Envia | Resposta |
+|---|---|---|
+| `preferencias` | | Situação |
+| `inscrever` | `tipos` (um ou mais) e `inscricao`, o `PushSubscription.toJSON()` do navegador | Situação. A lista enviada substitui a anterior. 30 por hora, por conta |
+| `cancelar` | | Situação, sem tipos |
+| `lista` | | Os 50 mais recentes: `id`, `tipo`, `titulo`, `texto`, `destino` (caminho no site), `lida`, `criada_em` |
+| `marcarLida` | `id` (inteiro) | `lida: true`; aviso de outra pessoa responde 422 |
+
+O push leva `{ titulo, texto, destino }`, sem saldo nem valor. Quem envia é `EnvioPush::enviar`.
 
 ## Endpoint novo
 

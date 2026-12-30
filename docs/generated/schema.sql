@@ -6322,6 +6322,38 @@ CREATE TABLE site.mov_sorteio (
 
 
 --
+-- Name: notificacao; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.notificacao (
+    notificacao_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    tipo character varying(10) NOT NULL,
+    titulo character varying(80) NOT NULL,
+    texto character varying(200) NOT NULL,
+    destino character varying(200) NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    lida_em timestamp with time zone,
+    CONSTRAINT notificacao_destino_check CHECK (((destino)::text ~ '^/([^/\\]|$)'::text)),
+    CONSTRAINT notificacao_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['resultado'::character varying, 'brinde'::character varying, 'seguranca'::character varying])::text[])))
+);
+
+
+--
+-- Name: notificacao_notificacao_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.notificacao ALTER COLUMN notificacao_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.notificacao_notificacao_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: parametro; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -6339,6 +6371,39 @@ CREATE TABLE site.parametro (
 CREATE TABLE site.pausa_excluida (
     email_hash character(64) NOT NULL,
     pausado_ate timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: push_inscricao; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.push_inscricao (
+    inscricao_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    familia uuid NOT NULL,
+    endpoint character varying(1000) NOT NULL,
+    p256dh character varying(100) NOT NULL,
+    auth character varying(30) NOT NULL,
+    resultado boolean DEFAULT false NOT NULL,
+    brinde boolean DEFAULT false NOT NULL,
+    seguranca boolean DEFAULT false NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_site_push_inscricao_tipo CHECK ((resultado OR brinde OR seguranca))
+);
+
+
+--
+-- Name: push_inscricao_inscricao_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.push_inscricao ALTER COLUMN inscricao_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.push_inscricao_inscricao_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -7427,6 +7492,14 @@ ALTER TABLE ONLY site.mov_sorteio
 
 
 --
+-- Name: notificacao notificacao_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.notificacao
+    ADD CONSTRAINT notificacao_pkey PRIMARY KEY (notificacao_id);
+
+
+--
 -- Name: parametro parametro_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -7440,6 +7513,30 @@ ALTER TABLE ONLY site.parametro
 
 ALTER TABLE ONLY site.pausa_excluida
     ADD CONSTRAINT pausa_excluida_pkey PRIMARY KEY (email_hash, pausado_ate);
+
+
+--
+-- Name: push_inscricao push_inscricao_endpoint_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.push_inscricao
+    ADD CONSTRAINT push_inscricao_endpoint_key UNIQUE (endpoint);
+
+
+--
+-- Name: push_inscricao push_inscricao_familia_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.push_inscricao
+    ADD CONSTRAINT push_inscricao_familia_key UNIQUE (familia);
+
+
+--
+-- Name: push_inscricao push_inscricao_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.push_inscricao
+    ADD CONSTRAINT push_inscricao_pkey PRIMARY KEY (inscricao_id);
 
 
 --
@@ -8326,6 +8423,20 @@ CREATE UNIQUE INDEX uq_vendedor_mod_comissao ON public.cfg_vendedor_mod_comissao
 --
 
 CREATE INDEX idx_site_auditoria_usuario ON site.auditoria USING btree (usuario_id, criado_em);
+
+
+--
+-- Name: idx_site_notificacao_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_notificacao_usuario ON site.notificacao USING btree (usuario_id, notificacao_id);
+
+
+--
+-- Name: idx_site_push_inscricao_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_push_inscricao_usuario ON site.push_inscricao USING btree (usuario_id);
 
 
 --
@@ -9411,6 +9522,22 @@ ALTER TABLE ONLY site.mov_jb_sorteio
 
 ALTER TABLE ONLY site.mov_jb_sorteio
     ADD CONSTRAINT fk_site_mov_jb_sorteio_sorteio_id FOREIGN KEY (sorteio_id) REFERENCES site.mov_sorteio(sorteio_id) ON UPDATE CASCADE;
+
+
+--
+-- Name: notificacao notificacao_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.notificacao
+    ADD CONSTRAINT notificacao_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
+
+
+--
+-- Name: push_inscricao push_inscricao_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.push_inscricao
+    ADD CONSTRAINT push_inscricao_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
 
 
 --

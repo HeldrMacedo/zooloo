@@ -14,6 +14,8 @@
 | `SITE_JWT_SECRET` | não | Assina a sessão do site e os códigos de e-mail. **Segredo**, 32 caracteres ou mais, diferente de `APP_SEED`. Sem ela, conta e sessão respondem 500. Trocar o valor encerra todos os acessos de 15 minutos e invalida os códigos pendentes e as pausas guardadas de contas excluídas |
 | `SITE_EMAIL_REMETENTE`, `SITE_SMTP_HOST` | não | Remetente e servidor de e-mail do site. Sem eles, o cadastro grava a conta, mas o código não chega (`email_falhou` em `site.auditoria`) |
 | `SITE_SMTP_PORT`, `SITE_SMTP_USER`, `SITE_SMTP_PASS` | não | Porta (padrão 587) e acesso ao SMTP. Com usuário, TLS é obrigatório. A senha é **segredo** |
+| `SITE_VAPID_PUBLICA`, `SITE_VAPID_PRIVADA` | não | Par de chaves dos avisos por push. A privada é **segredo**. Sem as três variáveis, o site esconde os avisos. Trocar o par invalida todas as inscrições |
+| `SITE_VAPID_CONTATO` | não | `mailto:` ou endereço `https` de quem opera o site; os serviços de push o usam para avisar de problema |
 | `INFINITEPAY_HANDLE` | não | InfiniteTag da banca, sem `$`. Sem ela, ou sem a URL pública, o Pix não aparece no app |
 | `INFINITEPAY_API_KEY` | não | Opcional. Chave `inchk_...` da InfinitePay. **Segredo**: só no servidor. Sem ela o link é criado só com o handle, mas não expira na InfinitePay nem é de pagamento único |
 | `INFINITEPAY_URL_PUBLICA` | não | Endereço HTTPS deste backend, sem `pix.php`. A InfinitePay avisa em `<url>/pix.php` |
@@ -68,6 +70,11 @@ containers. Contrato: [api-contract-site.md](../references/api-contract-site.md)
 Em desenvolvimento, uma caixa de teste local recebe os códigos, sem enviar nada para fora:
 `docker run --rm --name site-email --network <rede do compose> -p 127.0.0.1:8025:8025 axllent/mailpit`, com
 `SITE_SMTP_HOST=site-email`, `SITE_SMTP_PORT=1025` e qualquer remetente. As mensagens aparecem em `http://localhost:8025`.
+
+**Avisos por push.** Gerar um par por ambiente e copiar para o `.env`:
+`php -r 'require "vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createVapidKeys());'`. Depois de recriar os containers e
+ligar "Segurança da conta" em Conta › Avisos, `php scripts/enviar-push-teste.php <usuário>` envia um aviso de teste. O servidor
+precisa de saída HTTPS para os serviços de push da lista de `EnvioPush` ([ADR-004](adr/ADR-004-push-do-site.md)).
 
 O limite de tentativas usa `REMOTE_ADDR`. Com proxy na frente do servidor, todas as pessoas teriam o mesmo endereço: antes de
 publicar assim, incluir em `SiteLimite::endereco()` a lista explícita de proxies aceitos.

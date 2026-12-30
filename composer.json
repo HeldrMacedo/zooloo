@@ -37,12 +37,17 @@
     "pablodalloglio/fpdf": "dev-master",
     "pablodalloglio/phprtflite": "dev-master",
     "spomky-labs/otphp": "^11.0",
-    "jfcherng/php-diff": "^6.16"
+    "jfcherng/php-diff": "^6.16",
+    "minishlink/web-push": "^11.0",
+    "guzzlehttp/guzzle": "^7.9"
   },
   "config": {
     "process-timeout": 0,
     "preferred-install": {
       "*": "dist"
+    },
+    "allow-plugins": {
+      "php-http/discovery": false
     }
   }
 }

@@ -241,6 +241,8 @@ class SiteContaRestService
                        FROM usuario WHERE usuario_id = ?'
                 )[0],
                 'sessoes' => $todas('SELECT aparelho, criado_em, expira_em, trocado_em, revogado_em FROM token WHERE usuario_id = ? ORDER BY token_id'),
+                'avisos_ligados' => $todas('SELECT endpoint, resultado, brinde, seguranca, criado_em FROM push_inscricao WHERE usuario_id = ? ORDER BY inscricao_id'),
+                'avisos' => $todas('SELECT tipo, titulo, texto, criado_em, lida_em FROM notificacao WHERE usuario_id = ? ORDER BY notificacao_id'),
                 'historico' => $todas('SELECT evento, detalhe, endereco, criado_em FROM auditoria WHERE usuario_id = ? ORDER BY auditoria_id'),
             ];
         });
@@ -268,8 +270,9 @@ class SiteContaRestService
                   WHERE usuario_id = ?",
                 ["-{$id}", "excluida-{$id}@invalid", $id] // o hífen não é aceito em login: não colide
             );
-            SiteBanco::rodar($c, 'DELETE FROM token WHERE usuario_id = ?', [$id]);
-            SiteBanco::rodar($c, 'DELETE FROM codigo_email WHERE usuario_id = ?', [$id]);
+            foreach (['push_inscricao', 'notificacao', 'token', 'codigo_email'] as $tabela) {
+                SiteBanco::rodar($c, "DELETE FROM {$tabela} WHERE usuario_id = ?", [$id]);
+            }
             SiteAuditoria::registrar($c, $id, 'excluiu_conta');
         });
         SiteCookie::apagar();

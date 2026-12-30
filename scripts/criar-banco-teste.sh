@@ -13,4 +13,5 @@ psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/tests/integration/seed.sql"
 # schema.sql não traz papéis nem permissões; as migrations do site são idempotentes.
 psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2026-12-29_site_servico.sql"
 psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2026-12-30_site_conta.sql"
+psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2026-12-30_site_notificacao.sql"
 echo 'banco teste criado'
