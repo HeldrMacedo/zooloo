@@ -9,8 +9,26 @@ class SiteEndpoints
 {
     /** Dispensa sessão. Qualquer outro valor exige. */
     public const PUBLICO = 'publico';
+    public const SESSAO = 'sessao';
 
     public const MAPA = [
         'SiteStatusRestService' => ['info' => self::PUBLICO],
+        'SiteContaRestService' => [
+            'cadastrar' => self::PUBLICO,
+            'confirmarEmail' => self::PUBLICO,
+            'reenviarCodigo' => self::PUBLICO,
+            'entrar' => self::PUBLICO,
+            'renovar' => self::PUBLICO,
+            'sair' => self::PUBLICO,
+            'recuperarSenha' => self::PUBLICO,
+            'redefinirSenha' => self::PUBLICO,
+            'sairDeTodos' => self::SESSAO,
+            'me' => self::SESSAO,
+            'atualizar' => self::SESSAO,
+            'trocarSenha' => self::SESSAO,
+            'pausar' => self::SESSAO,
+            'exportar' => self::SESSAO,
+            'excluir' => self::SESSAO,
+        ],
     ];
 }

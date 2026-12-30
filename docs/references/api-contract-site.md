@@ -9,9 +9,10 @@ Sem CORS: site e API ficam na mesma origem.
 
 | HTTP | Quando | `data` |
 |---|---|---|
-| 401 | Endpoint exige sessão | Mensagem para a pessoa |
+| 401 | Sem sessão, sessão encerrada ou chamada de outra origem | Mensagem para a pessoa |
 | 403 | Classe ou método fora de `SiteEndpoints::MAPA` | `Endpoint não permitido` |
 | 422 | Regra de negócio (`BusinessException`) | Mensagem para a pessoa |
+| 429 | Limite de tentativas | Mensagem para a pessoa |
 | 500 | Erro técnico | `Erro interno. Código: xxxxxxxx`; o detalhe fica no log do PHP, com o mesmo código |
 
 ## Endpoints
@@ -21,6 +22,56 @@ Sem CORS: site e API ficam na mesma origem.
 | `SiteStatusRestService::info` | Não | `hora` (ISO 8601, São Paulo), `versao_minima` (inteiro), `aberto` (booleano) |
 
 `aberto` e `versao_minima` vêm de `site.parametro` (`site_aberto`, `versao_minima`). O site nasce fechado.
+
+## Sessão
+
+- Acesso: JWT de 15 minutos em `Authorization: Bearer`, com segredo próprio (`SITE_JWT_SECRET`) e `aud = site`. Vem no corpo, em
+  `acesso`; o site o guarda só em memória. A cada chamada o servidor confere se a sessão ainda existe.
+- Refresh: 30 dias, no cookie `site_refresh` (`HttpOnly; Secure; SameSite=Strict`), nunca no corpo. Com `APP_ENV` `development` ou
+  `test`, sai sem `Secure`, porque o WebKit o recusa em `http://localhost`.
+- Entrar de novo no mesmo navegador encerra a sessão anterior dele.
+- `renovar` troca o refresh. Um refresh já trocado que volta derruba a sessão inteira, então o site precisa de uma renovação por
+  vez, inclusive entre abas.
+- `entrar`, `confirmarEmail`, `renovar` e `sair` exigem `Origin` igual ao `Host` e, fora de `development` e `test`, em `https`.
+
+## Conta (`SiteContaRestService`)
+
+**Sessão** (em "Resposta") é `{ acesso, usuario, expira_em_segundos }`; `usuario` é o **perfil**: `login`, `email`, `nome`, `telefone`,
+`nascimento`, `verificacao` (`pendente`, `aprovada`, `recusada`), `pausada` (booleano ou nulo) e `pausada_ate` (nulo na pausa por
+tempo indeterminado).
+
+| Método | Sessão | Envia | Resposta |
+|---|---|---|---|
+| `cadastrar` | Não | `nome`, `email`, `telefone` (opcional), `login`, `nascimento` (`AAAA-MM-DD`), `senha`, `aceite: true` | `login` e `email` mascarado; o código vai por e-mail |
+| `confirmarEmail` | Não | `login`, `codigo` | Sessão |
+| `reenviarCodigo` | Não | `login` | `enviado: true`, sempre |
+| `entrar` | Não | `login`, `senha` | Sessão; ou `{ confirmar: true, login, email }` se falta confirmar o e-mail |
+| `renovar` | Cookie | | Sessão, sem `usuario` |
+| `sair` | Cookie | | `saiu: true` |
+| `recuperarSenha` | Não | `email` | `enviado: true`, igual com ou sem conta |
+| `redefinirSenha` | Não | `email`, `codigo`, `senha` | `trocada: true`; encerra todas as sessões |
+| `sairDeTodos` | Sim | | `saiu: true` |
+| `me` | Sim | | Perfil |
+| `atualizar` | Sim | `nome`, `telefone` | Perfil |
+| `trocarSenha` | Sim | `senha` (atual), `nova` | `trocada: true`; encerra as outras sessões |
+| `pausar` | Sim | `periodo`: `1`, `7`, `30`, `90`, `180` ou `indeterminada` (texto) | Perfil. Nunca encurta uma pausa em curso |
+| `exportar` | Sim | | `conta`, `sessoes`, `historico` |
+| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
+
+Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos. Cadastro sem confirmação por 24 horas
+libera o usuário e o e-mail. O e-mail sai depois da resposta: ela não informa se o envio falhou.
+
+Com o site fechado, `cadastrar` responde 422; as contas existentes continuam entrando, para consultar e sacar.
+
+| Limite | Por | Máximo |
+|---|---|---|
+| Entrada | conta e endereço; conta; endereço | 5; 30; 50 em 15 minutos; entrar zera os dois primeiros |
+| Conferir código | endereço | 30 em 15 minutos |
+| Cadastrar, reenviar, recuperar | endereço | 10 por hora |
+| Senha atual errada | conta | 5 em 15 minutos |
+| Exportar | conta | 5 por hora |
+
+Depósito e aposta passam por `SiteConta::exigirLiberada`: site aberto, e-mail confirmado, identidade aprovada e sem pausa. Extrato e saque, não.
 
 ## Endpoint novo
 

@@ -21,12 +21,12 @@ class SitePortaFalso
 function sp_atender(string $metodo, array $extra = []): array
 {
     $publico = SiteEndpoints::PUBLICO;
-    $mapa = ['SitePortaFalso' => ['eco' => $publico, 'recusa' => $publico, 'quebra' => $publico, 'binario' => $publico, 'privado' => 'sessao']];
+    $mapa = ['SitePortaFalso' => ['eco' => $publico, 'recusa' => $publico, 'quebra' => $publico, 'binario' => $publico, 'privado' => SiteEndpoints::SESSAO]];
     [$http, $corpo] = SitePorta::atender(['class' => 'SitePortaFalso', 'method' => $metodo] + $extra, $mapa);
     return [$http, json_decode($corpo, true)];
 }
 
-/** Roda $fn com um login descartável que herda o papel do site: a senha real não entra no teste. */
+/** Roda $fn($senha) com um login descartável que herda o papel do site: a senha real não entra no teste. */
 function sp_com_login(callable $fn): void
 {
     $pdo = fx_pdo();

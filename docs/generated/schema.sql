@@ -3622,6 +3622,22 @@ CREATE FUNCTION site.func_trg_mv_sorteio_regular() RETURNS trigger
     $$;
 
 
+--
+-- Name: liberar_cadastro_abandonado(text, text); Type: FUNCTION; Schema: site; Owner: -
+--
+
+CREATE FUNCTION site.liberar_cadastro_abandonado(p_login text, p_email text) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+    DELETE FROM site.usuario u
+     WHERE (lower(login) = lower(p_login) OR lower(email) = lower(p_email))
+       AND confirmado_em IS NULL AND bloqueado_em IS NULL AND verificacao = 'pendente' AND criado_em < now() - interval '1 day'
+       -- O papel do site poderia limpar confirmado_em; a auditoria ele não altera.
+       AND NOT EXISTS (SELECT 1 FROM site.auditoria a WHERE a.usuario_id = u.usuario_id AND a.evento = 'confirmou_email')
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -6043,6 +6059,49 @@ CREATE VIEW public.vw_vendajb AS
 
 
 --
+-- Name: auditoria; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.auditoria (
+    auditoria_id bigint NOT NULL,
+    usuario_id integer,
+    evento character varying(40) NOT NULL,
+    detalhe character varying(200),
+    endereco character varying(45),
+    criado_em timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: auditoria_auditoria_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.auditoria ALTER COLUMN auditoria_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.auditoria_auditoria_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: codigo_email; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.codigo_email (
+    usuario_id integer NOT NULL,
+    finalidade character varying(10) NOT NULL,
+    hash character(64) NOT NULL,
+    tentativas smallint DEFAULT 0 NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    expira_em timestamp with time zone NOT NULL,
+    CONSTRAINT codigo_email_finalidade_check CHECK (((finalidade)::text = ANY ((ARRAY['confirmar'::character varying, 'senha'::character varying])::text[])))
+);
+
+
+--
 -- Name: mov_jb; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -6268,6 +6327,99 @@ CREATE TABLE site.parametro (
     chave character varying(60) NOT NULL,
     valor text NOT NULL,
     atualizado_em timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: pausa_excluida; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.pausa_excluida (
+    email_hash character(64) NOT NULL,
+    pausado_ate timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: tentativa; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.tentativa (
+    chave character(64) NOT NULL,
+    contagem integer NOT NULL,
+    expira_em timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: token; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.token (
+    token_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    familia uuid NOT NULL,
+    hash character(64) NOT NULL,
+    aparelho character varying(200),
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    expira_em timestamp with time zone NOT NULL,
+    trocado_em timestamp with time zone,
+    revogado_em timestamp with time zone
+);
+
+
+--
+-- Name: token_token_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.token ALTER COLUMN token_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.token_token_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: usuario; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.usuario (
+    usuario_id integer NOT NULL,
+    login character varying(20) NOT NULL,
+    email character varying(254) NOT NULL,
+    nome character varying(100) NOT NULL,
+    telefone character varying(11),
+    nascimento date,
+    senha_hash character varying(255) NOT NULL,
+    aceite_em timestamp with time zone NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    confirmado_em timestamp with time zone,
+    pausado_ate timestamp with time zone,
+    bloqueado_em timestamp with time zone,
+    excluido_em timestamp with time zone,
+    cpf character(11),
+    verificacao character varying(10) DEFAULT 'pendente'::character varying NOT NULL,
+    verificacao_referencia character varying(100),
+    verificado_em timestamp with time zone,
+    CONSTRAINT ck_site_usuario_nascimento CHECK (((nascimento IS NOT NULL) OR (excluido_em IS NOT NULL))),
+    CONSTRAINT ck_site_usuario_verificacao CHECK (((verificacao)::text = ANY ((ARRAY['pendente'::character varying, 'aprovada'::character varying, 'recusada'::character varying])::text[])))
+);
+
+
+--
+-- Name: usuario_usuario_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.usuario ALTER COLUMN usuario_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.usuario_usuario_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -7217,6 +7369,22 @@ ALTER TABLE ONLY public.mov_pix_cobranca
 
 
 --
+-- Name: auditoria auditoria_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.auditoria
+    ADD CONSTRAINT auditoria_pkey PRIMARY KEY (auditoria_id);
+
+
+--
+-- Name: codigo_email codigo_email_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.codigo_email
+    ADD CONSTRAINT codigo_email_pkey PRIMARY KEY (usuario_id, finalidade);
+
+
+--
 -- Name: mov_jb mov_jb_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -7262,6 +7430,46 @@ ALTER TABLE ONLY site.mov_sorteio
 
 ALTER TABLE ONLY site.parametro
     ADD CONSTRAINT parametro_pkey PRIMARY KEY (chave);
+
+
+--
+-- Name: pausa_excluida pausa_excluida_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.pausa_excluida
+    ADD CONSTRAINT pausa_excluida_pkey PRIMARY KEY (email_hash, pausado_ate);
+
+
+--
+-- Name: tentativa tentativa_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.tentativa
+    ADD CONSTRAINT tentativa_pkey PRIMARY KEY (chave);
+
+
+--
+-- Name: token token_hash_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.token
+    ADD CONSTRAINT token_hash_key UNIQUE (hash);
+
+
+--
+-- Name: token token_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.token
+    ADD CONSTRAINT token_pkey PRIMARY KEY (token_id);
+
+
+--
+-- Name: usuario usuario_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.usuario
+    ADD CONSTRAINT usuario_pkey PRIMARY KEY (usuario_id);
 
 
 --
@@ -8112,6 +8320,27 @@ CREATE UNIQUE INDEX uq_vendedor_mod_comissao ON public.cfg_vendedor_mod_comissao
 
 
 --
+-- Name: idx_site_auditoria_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_auditoria_usuario ON site.auditoria USING btree (usuario_id, criado_em);
+
+
+--
+-- Name: idx_site_token_familia; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_token_familia ON site.token USING btree (familia);
+
+
+--
+-- Name: idx_site_token_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_token_usuario ON site.token USING btree (usuario_id);
+
+
+--
 -- Name: mov_jb_sort_palpite_jb_id_idx; Type: INDEX; Schema: site; Owner: -
 --
 
@@ -8214,6 +8443,27 @@ CREATE INDEX mov_jb_vendedor_id_string_autorizacao_idx ON site.mov_jb USING btre
 --
 
 CREATE UNIQUE INDEX mov_sorteio_extracao_id_data_sorteio_idx ON site.mov_sorteio USING btree (extracao_id, data_sorteio) WHERE (situacao = 'A'::bpchar);
+
+
+--
+-- Name: uq_site_usuario_cpf; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_site_usuario_cpf ON site.usuario USING btree (cpf) WHERE (cpf IS NOT NULL);
+
+
+--
+-- Name: uq_site_usuario_email; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_site_usuario_email ON site.usuario USING btree (lower((email)::text));
+
+
+--
+-- Name: uq_site_usuario_login; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_site_usuario_login ON site.usuario USING btree (lower((login)::text));
 
 
 --
@@ -9114,6 +9364,14 @@ ALTER TABLE ONLY public.system_wiki_tag
 
 
 --
+-- Name: codigo_email codigo_email_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.codigo_email
+    ADD CONSTRAINT codigo_email_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
+
+
+--
 -- Name: mov_jb_sort_palpite fk_site_mov_jb_sort_palpite_jb_id; Type: FK CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -9151,6 +9409,14 @@ ALTER TABLE ONLY site.mov_jb_sorteio
 
 ALTER TABLE ONLY site.mov_jb_sorteio
     ADD CONSTRAINT fk_site_mov_jb_sorteio_sorteio_id FOREIGN KEY (sorteio_id) REFERENCES site.mov_sorteio(sorteio_id) ON UPDATE CASCADE;
+
+
+--
+-- Name: token token_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.token
+    ADD CONSTRAINT token_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
 
 
 --

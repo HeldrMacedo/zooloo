@@ -20,22 +20,32 @@ class SitePorta
         if ($acesso === null) {
             return self::erro(403, 'Endpoint não permitido');
         }
-        // A sessão do site entra no plano 04 do site-zooloo; até lá, só o que é público responde.
-        if ($acesso !== SiteEndpoints::PUBLICO) {
-            return self::erro(401, 'Entre na sua conta para continuar');
-        }
         unset($pedido['_site']); // identidade só vem do servidor
 
         try {
+            if ($acesso !== SiteEndpoints::PUBLICO) {
+                $pedido['_site'] = SiteToken::autenticar(self::bearer());
+                if ($pedido['_site'] === null) {
+                    return self::erro(401, 'Entre na sua conta para continuar');
+                }
+            }
             $dados = call_user_func([$classe, $metodo], $pedido);
             return [200, json_encode(['status' => 'success', 'data' => $dados], JSON_THROW_ON_ERROR)];
         } catch (BusinessException $e) {
-            return self::erro(422, $e->getMessage());
+            return self::erro($e->getCode() === 429 || $e->getCode() === 401 ? $e->getCode() : 422, $e->getMessage());
         } catch (Throwable $e) {
             $referencia = bin2hex(random_bytes(4));
-            error_log("site.php {$referencia} {$classe}::{$metodo} " . get_class($e) . ': ' . $e->getMessage());
+            error_log("site.php {$referencia} {$classe}::{$metodo} " . SiteAuditoria::resumir($e));
             return self::erro(500, "Erro interno. Código: {$referencia}");
         }
+    }
+
+    private static function bearer(): string
+    {
+        // O Apache não põe Authorization em $_SERVER; pela função, o nome vem como o navegador mandou.
+        $cabecalhos = function_exists('getallheaders') ? array_change_key_case(getallheaders()) : [];
+        $cabecalho = $_SERVER['HTTP_AUTHORIZATION'] ?? $cabecalhos['authorization'] ?? '';
+        return stripos($cabecalho, 'Bearer ') === 0 ? substr($cabecalho, 7) : '';
     }
 
     /** @return array{int, string} */

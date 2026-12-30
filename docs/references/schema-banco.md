@@ -417,6 +417,14 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   2026-12-29. `schema.sql` não traz papel nem permissão: banco restaurado dele precisa desta migration.
   **Reverter** as duas, só enquanto não houver aposta nem saldo no site: em cada banco, `DROP SCHEMA site CASCADE; DROP OWNED BY
   zooloo_site;`; depois do último, `DROP ROLE zooloo_site;`.
+- `app/migrations/2026-12-30_site_conta.sql` — conta do usuário final: `site.usuario`, `site.token` (refresh só com hash),
+  `site.codigo_email`, `site.tentativa` (limites), `site.auditoria`, `site.pausa_excluida` (hash
+  do e-mail de quem excluiu a conta durante a pausa) e a função `site.liberar_cadastro_abandonado`
+  (`SECURITY DEFINER`, única exclusão de conta ao alcance do site). O papel do site não grava `cpf`, `verificacao*` nem
+  `bloqueado_em`, e não altera a auditoria. Rodar depois das duas anteriores. Idempotente; aplicada em `applications` e
+  `teste` em 2026-12-29. **Reverter**, só enquanto não houver conta com operação financeira: `DROP TABLE site.pausa_excluida, site.auditoria,
+  site.tentativa, site.codigo_email, site.token, site.usuario;
+  DROP FUNCTION site.liberar_cadastro_abandonado;`.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

@@ -18,4 +18,20 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 [$http, $corpo] = SitePorta::atender((array) json_decode((string) file_get_contents('php://input'), true));
 http_response_code($http);
+
+// Entrega a resposta inteira antes de enviar e-mail. O gzip do Apache mudaria o tamanho anunciado.
+ignore_user_abort(true);
+if (function_exists('apache_setenv')) {
+    apache_setenv('no-gzip', '1');
+}
+header('Connection: close');
+header('Content-Length: ' . strlen($corpo));
 echo $corpo;
+while (ob_get_level() > 0) {
+    ob_end_flush();
+}
+flush();
+if (function_exists('fastcgi_finish_request')) {
+    fastcgi_finish_request();
+}
+SiteEmail::enviarPendentes();

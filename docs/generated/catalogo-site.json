@@ -1,5 +1,22 @@
 {
     "SiteStatusRestService": {
         "info": "publico"
+    },
+    "SiteContaRestService": {
+        "cadastrar": "publico",
+        "confirmarEmail": "publico",
+        "reenviarCodigo": "publico",
+        "entrar": "publico",
+        "renovar": "publico",
+        "sair": "publico",
+        "recuperarSenha": "publico",
+        "redefinirSenha": "publico",
+        "sairDeTodos": "sessao",
+        "me": "sessao",
+        "atualizar": "sessao",
+        "trocarSenha": "sessao",
+        "pausar": "sessao",
+        "exportar": "sessao",
+        "excluir": "sessao"
     }
 }
