@@ -5,6 +5,7 @@ class SiteContaRestService
 {
     private const QUARTO_DE_HORA = 900;
     private const HORA = 3600;
+    private const DIA = 86400;
 
     public static function cadastrar($param): array
     {
@@ -43,6 +44,7 @@ class SiteContaRestService
         SiteToken::segredo(); // sem ele, a falha tem de ser a mesma com e sem conta
         $login = self::login($param);
         SiteLimite::consumir('codigo', SiteLimite::endereco(), 30, self::QUARTO_DE_HORA);
+        self::limitarCodigo(SiteCodigo::CONFIRMAR, $login);
         $sessao = SiteBanco::transacao(function (PDO $c) use ($param, $login): ?array {
             $u = SiteBanco::linha($c, 'SELECT usuario_id FROM usuario WHERE lower(login) = ? AND confirmado_em IS NULL AND bloqueado_em IS NULL FOR UPDATE', [$login]);
             if ($u === null || !SiteCodigo::usar($c, $u['usuario_id'], SiteCodigo::CONFIRMAR, self::codigo($param))) {
@@ -157,6 +159,7 @@ class SiteContaRestService
         $senha = SiteConta::senha($param['senha'] ?? null);
         SiteToken::segredo();
         SiteLimite::consumir('codigo', SiteLimite::endereco(), 30, self::QUARTO_DE_HORA);
+        self::limitarCodigo(SiteCodigo::SENHA, $email);
         $hash = password_hash($senha, PASSWORD_BCRYPT);
         $trocou = SiteBanco::transacao(function (PDO $c) use ($param, $email, $hash): bool {
             $u = SiteBanco::linha($c, 'SELECT usuario_id FROM usuario WHERE lower(email) = ? AND confirmado_em IS NOT NULL AND excluido_em IS NULL FOR UPDATE', [$email]);
@@ -167,6 +170,15 @@ class SiteContaRestService
             return true;
         });
         return $trocou ? ['trocada' => true] : throw self::codigoRecusado();
+    }
+
+    /**
+     * Por conta, de qualquer endereço: o reenvio zera as tentativas do código, não estas. Conta antes de procurar a
+     * pessoa, para a recusa ser igual com e sem conta. Quem abusa prende a recuperação por até um dia, não a entrada.
+     */
+    private static function limitarCodigo(string $finalidade, string $conta): void
+    {
+        SiteLimite::consumir("codigo-{$finalidade}", strtolower($conta), 20, self::DIA);
     }
 
     public static function me($param): array

@@ -500,6 +500,40 @@ test('conta: exclusão apaga os dados pessoais, encerra a sessão e libera usuá
     });
 });
 
+test('conta: reenviar o código e trocar de endereço não renovam as tentativas', function () {
+    sc_com_site(function () {
+        $n = sc_conta('sc_forca');
+        foreach (['sc_forca@sc.teste', 'sc_ninguem@sc.teste'] as $email) {
+            $troca = ['email' => $email, 'codigo' => '000000', 'senha' => 'outra-senha-boa-1'];
+            for ($i = 0; $i < 20; $i++) {
+                $n->recusa(422, 'ódigo', 'redefinirSenha', $troca, "10.1.0.{$i}");
+            }
+            $n->recusa(429, 'Muitas tentativas', 'redefinirSenha', $troca, '10.1.0.99'); // igual com e sem conta
+        }
+        $n->ok('cadastrar', sc_dados('sc_forca2'));
+        for ($i = 0; $i < 20; $i++) {
+            $n->recusa(422, 'ódigo', 'confirmarEmail', ['login' => 'sc_forca2', 'codigo' => '000000'], "10.1.1.{$i}");
+        }
+        $n->recusa(429, 'Muitas tentativas', 'confirmarEmail', ['login' => 'SC_forca2', 'codigo' => '000000'], '10.1.1.99');
+    });
+});
+
+test('conta: cadastro não confirmado não prende o e-mail de outra pessoa', function () {
+    sc_com_site(function () {
+        $n = new ScNavegador();
+        $n->ok('cadastrar', sc_dados('sc_intruso', ['email' => 'sc_dona@sc.teste']));
+        $n->recusa(422, 'já tem conta', 'cadastrar', sc_dados('sc_dona'));
+        sc_sql('sc_intruso', "criado_em = now() - interval '16 minutes'");
+        $n->recusa(422, 'já existe', 'cadastrar', sc_dados('sc_intruso', ['email' => 'sc_outra@sc.teste'])); // o usuário segue preso por 24 h
+        $n->ok('cadastrar', sc_dados('sc_dona'));
+        assertSameValue(0, (int) fx_pdo()->query("SELECT count(*) FROM site.usuario WHERE login = 'sc_intruso'")->fetchColumn());
+
+        sc_conta('sc_firme');
+        sc_sql('sc_firme', "criado_em = now() - interval '2 days'");
+        $n->recusa(422, 'já tem conta', 'cadastrar', sc_dados('sc_outro', ['email' => 'sc_firme@sc.teste'])); // confirmado nunca sai
+    });
+});
+
 test('conta: excluir a conta não encerra a pausa', function () {
     sc_com_site(function () {
         $n = sc_conta('sc_foge');

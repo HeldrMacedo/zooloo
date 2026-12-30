@@ -58,8 +58,9 @@ tempo indeterminado).
 | `exportar` | Sim | | `conta`, `sessoes`, `historico` |
 | `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
 
-Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos. Cadastro sem confirmação por 24 horas
-libera o usuário e o e-mail. O e-mail sai depois da resposta: ela não informa se o envio falhou.
+Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos, até 20 tentativas por
+conta em 24 horas, somando reenvios e endereços. Cadastro não confirmado libera o e-mail em 15 minutos e o usuário em 24
+horas. O e-mail sai depois da resposta: ela não informa se o envio falhou.
 
 Com o site fechado, `cadastrar` responde 422; as contas existentes continuam entrando, para consultar e sacar.
 

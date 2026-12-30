@@ -3631,8 +3631,10 @@ CREATE FUNCTION site.liberar_cadastro_abandonado(p_login text, p_email text) RET
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
     DELETE FROM site.usuario u
-     WHERE (lower(login) = lower(p_login) OR lower(email) = lower(p_email))
-       AND confirmado_em IS NULL AND bloqueado_em IS NULL AND verificacao = 'pendente' AND criado_em < now() - interval '1 day'
+     -- O e-mail sai assim que o código vence: quem cadastrou pode não ser a dona dele.
+     WHERE ((lower(login) = lower(p_login) AND criado_em < now() - interval '1 day')
+            OR (lower(email) = lower(p_email) AND criado_em < now() - interval '15 minutes'))
+       AND confirmado_em IS NULL AND bloqueado_em IS NULL AND verificacao = 'pendente'
        -- O papel do site poderia limpar confirmado_em; a auditoria ele não altera.
        AND NOT EXISTS (SELECT 1 FROM site.auditoria a WHERE a.usuario_id = u.usuario_id AND a.evento = 'confirmou_email')
 $$;
