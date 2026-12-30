@@ -80,7 +80,7 @@ exit($falhou ? 1 : 0);
 function arquivosDoEscopo(string $root): array
 {
     $arquivos = [];
-    foreach (['app/control', 'app/service/auth', 'app/service/jb', 'app/service/rest'] as $pasta) {
+    foreach (['app/control', 'app/service/auth', 'app/service/jb', 'app/service/rest', 'app/service/site'] as $pasta) {
         $itens = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/{$pasta}", FilesystemIterator::SKIP_DOTS));
         foreach ($itens as $item) {
             $arquivo = str_replace('\\', '/', substr($item->getPathname(), strlen($root) + 1));

@@ -83,4 +83,7 @@ return [
     'app/service/rest/BilheteRestService.php',
     'app/service/rest/ModalidadeRestService.php',
     'app/service/rest/VendedorRestService.php',
+    'app/service/site/SiteEndpoints.php',
+    'app/service/site/SitePorta.php',
+    'app/service/site/SiteStatusRestService.php',
 ];

@@ -24,6 +24,7 @@ Detalhes: [docs/design-docs/golden-principles.md](docs/design-docs/golden-princi
 | Glossário do negócio, tipos de jogo | [docs/product-specs/dominio.md](docs/product-specs/dominio.md) |
 | Paridade com o allsystem (backlog de telas) | [docs/references/comparativo-allsystem-zooloo.md](docs/references/comparativo-allsystem-zooloo.md) |
 | Contrato REST (classes, métodos, auth, envelope) | [docs/references/api-contract.md](docs/references/api-contract.md) |
+| Porta do site público (`site.php`, repo `../site-zooloo`) | [docs/references/api-contract-site.md](docs/references/api-contract-site.md) |
 | Tabelas, prefixos, triggers | [docs/references/schema-banco.md](docs/references/schema-banco.md); SQL completo em [docs/generated/schema.sql](docs/generated/schema.sql) |
 | Onde achar cada coisa no legado Java | [docs/references/legacy-allsystem.md](docs/references/legacy-allsystem.md) |
 | Binding de terminal/serial no login mobile | [docs/design-docs/terminal-binding.md](docs/design-docs/terminal-binding.md) |
@@ -82,6 +83,7 @@ Painel web: `http://localhost`. REST: `http://localhost/rest.php`.
 ## Repositórios relacionados
 
 - `../app-zooloo` — app mobile Expo (consumidor do contrato). Mapa: `../app-zooloo/AGENTS.md`.
+- `../site-zooloo` — site público (React). Consome `site.php`; o contrato e o schema `site` moram aqui.
 - `../jballsystem/allsystem` — legado Java. Só referência; não roda.
 - `/home/helder/Desenvolvimento/Adianti8.4` — tutor e framework 8.4 para consulta.
 

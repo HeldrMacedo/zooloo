@@ -10,4 +10,6 @@ raiz="$(cd "$(dirname "$0")/.." && pwd)"
 psql -v ON_ERROR_STOP=1 -q -d postgres -c 'CREATE DATABASE teste TEMPLATE template0'
 psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/docs/generated/schema.sql" > /dev/null
 psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/tests/integration/seed.sql"
+# schema.sql não traz papéis nem permissões; a migration do site é idempotente.
+psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2026-12-29_site_servico.sql"
 echo 'banco teste criado'
