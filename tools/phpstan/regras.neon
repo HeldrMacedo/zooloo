@@ -6,6 +6,7 @@ parameters:
     paths:
         - ../../app/service/jb
         - ../../app/service/rest
+        - ../../app/service/site
         - ../../app/lib/util/Dinheiro.php
         - ../../app/lib/util/ResultadoLancamento.php
         - ../../scripts

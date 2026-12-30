@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** Sobe o app em produção (servidor embutido, banco `teste`) com o ambiente dado e chama $fn($pedir). */
+/** Sobe o app em produção (servidor embutido, banco `teste`) com o ambiente dado e chama $fn($pedir, $porta). */
 function seg_com_servidor(array $env, callable $fn): void
 {
     $porta = random_int(20000, 40000);
@@ -26,7 +26,7 @@ function seg_com_servidor(array $env, callable $fn): void
     };
     try {
         for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $porta); $i++) usleep(100000);
-        $fn($pedir);
+        $fn($pedir, $porta);
     } finally {
         proc_terminate($proc);
         proc_close($proc);

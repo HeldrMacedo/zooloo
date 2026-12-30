@@ -9,6 +9,11 @@
 | `APP_SEED` | sim | Chave HMAC (`general.seed`). Sem ela o sistema não inicia |
 | `REST_KEY` | sim | Basic auth legado do `rest.php` (`general.rest_key`). Sem ela o sistema não inicia |
 | `CORS_ALLOWED_ORIGINS` | não | Origens web separadas por vírgula. Em produção, vazio = nenhuma e `*` é ignorado |
+| `SITE_DATABASE_PASS` | não | Senha do papel `zooloo_site`, usado só por `site.php`. **Segredo.** Sem ela, o site responde 500; painel e app não mudam |
+| `SITE_DATABASE_USER` | não | Troca o papel do site; padrão `zooloo_site`. Nunca usar o dono do banco |
+| `SITE_JWT_SECRET` | não | Assina a sessão do site e os códigos de e-mail. **Segredo**, 32 caracteres ou mais, diferente de `APP_SEED`. Sem ela, conta e sessão respondem 500. Trocar o valor encerra todos os acessos de 15 minutos e invalida os códigos pendentes e as pausas guardadas de contas excluídas |
+| `SITE_EMAIL_REMETENTE`, `SITE_SMTP_HOST` | não | Remetente e servidor de e-mail do site. Sem eles, o cadastro grava a conta, mas o código não chega (`email_falhou` em `site.auditoria`) |
+| `SITE_SMTP_PORT`, `SITE_SMTP_USER`, `SITE_SMTP_PASS` | não | Porta (padrão 587) e acesso ao SMTP. Com usuário, TLS é obrigatório. A senha é **segredo** |
 | `INFINITEPAY_HANDLE` | não | InfiniteTag da banca, sem `$`. Sem ela, ou sem a URL pública, o Pix não aparece no app |
 | `INFINITEPAY_API_KEY` | não | Opcional. Chave `inchk_...` da InfinitePay. **Segredo**: só no servidor. Sem ela o link é criado só com o handle, mas não expira na InfinitePay nem é de pagamento único |
 | `INFINITEPAY_URL_PUBLICA` | não | Endereço HTTPS deste backend, sem `pix.php`. A InfinitePay avisa em `<url>/pix.php` |
@@ -53,6 +58,19 @@ curl -s -H 'Cookie: PHPSESSID_template=sonda' 'https://zooloo.alwaysdata.net/ind
 
 Os logs de acesso anteriores à publicação podem conter identificadores de sessão. Depois de publicar, encerrar as sessões
 abertas do painel (apagar os arquivos de sessão do PHP; todos entram de novo).
+
+## Site público
+
+`site.php` entra no banco com o papel `zooloo_site`, criado sem senha pela migration. Definir a mesma senha
+(`openssl rand -hex 32`) em `SITE_DATABASE_PASS` e no banco, com `ALTER ROLE zooloo_site PASSWORD '...'`, e recriar os
+containers. Contrato: [api-contract-site.md](../references/api-contract-site.md).
+
+Em desenvolvimento, uma caixa de teste local recebe os códigos, sem enviar nada para fora:
+`docker run --rm --name site-email --network <rede do compose> -p 127.0.0.1:8025:8025 axllent/mailpit`, com
+`SITE_SMTP_HOST=site-email`, `SITE_SMTP_PORT=1025` e qualquer remetente. As mensagens aparecem em `http://localhost:8025`.
+
+O limite de tentativas usa `REMOTE_ADDR`. Com proxy na frente do servidor, todas as pessoas teriam o mesmo endereço: antes de
+publicar assim, incluir em `SiteLimite::endereco()` a lista explícita de proxies aceitos.
 
 ## Pix (InfinitePay)
 

@@ -48,6 +48,7 @@ app/
   migrations/        SQL versionado; lista e onde já foi aplicada em docs/references/schema-banco.md
   view/
 rest.php             roteador REST (Classe::metodo)
+site.php             porta do site público: allowlist, conexão (`site`) e schema próprios (service/site/)
 menu.xml             menu do painel — fonte da verdade da navegação (não copie para docs)
 tests/               harness próprio; *.test.php rodam no composer test
 tests/integration/   testes com Adianti real + banco `teste` (composer test:integration)
