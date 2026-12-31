@@ -26,6 +26,23 @@
         "sacar": "sessao",
         "consultarOperacao": "sessao"
     },
+    "SiteJogoRestService": {
+        "catalogo": "publico",
+        "sorteios": "publico",
+        "modalidades": "publico"
+    },
+    "SiteResultadoRestService": {
+        "recentes": "publico"
+    },
+    "SiteApostaRestService": {
+        "validar": "sessao",
+        "registrar": "sessao",
+        "porChave": "sessao",
+        "lista": "sessao",
+        "detalhe": "sessao",
+        "repetir": "sessao",
+        "cancelar": "sessao"
+    },
     "SiteNotificacaoRestService": {
         "preferencias": "sessao",
         "inscrever": "sessao",

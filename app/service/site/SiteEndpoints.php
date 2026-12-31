@@ -37,6 +37,21 @@ class SiteEndpoints
             'sacar' => self::SESSAO,
             'consultarOperacao' => self::SESSAO,
         ],
+        'SiteJogoRestService' => [
+            'catalogo' => self::PUBLICO,
+            'sorteios' => self::PUBLICO,
+            'modalidades' => self::PUBLICO,
+        ],
+        'SiteResultadoRestService' => ['recentes' => self::PUBLICO],
+        'SiteApostaRestService' => [
+            'validar' => self::SESSAO,
+            'registrar' => self::SESSAO,
+            'porChave' => self::SESSAO,
+            'lista' => self::SESSAO,
+            'detalhe' => self::SESSAO,
+            'repetir' => self::SESSAO,
+            'cancelar' => self::SESSAO,
+        ],
         'SiteNotificacaoRestService' => [
             'preferencias' => self::SESSAO,
             'inscrever' => self::SESSAO,

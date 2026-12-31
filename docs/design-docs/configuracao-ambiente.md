@@ -93,6 +93,14 @@ precisa de saída HTTPS para os serviços de push da lista de `EnvioPush` ([ADR-
 3. `UPDATE site.parametro SET valor = 'S' WHERE chave = 'deposito_aberto'`, com `site_aberto` também em `S`.
 4. Fazer um depósito real de R$ 10,00, um saque e o estorno.
 
+Para o site aceitar apostas:
+
+1. Criar no painel uma área só do site, com cotações, limites e extrações dela, e gravar o número em `aposta_area`.
+2. Agendar `php scripts/apurar-site.php` a cada minuto. Ele credita os prêmios e envia os avisos de resultado; sai com 1 se algum
+   sorteio falhar. Sorteio encerrado e não apurado aparece como pendência em `conferir-carteira.php`.
+3. Ligar cada loteria em `aposta_quininha`, `aposta_seninha` e `aposta_lotinha` (`S`). O Jogo do Bicho não tem parâmetro: só
+   aceita aposta com `APP_ENV=test`.
+
 | Parâmetro (`site.parametro`) | Padrão | O que limita |
 |---|---|---|
 | `deposito_minimo`, `deposito_maximo`, `deposito_dia` | 1000, 50000, 100000 | Depósito, em centavos; o último soma o dia, por pessoa |

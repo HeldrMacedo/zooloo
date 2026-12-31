@@ -69,6 +69,13 @@ function sc_limpar(): void
     $ids = "SELECT usuario_id FROM site.usuario WHERE email LIKE '%@sc.teste' OR (excluido_em IS NOT NULL AND nome = 'Conta excluída')";
     $pdo->exec("UPDATE site.deposito_pagamento SET lancamento_id = NULL WHERE deposito_id IN (SELECT deposito_id FROM site.deposito WHERE usuario_id IN ({$ids}))");
     $pdo->exec("DELETE FROM site.deposito_pagamento WHERE deposito_id IN (SELECT deposito_id FROM site.deposito WHERE usuario_id IN ({$ids}))");
+    $apostas = "SELECT jb_id FROM site.aposta_usuario WHERE usuario_id IN ({$ids})";
+    $lista = implode(',', $pdo->query($apostas)->fetchAll(PDO::FETCH_COLUMN)) ?: '0';
+    foreach (['aposta_premio', 'aposta_usuario'] as $tabela) {
+        $pdo->exec("DELETE FROM site.{$tabela} WHERE usuario_id IN ({$ids})");
+    }
+    $pdo->exec("DELETE FROM site.mov_jb WHERE jb_id IN ({$lista})");
+    $pdo->exec('DELETE FROM site.mov_sorteio s WHERE NOT EXISTS (SELECT 1 FROM site.mov_jb_sorteio js WHERE js.sorteio_id = s.sorteio_id)');
     foreach (['deposito', 'saque', 'carteira_lancamento', 'carteira'] as $tabela) {
         $pdo->exec("DELETE FROM site.{$tabela} WHERE usuario_id IN ({$ids})");
     }
@@ -483,7 +490,7 @@ test('sessão: o corpo não escolhe a pessoa, e cada um só vê o que é seu', f
         assertSameValue(['Pessoa de Teste', '11987654321'], array_values(array_intersect_key($a->ok('me'), ['nome' => 1, 'telefone' => 1])));
 
         $dados = $b->ok('exportar', $forjado);
-        assertSameValue(['conta', 'sessoes', 'avisos_ligados', 'avisos', 'carteira', 'lancamentos', 'depositos', 'saques', 'historico'], array_keys($dados));
+        assertSameValue(['conta', 'sessoes', 'avisos_ligados', 'avisos', 'carteira', 'lancamentos', 'depositos', 'saques', 'apostas', 'historico'], array_keys($dados));
         assertSameValue(['sc_dois', 'Nome Novo'], [$dados['conta']['login'], $dados['conta']['nome']]);
         $texto = json_encode($dados);
         foreach (['sc_um', 'senha_hash', 'hash'] as $proibido) {
@@ -498,7 +505,7 @@ test('sessão: o corpo não escolhe a pessoa, e cada um só vê o que é seu', f
         assertSameValue([], array_values(array_diff($colunas, $fora, array_keys($dados['conta']))));
         // Tabela nova ligada à pessoa também.
         $tabelas = fx_pdo()->query("SELECT table_name FROM information_schema.columns WHERE table_schema = 'site' AND column_name = 'usuario_id' ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN);
-        assertSameValue(['auditoria', 'carteira', 'carteira_lancamento', 'codigo_email', 'deposito', 'notificacao', 'push_inscricao', 'saque', 'token', 'usuario'], $tabelas, 'tabela nova: incluir em exportar() e excluir()');
+        assertSameValue(['aposta_premio', 'aposta_usuario', 'auditoria', 'carteira', 'carteira_lancamento', 'codigo_email', 'deposito', 'notificacao', 'push_inscricao', 'saque', 'token', 'usuario'], $tabelas, 'tabela nova: incluir em exportar() e excluir()');
     });
 });
 

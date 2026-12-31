@@ -11,6 +11,7 @@ const DINHEIRO_SEM_FLOAT = [
     'app/service/jb/PainelGestao.php',
     'app/resources/painel-gestao.php',
     'app/service/jb/ApostaValorCalculator.php',
+    'app/service/jb/ApostaRegras.php',
     'app/service/rest/BilheteRestService.php',
     'app/service/jb/Coleta.php',
     'app/service/jb/CaixaResumo.php',

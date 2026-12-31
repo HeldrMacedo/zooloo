@@ -75,6 +75,20 @@ class Carteira
         return $lancamento;
     }
 
+    /**
+     * Correção para menos de um lançamento de entrada: tira até `$centavos` do disponível, ligado ao original, e devolve quanto
+     * conseguiu. O que faltar é dívida, e quem chamou a registra.
+     */
+    public static function descontar(PDO $c, int $usuarioId, int $centavos, string $chave, int $estornaId): int
+    {
+        $desconto = min($centavos, self::travar($c, $usuarioId)['disponivel']);
+        if ($desconto > 0) {
+            self::mover($c, $usuarioId, -$desconto, 0);
+            self::inserir($c, $usuarioId, 'estorno', -$desconto, $chave, $estornaId);
+        }
+        return $desconto;
+    }
+
     /** @return array{disponivel: int, reservado: int} */
     public static function saldo(PDO $c, int $usuarioId): array
     {
@@ -116,8 +130,8 @@ class Carteira
     }
 
     /**
-     * Depósito estornado depois de gasto deixa dívida. Tudo o que entra no disponível a paga primeiro, da mais antiga para a
-     * mais nova. A carteira já está travada por quem chamou.
+     * Depósito estornado ou prêmio corrigido depois de gasto deixa dívida. Tudo o que entra no disponível a paga primeiro:
+     * depósitos e depois prêmios, da mais antiga para a mais nova. A carteira já está travada por quem chamou.
      */
     private static function descontarDivida(PDO $c, int $usuarioId): void
     {
@@ -130,18 +144,29 @@ class Carteira
             [$usuarioId]
         )->fetchAll(PDO::FETCH_ASSOC);
         foreach ($dividas as $d) {
-            $desconto = min((int) $d['falta'], self::saldo($c, $usuarioId)['disponivel']);
+            // O já retido só cresce: serve de número da parcela na chave.
+            $desconto = self::descontar($c, $usuarioId, (int) $d['falta'], "estorno:{$d['lancamento_id']}:{$d['retido_centavos']}", (int) $d['lancamento_id']);
             if ($desconto > 0) {
-                self::mover($c, $usuarioId, -$desconto, 0);
-                // O já retido só cresce: serve de número da parcela na chave.
-                self::inserir($c, $usuarioId, 'estorno', -$desconto, "estorno:{$d['lancamento_id']}:{$d['retido_centavos']}", (int) $d['lancamento_id']);
                 SiteBanco::rodar($c, 'UPDATE deposito_pagamento SET retido_centavos = retido_centavos + ? WHERE pagamento_id = ?', [$desconto, $d['pagamento_id']]);
+            }
+        }
+        $premios = SiteBanco::rodar(
+            $c,
+            'SELECT jb_sorteio_id, lancamento_id, versao, falta_centavos FROM aposta_premio WHERE usuario_id = ? AND falta_centavos > 0 ORDER BY jb_sorteio_id',
+            [$usuarioId]
+        )->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($premios as $p) {
+            // Dentro da mesma versão a falta só diminui: serve de número da parcela na chave.
+            $chave = "ajuste:{$p['jb_sorteio_id']}:{$p['versao']}:{$p['falta_centavos']}";
+            $desconto = self::descontar($c, $usuarioId, (int) $p['falta_centavos'], $chave, (int) $p['lancamento_id']);
+            if ($desconto > 0) {
+                SiteBanco::rodar($c, 'UPDATE aposta_premio SET falta_centavos = falta_centavos - ? WHERE jb_sorteio_id = ?', [$desconto, $p['jb_sorteio_id']]);
             }
         }
     }
 
     /** @return array{disponivel: int, reservado: int} */
-    private static function travar(PDO $c, int $usuarioId): array
+    public static function travar(PDO $c, int $usuarioId): array
     {
         SiteBanco::rodar($c, 'INSERT INTO carteira (usuario_id) VALUES (?) ON CONFLICT DO NOTHING', [$usuarioId]);
         SiteBanco::rodar($c, 'SELECT 1 FROM carteira WHERE usuario_id = ? FOR UPDATE', [$usuarioId]);

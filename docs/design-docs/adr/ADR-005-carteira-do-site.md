@@ -27,6 +27,8 @@ pagamento: não envia Pix, não estorna, não assina o aviso e não diz quem pag
 - Estorno baixado sem saldo suficiente deixa dívida. Tudo o que entra depois no disponível (depósito, prêmio, saque devolvido, reserva
   liberada) a paga primeiro, na mesma transação, em lançamentos `estorno` ligados ao depósito. Por isso `estorna_id` não é único; a
   chave única por pessoa impede devolver duas vezes o mesmo lançamento.
+- Correção de resultado que diminui um prêmio já reservado ou gasto também deixa dívida (`aposta_premio.falta_centavos`). Enquanto ela
+  existir, o saque não pode ser assumido: o operador recusa, o valor volta ao disponível e a paga.
 - Transação informada como estornada fica em `transacao_estornada` e nunca vira saldo, mesmo que o aviso do pagamento só chegue depois.
 - Conta da InfinitePay própria do site (`SITE_INFINITEPAY_*`), separada da banca.
 

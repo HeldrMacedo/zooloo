@@ -56,8 +56,8 @@ tempo indeterminado).
 | `atualizar` | Sim | `nome`, `telefone` | Perfil |
 | `trocarSenha` | Sim | `senha` (atual), `nova` | `trocada: true`; encerra as outras sessões |
 | `pausar` | Sim | `periodo`: `1`, `7`, `30`, `90`, `180` ou `indeterminada` (texto) | Perfil. Nunca encurta uma pausa em curso |
-| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `historico` |
-| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais e as chaves Pix, e guarda os lançamentos sem nome. Com saldo ou saque em andamento, 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
+| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `apostas`, `historico` |
+| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais e as chaves Pix, e guarda os lançamentos sem nome. Com saldo, saque em andamento ou aposta esperando resultado, 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
 
 Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos, até 20 tentativas por
 conta em 24 horas, somando reenvios e endereços. Cadastro não confirmado libera o e-mail em 15 minutos e o usuário em 24
@@ -103,6 +103,49 @@ Todos exigem sessão e só mostram o que é da própria pessoa. Valores em centa
 A volta do navegador e o aviso em `site-pix.php` (`POST` com `order_nsu`, `transaction_nsu`, `invoice_slug`) não têm assinatura: só
 dizem qual pagamento conferir. O crédito depende do `payment_check` da InfinitePay. `site-pix.php` responde 200 quando o pagamento
 está resolvido e 400 para pedir o reenvio.
+
+## Jogos (`SiteJogoRestService`)
+
+Públicos. `jogo`: 1 Jogo do Bicho, 2 Quininha, 3 Seninha, 4 Lotinha. Só aparece o que aceita aposta agora: o Jogo do Bicho depende de
+`APP_ENV=test` no servidor; as loterias, do parâmetro `aposta_*` e da banca. Jogo sem
+modalidade ativa não entra no `catalogo`. Toda resposta traz `atualizado_em`.
+
+| Método | Envia | Resposta |
+|---|---|---|
+| `catalogo` | | `jogos`: `jogo`, `nome`, `proximo` (um sorteio, ou nulo) |
+| `sorteios` | `jogo` | `sorteios`: `sorteio_id`, `extracao_id`, `extracao`, `limite`, `premios` (quantos prêmios a extração sorteia) |
+| `modalidades` | `jogo` | `modalidades`: `modalidade_id`, `nome`, `familia`, `sigla`, `digitos`, `qtd_colocacao_premio`, `orientacao`, `dezenas` (`marcar`, `grade`; nulo no Bicho), `multiplicador` (nulo quando muda conforme a extração), `premios` (cartela, por faixa), `max_palpites`, `limite_centavos`, `minimo_aposta_centavos`, `minimo_premio_centavos`, `extracoes_recusadas`, `cotados` (`palpite`, `cotacao` em %, `componente`) |
+
+## Resultados (`SiteResultadoRestService`)
+
+Público. `recentes` recebe `data` (`AAAA-MM-DD`, padrão hoje) e `jogo`, opcionais, e devolve `atualizado_em`, `data`, `data_minima` e
+`resultados`: `sorteio_id`, `jogo`, `nome`, `extracao`, `data`, `hora` e `numeros`, os mesmos do painel e do app.
+
+## Apostas (`SiteApostaRestService`)
+
+Todos exigem sessão e só mostram o que é da própria pessoa.
+
+| Método | Envia | Resposta |
+|---|---|---|
+| `validar` | `itens` | `valida`, `total_centavos`, `erro_geral`, `erros` (`indice`, `sorteio_id`, `modalidade_id`, `mensagem`). Não grava nem confere saldo |
+| `registrar` | `itens`, `chave` | Aposta |
+| `porChave` | `chave` | Aposta, ou nulo se nada foi gravado. Espera um `registrar` em curso |
+| `lista` | `situacao`, `depois` (opcionais) | `itens` (20 por página, resumo da aposta) e `proxima` |
+| `detalhe` | `id` | Aposta |
+| `repetir` | `id` | `itens` (com `jogo`, sem sorteio), `ratear_extracoes`, `ignorados`, `avisos` |
+| `cancelar` | `id` | Aposta. Só com todos os sorteios abertos, ou apagados pela banca; devolve tudo. Repetir não devolve de novo |
+
+- **Item enviado:** `modalidade_id`, `palpites` (textos), `colocacao_inicial`, `colocacao_final`, `valor_centavos`, `rateado` e
+  `sorteio_id` ou `ratear_sorteios` (lista: o valor é dividido entre eles). Até 150 itens, contando um por extração.
+- `chave`: a mesma regra da carteira. Repetir devolve a aposta que já existe; com outros itens, 422.
+- **Resumo:** `id`, `criada_em`, `situacao` (`aberta`, `premiada`, `nao_premiada`, `cancelada`), `total_centavos`, `premio_centavos`,
+  `cancelada_em`, `quantidade`, `sorteios`, `jogos` (nomes).
+- **Aposta:** o resumo, `pode_cancelar` e `itens`: `id`, `jogo`, `modalidade_id`, `modalidade`, `palpites`, `colocacao_inicial`,
+  `colocacao_final`, `rateado`, `total_centavos`, `brinde`, `previsao_centavos`, `premio_centavos`, `extracao`, `limite`, `apurado`,
+  `numeros`, `acertos` (Bicho: `palpite` e `colocacoes`) e `dezenas_certas` (cartela).
+- Conta em pausa não registra, mas consulta e cancela.
+- O prêmio é apurado pelas triggers do schema `site` e creditado por `scripts/apurar-site.php`; as consultas de aposta e resultado fazem o mesmo como
+  reserva, até dois sorteios por vez. Correção de resultado ajusta o crédito; o que já foi gasto é descontado dos créditos seguintes.
 
 ## Avisos (`SiteNotificacaoRestService`)
 

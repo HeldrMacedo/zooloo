@@ -61,6 +61,10 @@ class Saque
     {
         self::decidir($saqueId, ['solicitado'], 'pagando', 'saque_assumido', function (PDO $c, array $s): array {
             // Pagar aqui deixaria o estorno sem cobertura: a pessoa ficaria com o Pix e com a compra devolvida.
+            Carteira::travar($c, (int) $s['usuario_id']); // a apuração pode estar corrigindo um prêmio agora
+            if (SiteBanco::linha($c, 'SELECT 1 FROM aposta_premio WHERE usuario_id = ? AND falta_centavos > 0 LIMIT 1', [$s['usuario_id']]) !== null) {
+                throw new BusinessException('Esta pessoa tem prêmio corrigido depois de reservado ou gasto. Recuse o saque: o valor volta e paga a diferença.');
+            }
             if (Deposito::estornoSemCobertura($c, (int) $s['usuario_id'])) {
                 throw new BusinessException('Esta pessoa tem estorno em aberto sem saldo que o cubra. Recuse o saque ou cancele o estorno.');
             }
