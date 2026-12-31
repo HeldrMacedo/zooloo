@@ -241,7 +241,7 @@ class SiteContaRestService
                        FROM usuario WHERE usuario_id = ?'
                 )[0],
                 'sessoes' => $todas('SELECT aparelho, criado_em, expira_em, trocado_em, revogado_em FROM token WHERE usuario_id = ? ORDER BY token_id'),
-                'avisos_ligados' => $todas('SELECT endpoint, resultado, brinde, seguranca, criado_em FROM push_inscricao WHERE usuario_id = ? ORDER BY inscricao_id'),
+                'avisos_ligados' => $todas('SELECT endpoint, resultado, brinde, seguranca, suporte, criado_em FROM push_inscricao WHERE usuario_id = ? ORDER BY inscricao_id'),
                 'avisos' => $todas('SELECT tipo, titulo, texto, criado_em, lida_em FROM notificacao WHERE usuario_id = ? ORDER BY notificacao_id'),
                 'carteira' => $todas('SELECT disponivel_centavos, reservado_centavos FROM carteira WHERE usuario_id = ?')[0] ?? null,
                 'lancamentos' => $todas('SELECT lancamento_id, tipo, valor_centavos, chave, estorna_id, criado_em FROM carteira_lancamento WHERE usuario_id = ? ORDER BY lancamento_id'),
@@ -255,6 +255,10 @@ class SiteContaRestService
                             js.colocao_final, js.total_sorteio, COALESCE(p.premio_centavos, 0) > 0 AS sorteado, p.premio_centavos, p.falta_centavos
                        FROM aposta_usuario a JOIN mov_jb j USING (jb_id) JOIN mov_jb_sorteio js USING (jb_id) JOIN mov_sorteio s USING (sorteio_id)
                        LEFT JOIN aposta_premio p USING (jb_sorteio_id) WHERE a.usuario_id = ? ORDER BY js.jb_sorteio_id'
+                ),
+                'chamados' => $todas(
+                    'SELECT c.chamado_id, c.assunto, c.situacao, c.criado_em, m.texto, m.operador_id IS NOT NULL AS da_equipe, m.criado_em AS mensagem_em
+                       FROM chamado c JOIN chamado_mensagem m USING (chamado_id) WHERE c.usuario_id = ? ORDER BY m.mensagem_id'
                 ),
                 'historico' => $todas('SELECT evento, detalhe, endereco, criado_em FROM auditoria WHERE usuario_id = ? ORDER BY auditoria_id'),
             ];
@@ -302,7 +306,7 @@ class SiteContaRestService
                   WHERE usuario_id = ?",
                 ["-{$id}", "excluida-{$id}@invalid", $id] // o hífen não é aceito em login: não colide
             );
-            foreach (['push_inscricao', 'notificacao', 'token', 'codigo_email'] as $tabela) {
+            foreach (['push_inscricao', 'notificacao', 'token', 'codigo_email', 'chamado'] as $tabela) {
                 SiteBanco::rodar($c, "DELETE FROM {$tabela} WHERE usuario_id = ?", [$id]);
             }
             SiteAuditoria::registrar($c, $id, 'excluiu_conta');

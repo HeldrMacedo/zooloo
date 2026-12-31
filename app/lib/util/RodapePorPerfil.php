@@ -2,7 +2,7 @@
 
 /**
  * Rodapé do painel por perfil: Master recebe tudo, Administrador só o nome da unidade e os demais
- * nada. O bloco sem direito sai do HTML enviado, não fica escondido.
+ * nada. O aviso de alertas do site segue a mesma regra: Master e Administrador. O bloco sem direito sai do HTML enviado, não fica escondido.
  */
 class RodapePorPerfil
 {
@@ -14,6 +14,7 @@ class RodapePorPerfil
         }
         if (!in_array($perfil, [EscopoAcesso::MASTER, EscopoAcesso::ADMIN], true)) {
             $html = self::remover($html, 'RODAPE');
+            $html = self::remover($html, 'SITE');
         }
         return $html;
     }

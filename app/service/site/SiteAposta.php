@@ -27,7 +27,12 @@ final class SiteAposta
             $geral = $e->getMessage();
         }
         $area = self::area($c);
-        $liberados = self::liberados($c);
+        try {
+            $liberados = self::liberados($c, true);
+        } catch (BusinessException $e) { // fechou agora: os erros de cada item continuam valendo
+            $geral ??= $e->getMessage();
+            $liberados = self::liberados($c);
+        }
         $erros = [];
         $total = 0;
         foreach ($partes as $jogo) {
@@ -60,7 +65,7 @@ final class SiteAposta
         BilheteRestService::travarCartelas($partes);
         self::travarSorteios($c, array_column($partes, 'sorteio_id'));
 
-        $liberados = self::liberados($c);
+        $liberados = self::liberados($c, true); // depois das travas: o Master pode ter fechado o site durante a espera
         $preparados = array_map(fn (array $jogo) => self::preparar($c, $jogo, $area, $liberados), $partes);
         $somar = fn (array $lista) => Dinheiro::soma(array_map(fn (array $p) => Dinheiro::de($p['total_jogo']), $lista));
         $total = $somar($preparados);
@@ -164,13 +169,21 @@ final class SiteAposta
         return (int) (SiteBanco::linha($c, 'SELECT area_id FROM site.vendedor()')['area_id'] ?? 0);
     }
 
-    /** @return list<int> `filtro_banca` dos jogos que aceitam aposta agora, no site e na banca */
-    public static function liberados(PDO $c): array
+    /**
+     * Com `$soAberto`, recusa o site fechado. A abertura e os jogos saem da mesma consulta: em duas, o Master poderia fechar o
+     * site e ligar um jogo entre elas.
+     *
+     * @return list<int> `filtro_banca` dos jogos que aceitam aposta agora, no site e na banca
+     */
+    public static function liberados(PDO $c, bool $soAberto = false): array
     {
         if (self::area($c) === 0) {
             return [];
         }
-        $parametros = $c->query("SELECT chave, valor FROM parametro WHERE chave LIKE 'aposta_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $parametros = $c->query("SELECT chave, valor FROM parametro WHERE chave LIKE 'aposta_%' OR chave = 'site_aberto'")->fetchAll(PDO::FETCH_KEY_PAIR);
+        if ($soAberto && ($parametros['site_aberto'] ?? 'N') !== 'S') {
+            throw new BusinessException(SiteConta::FECHADO);
+        }
         return array_values(array_filter(
             array_keys(self::JOGOS),
             fn (int $jogo) => self::JOGOS[$jogo] === null

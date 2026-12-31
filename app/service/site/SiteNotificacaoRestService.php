@@ -47,9 +47,9 @@ class SiteNotificacaoRestService
             // Mesmo navegador, outra conta: o endereço passa para quem entrou agora.
             SiteBanco::rodar(
                 $c,
-                'INSERT INTO push_inscricao (usuario_id, familia, endpoint, p256dh, auth, ' . implode(', ', EnvioPush::TIPOS) . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                'INSERT INTO push_inscricao (usuario_id, familia, endpoint, p256dh, auth, ' . implode(', ', EnvioPush::TIPOS) . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (endpoint) DO UPDATE SET usuario_id = EXCLUDED.usuario_id, familia = EXCLUDED.familia, p256dh = EXCLUDED.p256dh,
-                    auth = EXCLUDED.auth, resultado = EXCLUDED.resultado, brinde = EXCLUDED.brinde, seguranca = EXCLUDED.seguranca, criado_em = now()',
+                    auth = EXCLUDED.auth, resultado = EXCLUDED.resultado, brinde = EXCLUDED.brinde, seguranca = EXCLUDED.seguranca, suporte = EXCLUDED.suporte, criado_em = now()',
                 [$id, $familia, $endpoint, $p256dh, $auth, ...$ligados]
             );
             return self::situacao($c, $param['_site']);

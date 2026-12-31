@@ -6,8 +6,14 @@ class CarteiraConferencia
     /** Consultas por execução. Sorteadas: aviso forjado em quantidade não deixa o verdadeiro sempre no fim da fila. */
     private const LOTE = 25;
 
+    /** Diferença que só aparece com o arquivo de estornados. */
+    public const SO_NO_ARQUIVO = 'Estornado na InfinitePay e não registrado aqui';
+
     /** Cada consulta devolve uma linha de texto por diferença. */
     private const DIFERENCAS = [
+        'Ajuste sem aprovação ou com outro valor' => "
+            SELECT 'lançamento ' || l.lancamento_id FROM carteira_lancamento l LEFT JOIN ajuste a ON a.lancamento_id = l.lancamento_id
+             WHERE l.tipo = 'ajuste' AND (a.situacao, a.usuario_id, a.valor_centavos) IS DISTINCT FROM ('aprovado', l.usuario_id, l.valor_centavos)",
         'Saldo diferente da soma dos lançamentos' => "
             SELECT 'conta ' || c.usuario_id || ': saldo ' || (c.disponivel_centavos + c.reservado_centavos) || ', lançamentos ' || COALESCE(sum(l.valor_centavos), 0)
               FROM carteira c LEFT JOIN carteira_lancamento l ON l.usuario_id = c.usuario_id
@@ -89,7 +95,7 @@ class CarteiraConferencia
             foreach ($estornadas as $transacao) {
                 $busca->execute([$transacao]);
                 if ($busca->fetchColumn() !== 'estornado') {
-                    $diferencas[] = "Estornado na InfinitePay e não registrado aqui: transação {$transacao}";
+                    $diferencas[] = self::SO_NO_ARQUIVO . ": transação {$transacao}";
                 }
             }
             $pendencias = self::rodar($c, self::PENDENCIAS);

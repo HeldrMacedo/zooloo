@@ -14,7 +14,7 @@ use Psr\Http\Client\ClientInterface;
 class EnvioPush
 {
     /** Cada tipo é uma coluna de `push_inscricao`. */
-    public const TIPOS = ['resultado', 'brinde', 'seguranca'];
+    public const TIPOS = ['resultado', 'brinde', 'seguranca', 'suporte'];
 
     private const VALIDADE_SEGUNDOS = 86400;
 

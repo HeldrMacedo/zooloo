@@ -49,5 +49,15 @@
         "cancelar": "sessao",
         "lista": "sessao",
         "marcarLida": "sessao"
+    },
+    "SiteSuporteRestService": {
+        "abrir": "sessao",
+        "responder": "sessao",
+        "lista": "sessao",
+        "detalhe": "sessao"
+    },
+    "SiteSaudeRestService": {
+        "medir": "publico",
+        "relatar": "publico"
     }
 }

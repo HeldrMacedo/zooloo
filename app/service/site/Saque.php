@@ -181,7 +181,7 @@ class Saque
     private static function decidir(int $saqueId, array $de, string $para, string $evento, callable $fn): void
     {
         $operador = OperadorSite::exigir();
-        SiteBanco::transacao(function (PDO $c) use ($saqueId, $de, $para, $evento, $fn, $operador): void {
+        SiteBanco::painel(function (PDO $c) use ($saqueId, $de, $para, $evento, $fn, $operador): void {
             $dono = SiteBanco::linha($c, 'SELECT usuario_id FROM saque WHERE saque_id = ?', [$saqueId]);
             if ($dono !== null) {
                 SiteConta::travar($c, (int) $dono['usuario_id']);
@@ -197,6 +197,7 @@ class Saque
                 [$para, $para === 'solicitado' ? null : $operador, $mais['comprovante'] ?? null, $mais['motivo'] ?? null, $saqueId]
             );
             SiteAuditoria::registrar($c, (int) $s['usuario_id'], $evento, "saque {$saqueId}, operador {$operador}");
+            OperadorSite::registrar($c, $evento, (int) $s['usuario_id'], "saque {$saqueId}", $s['situacao'], $para, $mais['motivo'] ?? null);
         });
     }
 }

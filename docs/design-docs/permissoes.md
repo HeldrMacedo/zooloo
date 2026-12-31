@@ -42,6 +42,12 @@ Meios de pagamento (`MeioPagamentoList`) e Cobranças Pix (`CobrancaPixList`), g
 `2026-12-27_circulares.sql`. Marcar estorno também confere o perfil no servidor (`CobrancaPix::podeEstornar`).
 Site › Carteira do site (`SiteCarteiraList`), grupos 1 e 6, entrou em `2026-12-31_site_carteira.sql`. Cada ação confere o perfil no
 servidor (`OperadorSite::exigir`) e só aceita o formulário aberto pela própria tela.
+As outras telas do menu Site entraram em `2027-01-01_site_painel.sql`, para os mesmos grupos: Usuários (`SiteUsuarioList`/`View`),
+Ajustes de saldo (`SiteAjusteList`), Suporte (`SiteSuporteList`/`View`), Saúde (`SiteSaudeView`), Parâmetros (`SiteParametroForm`) e
+Auditoria (`SiteAuditoriaList`). Duas ações vão além do perfil: abrir o site ou os depósitos é só do Master (fechar, dos dois), e quem
+pediu um ajuste de saldo não o aprova, nem sendo Master. `site-painel.test.php` percorre todas as classes de `app/control/site/`.
+O alerta do site aparece em qualquer tela do painel para os dois perfis (bloco `SITE` do `layout.html`, por `RodapePorPerfil`). O aviso no
+sino vai só ao Master, o único perfil que abre `SystemNotificationList`.
 
 ## Camada 2: métodos (`EscopoAcesso::metodoLiberado`)
 

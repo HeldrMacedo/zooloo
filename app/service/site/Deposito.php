@@ -252,7 +252,7 @@ class Deposito
     private static function decidir(int $pagamentoId, string $situacao, string $recusa, callable $fn): void
     {
         $operador = OperadorSite::exigir();
-        SiteBanco::transacao(function (PDO $c) use ($pagamentoId, $situacao, $recusa, $fn, $operador): void {
+        SiteBanco::painel(function (PDO $c) use ($pagamentoId, $situacao, $recusa, $fn, $operador): void {
             $p = self::pagamento($c, $pagamentoId);
             if ($p !== null) {
                 SiteConta::travar($c, (int) $p['usuario_id']);
@@ -263,6 +263,8 @@ class Deposito
                 throw new BusinessException($recusa);
             }
             $fn($c, $p, $operador);
+            $depois = self::pagamento($c, $pagamentoId);
+            OperadorSite::registrar($c, 'estorno', (int) $p['usuario_id'], "depósito {$p['deposito_id']}", $p['situacao'], $depois['situacao'] ?? null, $depois['motivo'] ?? $p['motivo']);
         });
     }
 
@@ -310,7 +312,8 @@ class Deposito
     private static function exigirPermitido(PDO $c, int $usuarioId): void
     {
         SiteConta::exigirLiberada($c, $usuarioId);
-        if (SiteBanco::linha($c, "SELECT 1 FROM parametro WHERE chave = 'deposito_aberto' AND valor = 'S'") === null) {
+        // Os dois na mesma leitura: o Master pode fechar um e abrir o outro de uma vez.
+        if (SiteBanco::linha($c, "SELECT 1 FROM parametro WHERE chave IN ('site_aberto', 'deposito_aberto') AND valor = 'S' HAVING count(*) = 2") === null) {
             throw new BusinessException('Os depósitos estão fechados no momento.');
         }
     }

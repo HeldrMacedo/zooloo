@@ -5,7 +5,6 @@ use Adianti\Control\TPage;
 use Adianti\Database\TTransaction;
 use Adianti\Registry\TSession;
 use Adianti\Widget\Container\TPanelGroup;
-use Adianti\Widget\Container\TVBox;
 use Adianti\Widget\Datagrid\TDataGrid;
 use Adianti\Widget\Datagrid\TDataGridAction;
 use Adianti\Widget\Datagrid\TDataGridColumn;
@@ -15,7 +14,6 @@ use Adianti\Widget\Form\TCombo;
 use Adianti\Widget\Form\TEntry;
 use Adianti\Widget\Form\THidden;
 use Adianti\Widget\Form\TLabel;
-use Adianti\Widget\Util\TXMLBreadCrumb;
 use Adianti\Wrapper\BootstrapDatagridWrapper;
 use Adianti\Wrapper\BootstrapFormBuilder;
 
@@ -29,14 +27,18 @@ class SiteCarteiraList extends TPage
         'saques' => 'Saques a pagar',
         'saques_pagos' => 'Saques pagos',
         'saques_recusados' => 'Saques recusados ou devolvidos',
+        'saques_todos' => 'Todos os saques',
         'estornos' => 'Depósitos a estornar',
+        'pendentes' => 'Depósitos sem confirmação',
         'depositos' => 'Depósitos creditados',
         'estornados' => 'Depósitos estornados',
+        'depositos_todos' => 'Todos os depósitos',
     ];
 
     private const SITUACOES = [
         'saques' => ['solicitado', 'pagando'], 'saques_pagos' => ['pago'], 'saques_recusados' => ['recusado', 'devolvido'],
-        'estornos' => ['estornar'], 'depositos' => ['creditado'], 'estornados' => ['estornado'],
+        'estornos' => ['estornar'], 'pendentes' => ['conferir'], 'depositos' => ['creditado'], 'estornados' => ['estornado'],
+        'saques_todos' => ['solicitado', 'pagando', 'pago', 'recusado', 'devolvido'], 'depositos_todos' => ['conferir', 'estornar', 'creditado', 'estornado'],
     ];
 
     /** Ação: rótulo, ícone, situações em que aparece, orientação e campo pedido. */
@@ -67,7 +69,11 @@ class SiteCarteiraList extends TPage
         $fila->setDefaultOption(false);
         $fila->setSize('100%');
         $fila->setValue(self::fila());
-        $this->form->addFields([new TLabel('Mostrar:')], [$fila], [], []);
+        $busca = new TEntry('busca');
+        $busca->setSize('100%');
+        $busca->setValue((string) TSession::getValue(__CLASS__ . '_busca'));
+        $busca->placeholder = 'Nome, conta, referência ou #pedido';
+        $this->form->addFields([new TLabel('Mostrar:')], [$fila], [new TLabel('Buscar:')], [$busca]);
         $this->form->addAction('Buscar', new TAction([$this, 'onSearch']), 'fa:search blue');
 
         $this->datagrid = new BootstrapDatagridWrapper(new TDataGrid);
@@ -98,9 +104,7 @@ class SiteCarteiraList extends TPage
         $panel->add($this->datagrid)->style = 'overflow-x:auto';
         $panel->addFooter($this->pageNavigation);
 
-        $container = new TVBox;
-        $container->style = 'width: 100%';
-        $container->add(new TXMLBreadCrumb('menu.xml', __CLASS__));
+        $container = TelaSite::moldura(__CLASS__);
         $container->add($this->form);
         $container->add($panel);
         parent::add($container);
@@ -108,8 +112,10 @@ class SiteCarteiraList extends TPage
 
     public function onSearch($param)
     {
-        TSession::setValue(__CLASS__ . '_fila', $this->form->getData()->fila);
-        $this->form->setData((object) ['fila' => self::fila()]);
+        $dados = $this->form->getData();
+        TSession::setValue(__CLASS__ . '_fila', $dados->fila);
+        TSession::setValue(__CLASS__ . '_busca', trim((string) $dados->busca));
+        $this->form->setData((object) ['fila' => self::fila(), 'busca' => TSession::getValue(__CLASS__ . '_busca')]);
         $this->onReload(RelatorioPaginacaoHelper::FIRST_PAGE_PARAMS);
     }
 
@@ -120,8 +126,9 @@ class SiteCarteiraList extends TPage
             OperadorSite::exigir();
             $pag = RelatorioPaginacaoHelper::resolveParams($param);
             $fila = self::fila();
+            [$onde, $parametros] = self::filtro($fila);
             [$r, $dias] = SiteBanco::transacao(fn (PDO $c) => [
-                RelatorioPaginacaoHelper::fetchPaginated($c, self::sql($fila), [], $pag['limit'], $pag['offset']),
+                RelatorioPaginacaoHelper::fetchPaginated($c, self::sql($fila, $onde), $parametros, $pag['limit'], $pag['offset']),
                 Carteira::parametro($c, 'saque_prazo_dias'),
             ]);
             $linhas = array_map(fn ($l) => (object) $l, $r['rows']);
@@ -139,18 +146,20 @@ class SiteCarteiraList extends TPage
     /** Toda ação passa por este diálogo: mexe em dinheiro e pede confirmação. */
     public static function onAbrir($param)
     {
+        try {
+            OperadorSite::exigir();
+        } catch (Exception $e) {
+            new TMessage('error', htmlspecialchars($e->getMessage()));
+            return;
+        }
         $nome = (string) ($param['acao'] ?? '');
         if (!isset(self::ACOES[$nome])) {
             return;
         }
         [$rotulo, , , $orientacao, $campo] = self::ACOES[$nome];
         $form = new BootstrapFormBuilder('form_site_carteira_acao');
-        // Token por sessão: um formulário forjado em outro site não o conhece.
-        if (!TSession::getValue(__CLASS__ . '_token')) {
-            TSession::setValue(__CLASS__ . '_token', bin2hex(random_bytes(16)));
-        }
         $ocultos = [];
-        foreach (['acao' => $nome, 'registro' => (int) ($param['registro'] ?? 0), 'token' => TSession::getValue(__CLASS__ . '_token')] as $chave => $valor) {
+        foreach (['acao' => $nome, 'registro' => (int) ($param['registro'] ?? 0), 'token' => OperadorSite::token()] as $chave => $valor) {
             $ocultos[] = $oculto = new THidden($chave);
             $oculto->setValue($valor);
         }
@@ -169,11 +178,8 @@ class SiteCarteiraList extends TPage
     public static function onConfirmar($param)
     {
         try {
-            // Só o POST do diálogo: link ou formulário de fora não movimenta.
-            $esperado = (string) TSession::getValue(__CLASS__ . '_token');
-            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || $esperado === '' || !hash_equals($esperado, (string) ($param['token'] ?? ''))) {
-                throw new BusinessException('Confirme a ação pela tela Carteira do site.');
-            }
+            OperadorSite::exigir();
+            OperadorSite::exigirFormulario($param);
             $id = (int) ($param['registro'] ?? 0);
             $texto = (string) ($param['texto'] ?? '');
             match ($param['acao'] ?? '') {
@@ -207,8 +213,23 @@ class SiteCarteiraList extends TPage
         return is_string($fila) && isset(self::FILAS[$fila]) ? $fila : 'saques';
     }
 
+    /** @return array{string, array<string, string>} condição e parâmetros da busca */
+    private static function filtro(string $fila): array
+    {
+        $busca = (string) TSession::getValue(__CLASS__ . '_busca');
+        if ($busca === '') {
+            return ['', []];
+        }
+        $saque = str_starts_with($fila, 'saques');
+        if (preg_match('/^#\d{1,18}$/D', $busca)) {
+            return [' AND ' . ($saque ? 's.saque_id' : 'd.deposito_id') . ' = CAST(:busca AS bigint)', ['busca' => substr($busca, 1)]];
+        }
+        $referencia = $saque ? 's.comprovante' : 'd.order_nsu = :busca OR p.transaction_nsu';
+        return [" AND (strpos(lower(u.login), lower(:busca)) > 0 OR strpos(lower(u.nome), lower(:busca)) > 0 OR u.usuario_id::text = :busca OR {$referencia} = :busca)", ['busca' => $busca]];
+    }
+
     /** Fila de trabalho: o mais antigo primeiro. Histórico: o mais novo. */
-    private static function sql(string $fila): string
+    private static function sql(string $fila, string $onde): string
     {
         $em = "('" . implode("', '", self::SITUACOES[$fila]) . "')";
         $ordem = in_array($fila, ['saques', 'estornos'], true) ? 'ASC' : 'DESC';
@@ -217,11 +238,12 @@ class SiteCarteiraList extends TPage
                       s.operador_id, s.comprovante, s.motivo,
                       EXISTS (SELECT 1 FROM deposito_pagamento p JOIN deposito d ON d.deposito_id = p.deposito_id
                                WHERE d.usuario_id = s.usuario_id AND p.situacao = 'estornar' AND p.lancamento_id IS NOT NULL AND p.retido_centavos < d.valor_centavos) AS descoberto
-                 FROM saque s JOIN usuario u ON u.usuario_id = s.usuario_id WHERE s.situacao IN {$em} ORDER BY s.saque_id {$ordem}"
-            : "SELECT p.pagamento_id AS registro, d.deposito_id AS id, d.criado_em, u.nome, u.login, d.valor_centavos, p.metodo, p.transaction_nsu, p.situacao,
+                 FROM saque s JOIN usuario u ON u.usuario_id = s.usuario_id WHERE s.situacao IN {$em}{$onde} ORDER BY s.saque_id {$ordem}"
+            : "SELECT COALESCE(p.pagamento_id, 0) AS registro, d.deposito_id AS id, d.criado_em, u.nome, u.login, d.valor_centavos, p.metodo, p.transaction_nsu, d.order_nsu,
+                      COALESCE(p.situacao, 'conferir') AS situacao,
                       p.operador_id, p.pago_centavos, p.retido_centavos, p.motivo, p.lancamento_id IS NOT NULL AS creditado
-                 FROM deposito_pagamento p JOIN deposito d ON d.deposito_id = p.deposito_id JOIN usuario u ON u.usuario_id = d.usuario_id
-                WHERE p.situacao IN {$em} ORDER BY p.pagamento_id {$ordem}";
+                 FROM deposito d LEFT JOIN deposito_pagamento p ON p.deposito_id = d.deposito_id JOIN usuario u ON u.usuario_id = d.usuario_id
+                WHERE COALESCE(p.situacao, 'conferir') IN {$em}{$onde} ORDER BY d.deposito_id {$ordem}, p.pagamento_id {$ordem}";
     }
 
     /** @param array<int, string> $nomes */
@@ -234,9 +256,11 @@ class SiteCarteiraList extends TPage
             if ($l->descoberto && in_array($l->situacao, self::SITUACOES['saques'], true)) {
                 $detalhe[] = 'Estorno em aberto sem saldo: não faça o Pix';
             }
+            // Inteira só para quem assumiu e vai pagar.
+            $minha = $l->situacao === 'pagando' && (int) $l->operador_id === (int) TSession::getValue('userid');
             $prazo = Saque::prazo($l->criado_em, $dias);
             $l->prazo = in_array($l->situacao, self::SITUACOES['saques'], true) ? $prazo->format('d/m/Y') . ($prazo < new DateTimeImmutable() ? ' (vencido)' : '') : '';
-            $l->destino = ['cpf' => 'CPF', 'email' => 'E-mail', 'telefone' => 'Telefone'][$l->tipo_chave] . ': ' . ($l->chave_pix ?? 'apagada');
+            $l->destino = ['cpf' => 'CPF', 'email' => 'E-mail', 'telefone' => 'Telefone'][$l->tipo_chave] . ': ' . ($minha && $l->chave_pix !== null ? $l->chave_pix : Saque::mascarar($l->tipo_chave, $l->chave_pix));
         } else {
             $falta = $l->valor_centavos - $l->retido_centavos;
             if ($l->pago_centavos !== null && (int) $l->pago_centavos !== (int) $l->valor_centavos) {
@@ -246,11 +270,11 @@ class SiteCarteiraList extends TPage
                 $detalhe[] = 'Falta no saldo: ' . Carteira::reais((int) $falta);
             }
             $l->prazo = '';
-            $l->destino = (['pix' => 'Pix', 'credit_card' => 'Cartão'][$l->metodo] ?? (string) $l->metodo) . ' ' . $l->transaction_nsu;
+            $l->destino = (['pix' => 'Pix', 'credit_card' => 'Cartão'][$l->metodo] ?? (string) $l->metodo) . ' ' . ($l->transaction_nsu ?? "pedido {$l->order_nsu}");
         }
         $l->rotulo = [
             'solicitado' => 'Aguardando', 'pagando' => 'Assumido', 'pago' => 'Pago', 'recusado' => 'Recusado', 'devolvido' => 'Devolvido',
-            'estornar' => 'A estornar', 'creditado' => 'Creditado', 'estornado' => 'Estornado',
+            'conferir' => 'Sem confirmação', 'estornar' => 'A estornar', 'creditado' => 'Creditado', 'estornado' => 'Estornado',
         ][$l->situacao];
         $l->valor = Carteira::reais((int) $l->valor_centavos);
         $l->criado_em = (new DateTimeImmutable($l->criado_em))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y H:i');

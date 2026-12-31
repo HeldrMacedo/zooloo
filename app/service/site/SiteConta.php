@@ -3,6 +3,8 @@
 /** Regras da conta do usuário final: validação dos dados e o que cada situação permite. */
 class SiteConta
 {
+    public const FECHADO = 'O Zooloo está fechado no momento. Tente mais tarde.';
+
     public const IDADE_MINIMA = 18;
     /** Pausas oferecidas, em dias; `null` é por tempo indeterminado. */
     public const PAUSAS = ['1' => 1, '7' => 7, '30' => 30, '90' => 90, '180' => 180, 'indeterminada' => null];
@@ -138,7 +140,7 @@ class SiteConta
     public static function exigirAberto(PDO $c): void
     {
         if (SiteBanco::linha($c, "SELECT 1 FROM parametro WHERE chave = 'site_aberto' AND valor = 'S'") === null) {
-            throw new BusinessException('O Zooloo está fechado no momento. Tente mais tarde.');
+            throw new BusinessException(self::FECHADO);
         }
     }
 

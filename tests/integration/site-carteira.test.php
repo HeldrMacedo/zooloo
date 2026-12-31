@@ -649,13 +649,13 @@ test('operador: tela mostra chave Pix e valor, exige o formulário da tela e reg
                 $_SERVER['REQUEST_METHOD'] = $verbo;
                 $aberta = eg_saida(fn () => SiteCarteiraList::onAbrir(['acao' => $acao, 'registro' => $id]));
                 assertTrue($aberta !== '', "diálogo de {$acao}");
-                return eg_saida(fn () => SiteCarteiraList::onConfirmar(['acao' => $acao, 'registro' => $id, 'texto' => $texto, 'token' => $token ?? $sessao::getValue('SiteCarteiraList_token')]));
+                return eg_saida(fn () => SiteCarteiraList::onConfirmar(['acao' => $acao, 'registro' => $id, 'texto' => $texto, 'token' => $token ?? $sessao::getValue('OperadorSite_token')]));
             };
             try {
                 assertContainsText('Só Master e Administrador', eg_como($f['usuarios'][0], fn () => eg_saida(fn () => (new SiteCarteiraList())->show())));
                 eg_como($f['admin'], function () use ($ver, $agir, $s, $p) {
                     $html = $ver('saques');
-                    foreach (['CPF: 52998224725', '43,00', '&lt;b&gt;Ana', 'Aguardando', 'Assumir pagamento'] as $texto) {
+                    foreach (['CPF: ***.982.247-**', '43,00', '&lt;b&gt;Ana', 'Aguardando', 'Assumir pagamento'] as $texto) {
                         assertContainsText($texto, $html);
                     }
                     assertTrue(!str_contains($html, '<b>Ana') && !str_contains($html, 'Registrar Pix feito'));
@@ -664,6 +664,7 @@ test('operador: tela mostra chave Pix e valor, exige o formulário da tela e reg
                     assertSameValue('', eg_saida(fn () => SiteCarteiraList::onAbrir(['acao' => 'outra'])));
                     assertContainsText('Registrado', $agir('assumir', $s));
                     assertContainsText('Registrar Pix feito', $ver('saques'));
+                    assertContainsText('CPF: 52998224725', $ver('saques'), 'quem assumiu precisa da chave inteira');
                     assertContainsText('Registrado', $agir('soltar', $s));
                     $agir('assumir', $s);
                     assertContainsText('comprovante', $agir('pagar', $s));
@@ -682,8 +683,8 @@ test('operador: tela mostra chave Pix e valor, exige o formulário da tela e reg
                     assertContainsText('Estornado', $ver('estornados'));
                 });
             } finally {
-                foreach (['_fila', '_token'] as $k) {
-                    $sessao::setValue("SiteCarteiraList{$k}", null);
+                foreach (['SiteCarteiraList_fila', 'SiteCarteiraList_busca', 'OperadorSite_token'] as $k) {
+                    $sessao::setValue($k, null);
                 }
             }
         });
@@ -806,5 +807,9 @@ test('site-pix.php e conferir-carteira.php: aviso forjado pede reenvio, sem expo
         unlink($lista);
         assertSameValue(1, $codigo);
         assertContainsText('DIFERENÇA Recebido na InfinitePay', $texto);
+        $rodar(); // sem arquivo: não apaga o que o arquivo mostrou
+        $tarefas = fx_pdo()->query('SELECT nome, falhas FROM site.tarefa WHERE nome <> \'apurar-site\' ORDER BY nome')->fetchAll(PDO::FETCH_KEY_PAIR);
+        assertSameValue(['arquivo-estornados' => 0, 'arquivo-recebidos' => 1, 'conferir-carteira' => 0, 'vigiar' => 0], $tarefas);
+        fx_pdo()->exec('DELETE FROM site.tarefa');
     });
 });

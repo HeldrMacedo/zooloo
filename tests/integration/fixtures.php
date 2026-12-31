@@ -226,7 +226,7 @@ function fx_apagar_sobras(PDO $pdo): void
 
         $areas = $in($ids("SELECT area_id FROM cad_area WHERE descricao ~ '^(EG|CAD-AREA|CR18-AREA)-'"));
         $usuarios = $in($ids("SELECT id FROM system_users WHERE login ~* '^(eg|cad|ds|int|ua|pa_admin|novo|hack|teste_anonimo)_'"));
-        $coletores = $in($ids("SELECT coletor_id FROM cad_coletor WHERE nome LIKE 'EG %' OR nome = 'CAD GERENTE LIVRE' OR usuario_id IN {$usuarios}"));
+        $coletores = $in($ids("SELECT coletor_id FROM cad_coletor WHERE nome LIKE 'EG %' OR nome IN ('EG-SITE', 'CAD GERENTE LIVRE') OR usuario_id IN {$usuarios}"));
         $vendedores = $in($ids(
             "SELECT vendedor_id FROM cad_vendedor
              WHERE nome LIKE 'EG %' OR nome LIKE 'TESTE-%' OR area_id IN {$areas} OR coletor_id IN {$coletores} OR usuario_id IN {$usuarios}"

@@ -76,7 +76,10 @@ function sc_limpar(): void
     }
     $pdo->exec("DELETE FROM public.mov_jb WHERE jb_id IN ({$lista})");
     $pdo->exec('DELETE FROM site.sorteio_apurado s WHERE NOT EXISTS (SELECT 1 FROM site.aposta_usuario a JOIN public.mov_jb_sorteio js USING (jb_id) WHERE js.sorteio_id = s.sorteio_id)');
-    foreach (['deposito', 'saque', 'carteira_lancamento', 'carteira'] as $tabela) {
+    $pdo->exec('ALTER TABLE site.auditoria_operador DISABLE TRIGGER trg_auditoria_operador_fixa');
+    $pdo->exec("DELETE FROM site.auditoria_operador WHERE usuario_id IN ({$ids})");
+    $pdo->exec('ALTER TABLE site.auditoria_operador ENABLE TRIGGER trg_auditoria_operador_fixa');
+    foreach (['chamado', 'ajuste', 'deposito', 'saque', 'carteira_lancamento', 'carteira'] as $tabela) {
         $pdo->exec("DELETE FROM site.{$tabela} WHERE usuario_id IN ({$ids})");
     }
     $pdo->exec("DELETE FROM site.auditoria WHERE usuario_id IN ({$ids}) OR usuario_id IS NULL");
@@ -490,7 +493,7 @@ test('sessão: o corpo não escolhe a pessoa, e cada um só vê o que é seu', f
         assertSameValue(['Pessoa de Teste', '11987654321'], array_values(array_intersect_key($a->ok('me'), ['nome' => 1, 'telefone' => 1])));
 
         $dados = $b->ok('exportar', $forjado);
-        assertSameValue(['conta', 'sessoes', 'avisos_ligados', 'avisos', 'carteira', 'lancamentos', 'depositos', 'saques', 'apostas', 'historico'], array_keys($dados));
+        assertSameValue(['conta', 'sessoes', 'avisos_ligados', 'avisos', 'carteira', 'lancamentos', 'depositos', 'saques', 'apostas', 'chamados', 'historico'], array_keys($dados));
         assertSameValue(['sc_dois', 'Nome Novo'], [$dados['conta']['login'], $dados['conta']['nome']]);
         $texto = json_encode($dados);
         foreach (['sc_um', 'senha_hash', 'hash'] as $proibido) {
@@ -505,7 +508,8 @@ test('sessão: o corpo não escolhe a pessoa, e cada um só vê o que é seu', f
         assertSameValue([], array_values(array_diff($colunas, $fora, array_keys($dados['conta']))));
         // Tabela nova ligada à pessoa também.
         $tabelas = fx_pdo()->query("SELECT table_name FROM information_schema.columns WHERE table_schema = 'site' AND column_name = 'usuario_id' ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN);
-        assertSameValue(['aposta_premio', 'aposta_usuario', 'auditoria', 'carteira', 'carteira_lancamento', 'codigo_email', 'deposito', 'notificacao', 'push_inscricao', 'saque', 'token', 'usuario'], $tabelas, 'tabela nova: incluir em exportar() e excluir()');
+        // `ajuste` e `auditoria_operador` são registro interno: a pessoa vê o lançamento do ajuste.
+        assertSameValue(['ajuste', 'aposta_premio', 'aposta_usuario', 'auditoria', 'auditoria_operador', 'carteira', 'carteira_lancamento', 'chamado', 'codigo_email', 'deposito', 'notificacao', 'push_inscricao', 'saque', 'token', 'usuario'], $tabelas, 'tabela nova: incluir em exportar() e excluir()');
     });
 });
 

@@ -16,6 +16,8 @@ chdir(dirname(__DIR__));
 require_once 'init.php';
 
 ['apurados' => $apurados, 'falhas' => $falhas] = SiteApuracao::rodar();
+SiteSaude::bater('apurar-site', $falhas); // antes dos avisos: a rede deles pode demorar
+SiteSaude::vigiar();
 $avisos = SiteApuracao::avisar();
 echo "Sorteios apurados: {$apurados}. Falhas: {$falhas}. Avisos enviados: {$avisos}.\n";
 exit($falhas > 0 ? 1 : 0);

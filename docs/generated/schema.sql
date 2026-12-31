@@ -2465,6 +2465,20 @@ $$;
 
 
 --
+-- Name: recusar_mudanca(); Type: FUNCTION; Schema: site; Owner: -
+--
+
+CREATE FUNCTION site.recusar_mudanca() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    RAISE EXCEPTION '%', COALESCE(TG_ARGV[0], TG_TABLE_NAME || ' só aceita inserção');
+END;
+$$;
+
+
+--
 -- Name: travar_sorteios(integer[]); Type: FUNCTION; Schema: site; Owner: -
 --
 
@@ -4916,6 +4930,54 @@ CREATE VIEW public.vw_vendajb AS
 
 
 --
+-- Name: ajuste; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.ajuste (
+    ajuste_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    valor_centavos bigint NOT NULL,
+    motivo character varying(300) NOT NULL,
+    evidencia character varying(300) NOT NULL,
+    situacao character varying(10) DEFAULT 'pedido'::character varying NOT NULL,
+    pedido_por integer NOT NULL,
+    pedido_em timestamp with time zone DEFAULT now() NOT NULL,
+    decidido_por integer,
+    decidido_em timestamp with time zone,
+    lancamento_id bigint,
+    CONSTRAINT ajuste_situacao_check CHECK (((situacao)::text = ANY ((ARRAY['pedido'::character varying, 'aprovado'::character varying, 'recusado'::character varying])::text[]))),
+    CONSTRAINT ajuste_valor_centavos_check CHECK ((valor_centavos <> 0)),
+    CONSTRAINT ck_site_ajuste_aprovado CHECK ((((situacao)::text = 'aprovado'::text) = (lancamento_id IS NOT NULL))),
+    CONSTRAINT ck_site_ajuste_segundo_operador CHECK ((((situacao)::text <> 'aprovado'::text) OR ((decidido_por IS NOT NULL) AND (decidido_por <> pedido_por))))
+);
+
+
+--
+-- Name: ajuste_ajuste_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.ajuste ALTER COLUMN ajuste_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.ajuste_ajuste_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: alerta; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.alerta (
+    chave character varying(40) NOT NULL,
+    texto character varying(300) NOT NULL,
+    desde timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: aposta_premio; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -4975,6 +5037,37 @@ ALTER TABLE site.auditoria ALTER COLUMN auditoria_id ADD GENERATED ALWAYS AS IDE
 
 
 --
+-- Name: auditoria_operador; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.auditoria_operador (
+    registro_id bigint NOT NULL,
+    operador_id integer NOT NULL,
+    evento character varying(40) NOT NULL,
+    usuario_id integer,
+    alvo character varying(80),
+    antes character varying(300),
+    depois character varying(300),
+    motivo character varying(300),
+    criado_em timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: auditoria_operador_registro_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.auditoria_operador ALTER COLUMN registro_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.auditoria_operador_registro_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: carteira; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -4999,10 +5092,10 @@ CREATE TABLE site.carteira_lancamento (
     chave character varying(80) NOT NULL,
     estorna_id bigint,
     criado_em timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT carteira_lancamento_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['deposito'::character varying, 'saque'::character varying, 'aposta'::character varying, 'premio'::character varying, 'estorno'::character varying])::text[]))),
+    CONSTRAINT carteira_lancamento_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['deposito'::character varying, 'saque'::character varying, 'aposta'::character varying, 'premio'::character varying, 'estorno'::character varying, 'ajuste'::character varying])::text[]))),
     CONSTRAINT carteira_lancamento_valor_centavos_check CHECK ((valor_centavos <> 0)),
     CONSTRAINT ck_site_lancamento_estorno CHECK ((((tipo)::text = 'estorno'::text) = (estorna_id IS NOT NULL))),
-    CONSTRAINT ck_site_lancamento_sinal CHECK ((((tipo)::text = 'estorno'::text) OR ((valor_centavos > 0) = ((tipo)::text = ANY ((ARRAY['deposito'::character varying, 'premio'::character varying])::text[])))))
+    CONSTRAINT ck_site_lancamento_sinal CHECK ((((tipo)::text = ANY ((ARRAY['estorno'::character varying, 'ajuste'::character varying])::text[])) OR ((valor_centavos > 0) = ((tipo)::text = ANY ((ARRAY['deposito'::character varying, 'premio'::character varying])::text[])))))
 );
 
 
@@ -5012,6 +5105,64 @@ CREATE TABLE site.carteira_lancamento (
 
 ALTER TABLE site.carteira_lancamento ALTER COLUMN lancamento_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME site.carteira_lancamento_lancamento_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: chamado; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.chamado (
+    chamado_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    assunto character varying(10) NOT NULL,
+    situacao character varying(10) DEFAULT 'aberto'::character varying NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    atualizado_em timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chamado_assunto_check CHECK (((assunto)::text = ANY ((ARRAY['conta'::character varying, 'deposito'::character varying, 'saque'::character varying, 'aposta'::character varying, 'outro'::character varying])::text[]))),
+    CONSTRAINT chamado_situacao_check CHECK (((situacao)::text = ANY ((ARRAY['aberto'::character varying, 'respondido'::character varying, 'encerrado'::character varying])::text[])))
+);
+
+
+--
+-- Name: chamado_chamado_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.chamado ALTER COLUMN chamado_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.chamado_chamado_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: chamado_mensagem; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.chamado_mensagem (
+    mensagem_id bigint NOT NULL,
+    chamado_id bigint NOT NULL,
+    operador_id integer,
+    texto character varying(2000) NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    chave character varying(64)
+);
+
+
+--
+-- Name: chamado_mensagem_mensagem_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.chamado_mensagem ALTER COLUMN mensagem_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.chamado_mensagem_mensagem_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -5105,6 +5256,48 @@ ALTER TABLE site.deposito_pagamento ALTER COLUMN pagamento_id ADD GENERATED ALWA
 
 
 --
+-- Name: erro_hora; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.erro_hora (
+    hora timestamp with time zone NOT NULL,
+    origem character varying(200) NOT NULL,
+    contagem integer NOT NULL
+);
+
+
+--
+-- Name: medicao; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.medicao (
+    medicao_id bigint NOT NULL,
+    tela character varying(60) NOT NULL,
+    lcp_ms integer,
+    inp_ms integer,
+    cls real,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT medicao_cls_check CHECK (((cls >= (0)::double precision) AND (cls <= (1000)::double precision))),
+    CONSTRAINT medicao_inp_ms_check CHECK (((inp_ms >= 0) AND (inp_ms <= 600000))),
+    CONSTRAINT medicao_lcp_ms_check CHECK (((lcp_ms >= 0) AND (lcp_ms <= 600000)))
+);
+
+
+--
+-- Name: medicao_medicao_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.medicao ALTER COLUMN medicao_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.medicao_medicao_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: notificacao; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -5118,7 +5311,7 @@ CREATE TABLE site.notificacao (
     criado_em timestamp with time zone DEFAULT now() NOT NULL,
     lida_em timestamp with time zone,
     CONSTRAINT notificacao_destino_check CHECK (((destino)::text ~ '^/([^/\\]|$)'::text)),
-    CONSTRAINT notificacao_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['resultado'::character varying, 'brinde'::character varying, 'seguranca'::character varying])::text[])))
+    CONSTRAINT notificacao_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['resultado'::character varying, 'brinde'::character varying, 'seguranca'::character varying, 'suporte'::character varying])::text[])))
 );
 
 
@@ -5172,7 +5365,8 @@ CREATE TABLE site.push_inscricao (
     brinde boolean DEFAULT false NOT NULL,
     seguranca boolean DEFAULT false NOT NULL,
     criado_em timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ck_site_push_inscricao_tipo CHECK ((resultado OR brinde OR seguranca))
+    suporte boolean DEFAULT false NOT NULL,
+    CONSTRAINT ck_site_push_inscricao_tipo CHECK ((resultado OR brinde OR seguranca OR suporte))
 );
 
 
@@ -5235,6 +5429,18 @@ ALTER TABLE site.saque ALTER COLUMN saque_id ADD GENERATED ALWAYS AS IDENTITY (
 CREATE TABLE site.sorteio_apurado (
     sorteio_id integer NOT NULL,
     numeros text
+);
+
+
+--
+-- Name: tarefa; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.tarefa (
+    nome character varying(40) NOT NULL,
+    rodou_em timestamp with time zone NOT NULL,
+    falhas integer DEFAULT 0 NOT NULL,
+    resultado jsonb
 );
 
 
@@ -6256,6 +6462,30 @@ ALTER TABLE ONLY public.mov_pix_cobranca
 
 
 --
+-- Name: ajuste ajuste_lancamento_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ajuste
+    ADD CONSTRAINT ajuste_lancamento_id_key UNIQUE (lancamento_id);
+
+
+--
+-- Name: ajuste ajuste_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ajuste
+    ADD CONSTRAINT ajuste_pkey PRIMARY KEY (ajuste_id);
+
+
+--
+-- Name: alerta alerta_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.alerta
+    ADD CONSTRAINT alerta_pkey PRIMARY KEY (chave);
+
+
+--
 -- Name: aposta_premio aposta_premio_lancamento_id_key; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -6288,6 +6518,14 @@ ALTER TABLE ONLY site.aposta_usuario
 
 
 --
+-- Name: auditoria_operador auditoria_operador_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.auditoria_operador
+    ADD CONSTRAINT auditoria_operador_pkey PRIMARY KEY (registro_id);
+
+
+--
 -- Name: auditoria auditoria_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -6309,6 +6547,22 @@ ALTER TABLE ONLY site.carteira_lancamento
 
 ALTER TABLE ONLY site.carteira
     ADD CONSTRAINT carteira_pkey PRIMARY KEY (usuario_id);
+
+
+--
+-- Name: chamado_mensagem chamado_mensagem_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.chamado_mensagem
+    ADD CONSTRAINT chamado_mensagem_pkey PRIMARY KEY (mensagem_id);
+
+
+--
+-- Name: chamado chamado_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.chamado
+    ADD CONSTRAINT chamado_pkey PRIMARY KEY (chamado_id);
 
 
 --
@@ -6349,6 +6603,22 @@ ALTER TABLE ONLY site.deposito_pagamento
 
 ALTER TABLE ONLY site.deposito
     ADD CONSTRAINT deposito_pkey PRIMARY KEY (deposito_id);
+
+
+--
+-- Name: erro_hora erro_hora_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.erro_hora
+    ADD CONSTRAINT erro_hora_pkey PRIMARY KEY (hora, origem);
+
+
+--
+-- Name: medicao medicao_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.medicao
+    ADD CONSTRAINT medicao_pkey PRIMARY KEY (medicao_id);
 
 
 --
@@ -6413,6 +6683,14 @@ ALTER TABLE ONLY site.saque
 
 ALTER TABLE ONLY site.sorteio_apurado
     ADD CONSTRAINT sorteio_apurado_pkey PRIMARY KEY (sorteio_id);
+
+
+--
+-- Name: tarefa tarefa_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.tarefa
+    ADD CONSTRAINT tarefa_pkey PRIMARY KEY (nome);
 
 
 --
@@ -7343,6 +7621,20 @@ CREATE UNIQUE INDEX uq_vendedor_mod_comissao ON public.cfg_vendedor_mod_comissao
 
 
 --
+-- Name: idx_site_ajuste_situacao; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_ajuste_situacao ON site.ajuste USING btree (situacao, ajuste_id);
+
+
+--
+-- Name: idx_site_ajuste_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_ajuste_usuario ON site.ajuste USING btree (usuario_id);
+
+
+--
 -- Name: idx_site_aposta_sem_aviso; Type: INDEX; Schema: site; Owner: -
 --
 
@@ -7357,10 +7649,38 @@ CREATE INDEX idx_site_aposta_usuario ON site.aposta_usuario USING btree (usuario
 
 
 --
+-- Name: idx_site_auditoria_operador_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_auditoria_operador_usuario ON site.auditoria_operador USING btree (usuario_id, registro_id);
+
+
+--
 -- Name: idx_site_auditoria_usuario; Type: INDEX; Schema: site; Owner: -
 --
 
 CREATE INDEX idx_site_auditoria_usuario ON site.auditoria USING btree (usuario_id, criado_em);
+
+
+--
+-- Name: idx_site_chamado_mensagem; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_chamado_mensagem ON site.chamado_mensagem USING btree (chamado_id, mensagem_id);
+
+
+--
+-- Name: idx_site_chamado_situacao; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_chamado_situacao ON site.chamado USING btree (situacao, atualizado_em);
+
+
+--
+-- Name: idx_site_chamado_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_chamado_usuario ON site.chamado USING btree (usuario_id, chamado_id);
 
 
 --
@@ -7382,6 +7702,13 @@ CREATE INDEX idx_site_lancamento_estorna ON site.carteira_lancamento USING btree
 --
 
 CREATE INDEX idx_site_lancamento_extrato ON site.carteira_lancamento USING btree (usuario_id, criado_em);
+
+
+--
+-- Name: idx_site_medicao_criado; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_medicao_criado ON site.medicao USING btree (criado_em);
 
 
 --
@@ -7578,6 +7905,20 @@ CREATE TRIGGER trg_mv_sorteio_verifica_ganhadores_lotinha AFTER INSERT OR UPDATE
 --
 
 CREATE TRIGGER trg_mv_sorteio_verifica_ganhadores_qui_sen AFTER INSERT OR UPDATE ON public.mov_sorteio FOR EACH ROW EXECUTE FUNCTION public.func_trg_mv_sorteio_qui_sen();
+
+
+--
+-- Name: carteira_lancamento trg_ajuste_so_painel; Type: TRIGGER; Schema: site; Owner: -
+--
+
+CREATE TRIGGER trg_ajuste_so_painel BEFORE INSERT ON site.carteira_lancamento FOR EACH ROW WHEN ((((new.tipo)::text = 'ajuste'::text) AND (NOT has_table_privilege('site.ajuste'::text, 'INSERT'::text)))) EXECUTE FUNCTION site.recusar_mudanca('ajuste de saldo é só pelo painel');
+
+
+--
+-- Name: auditoria_operador trg_auditoria_operador_fixa; Type: TRIGGER; Schema: site; Owner: -
+--
+
+CREATE TRIGGER trg_auditoria_operador_fixa BEFORE DELETE OR UPDATE OR TRUNCATE ON site.auditoria_operador FOR EACH STATEMENT EXECUTE FUNCTION site.recusar_mudanca();
 
 
 --
@@ -8317,6 +8658,22 @@ ALTER TABLE ONLY public.system_wiki_tag
 
 
 --
+-- Name: ajuste ajuste_lancamento_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ajuste
+    ADD CONSTRAINT ajuste_lancamento_id_fkey FOREIGN KEY (lancamento_id) REFERENCES site.carteira_lancamento(lancamento_id);
+
+
+--
+-- Name: ajuste ajuste_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ajuste
+    ADD CONSTRAINT ajuste_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
+
+
+--
 -- Name: aposta_premio aposta_premio_jb_sorteio_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -8386,6 +8743,22 @@ ALTER TABLE ONLY site.carteira_lancamento
 
 ALTER TABLE ONLY site.carteira
     ADD CONSTRAINT carteira_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
+
+
+--
+-- Name: chamado_mensagem chamado_mensagem_chamado_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.chamado_mensagem
+    ADD CONSTRAINT chamado_mensagem_chamado_id_fkey FOREIGN KEY (chamado_id) REFERENCES site.chamado(chamado_id) ON DELETE CASCADE;
+
+
+--
+-- Name: chamado chamado_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.chamado
+    ADD CONSTRAINT chamado_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
 
 
 --

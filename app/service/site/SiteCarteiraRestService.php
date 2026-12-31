@@ -4,7 +4,7 @@
 class SiteCarteiraRestService
 {
     private const POR_PAGINA = 20;
-    private const TIPOS = ['deposito', 'saque', 'aposta', 'premio', 'estorno'];
+    private const TIPOS = ['deposito', 'saque', 'aposta', 'premio', 'estorno', 'ajuste'];
     private const SITUACOES = ['pendente', 'concluido', 'recusado', 'vencido', 'estornado'];
     private const ISO = 'YYYY-MM-DD"T"HH24:MI:SS"-03:00"';
 

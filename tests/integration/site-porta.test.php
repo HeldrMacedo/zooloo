@@ -58,7 +58,7 @@ test('site.php: info responde sem sessão, com hora, versão mínima e situaçã
             assertTrue(stripos($r['headers'], 'Access-Control-Allow-Origin') === false, 'sem CORS');
             $corpo = json_decode($r['corpo'], true);
             assertSameValue('success', $corpo['status']);
-            assertSameValue(['hora', 'versao_minima', 'aberto'], array_keys($corpo['data']));
+            assertSameValue(['hora', 'versao_minima', 'aberto', 'suporte_email', 'suporte_telefone'], array_keys($corpo['data']));
             assertTrue(abs(time() - strtotime($corpo['data']['hora'])) < 60, 'hora do servidor');
         });
     });

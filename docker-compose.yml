@@ -55,6 +55,33 @@ services:
         mynet:
             ipv4_address: 172.25.0.4
 
+  # Tarefas do site: apuração a cada minuto, conferência da carteira a cada 5. Nenhuma espera a outra nem
+  # a execução anterior, que pode estar enviando avisos: as duas podem se sobrepor sem repetir nada.
+  agendador:
+    build: .
+    restart: always
+    init: true
+    container_name: applications_agendador
+    env_file: .env
+    command:
+      - sh
+      - -c
+      - |
+        n=0
+        while :; do
+          timeout 1800 php scripts/apurar-site.php &
+          [ $$((n % 5)) -ne 0 ] || timeout 1800 php scripts/conferir-carteira.php &
+          n=$$((n + 1))
+          sleep 60
+        done
+    volumes:
+      - .:/var/www/html
+    links:
+       - postgres:postgres
+    networks:
+        mynet:
+            ipv4_address: 172.25.0.5
+
   comporser:
     image: composer:latest
     container_name: applications_composer

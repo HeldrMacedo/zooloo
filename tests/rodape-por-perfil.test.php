@@ -26,3 +26,10 @@ test('rodapé: no layout real, Trace e DB só chegam ao Master', function (): vo
     assertTrue(!str_contains(RodapePorPerfil::aplicar($layout, 'gerente'), '<footer'), 'Gerente não recebe rodapé');
     assertTrue(str_contains(RodapePorPerfil::aplicar($layout, 'gerente'), '{userunitname}'), 'Unidade fica no menu do usuário');
 });
+
+test('alerta do site: a chamada só chega a Master e Administrador', function (): void {
+    $layout = (string) file_get_contents(dirname(__DIR__) . '/app/templates/zoo/layout.html');
+    foreach (['master' => true, 'admin' => true, 'gerente' => false, 'vendedor' => false, '' => false] as $perfil => $recebe) {
+        assertSameValue($recebe, str_contains(RodapePorPerfil::aplicar($layout, $perfil), 'vigiarSite'), $perfil);
+    }
+});

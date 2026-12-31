@@ -92,18 +92,23 @@ final class SiteApuracao
 
     /**
      * Avisa quem pediu, uma vez por aposta, quando o último sorteio dela foi apurado. A aposta é marcada antes do envio:
-     * duas execuções não avisam em dobro, e o que cair no meio do envio não é reenviado.
+     * duas execuções não avisam em dobro. Uma por vez: interrompida no meio, a tarefa perde no máximo o aviso que estava enviando.
      */
     public static function avisar(): int
     {
+        $prontas = 'SELECT x.jb_id FROM aposta_usuario x WHERE x.avisado_em IS NULL
+                       AND NOT EXISTS (SELECT 1 FROM mov_jb_sorteio js JOIN sorteio_apurado s USING (sorteio_id) WHERE js.jb_id = x.jb_id AND s.numeros IS NULL)';
+        // Quem não pediu o aviso sai de uma vez.
+        SiteBanco::transacao(fn (PDO $c) => $c->exec(
+            "UPDATE aposta_usuario SET avisado_em = now() WHERE jb_id IN ({$prontas}
+                AND NOT EXISTS (SELECT 1 FROM push_inscricao p WHERE p.usuario_id = x.usuario_id AND p.resultado) ORDER BY x.jb_id FOR UPDATE OF x SKIP LOCKED)"
+        ));
         $enviados = 0;
         do {
             $lote = SiteBanco::transacao(fn (PDO $c) => SiteBanco::rodar(
                 $c,
                 "UPDATE aposta_usuario a SET avisado_em = now()
-                  WHERE jb_id IN (SELECT x.jb_id FROM aposta_usuario x WHERE x.avisado_em IS NULL
-                                     AND NOT EXISTS (SELECT 1 FROM mov_jb_sorteio js JOIN sorteio_apurado s USING (sorteio_id) WHERE js.jb_id = x.jb_id AND s.numeros IS NULL)
-                                   ORDER BY x.jb_id LIMIT 50 FOR UPDATE SKIP LOCKED)
+                  WHERE jb_id IN ({$prontas} ORDER BY x.jb_id LIMIT 1 FOR UPDATE OF x SKIP LOCKED)
                 RETURNING a.jb_id, a.usuario_id, EXISTS (SELECT 1 FROM push_inscricao p WHERE p.usuario_id = a.usuario_id AND p.resultado) AS pediu"
             )->fetchAll(PDO::FETCH_ASSOC));
             foreach ($lote as $a) {

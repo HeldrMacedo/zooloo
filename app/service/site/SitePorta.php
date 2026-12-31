@@ -36,6 +36,7 @@ class SitePorta
         } catch (Throwable $e) {
             $referencia = bin2hex(random_bytes(4));
             error_log("site.php {$referencia} {$classe}::{$metodo} " . SiteAuditoria::resumir($e));
+            SiteSaude::erro("{$classe}::{$metodo}");
             return self::erro(500, "Erro interno. Código: {$referencia}");
         }
     }

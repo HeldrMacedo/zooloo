@@ -104,6 +104,30 @@
                 <icon>fas:wallet fa-fw</icon>
                 <action>SiteCarteiraList</action>
             </menuitem>
+            <menuitem label="Usuários do site">
+                <icon>fas:users fa-fw</icon>
+                <action>SiteUsuarioList</action>
+            </menuitem>
+            <menuitem label="Ajustes de saldo">
+                <icon>fas:balance-scale fa-fw</icon>
+                <action>SiteAjusteList</action>
+            </menuitem>
+            <menuitem label="Suporte">
+                <icon>fas:comments fa-fw</icon>
+                <action>SiteSuporteList</action>
+            </menuitem>
+            <menuitem label="Saúde">
+                <icon>fas:heartbeat fa-fw</icon>
+                <action>SiteSaudeView</action>
+            </menuitem>
+            <menuitem label="Parâmetros do site">
+                <icon>fas:sliders-h fa-fw</icon>
+                <action>SiteParametroForm</action>
+            </menuitem>
+            <menuitem label="Auditoria">
+                <icon>fas:clipboard-list fa-fw</icon>
+                <action>SiteAuditoriaList</action>
+            </menuitem>
         </menu>
     </menuitem>
     <menuitem label="Operacional">

@@ -86,21 +86,44 @@ precisa de saída HTTPS para os serviços de push da lista de `EnvioPush` ([ADR-
    `SITE_INFINITEPAY_HANDLE`, `SITE_INFINITEPAY_URL_AVISO` e `SITE_URL_PUBLICA` e recriar os containers. `site-pix.php` precisa
    responder pela internet em HTTPS: é por ele que o crédito entra quando a pessoa fecha a página depois de pagar. Com
    `SITE_INFINITEPAY_API_KEY`, o link vence e só aceita um pagamento; sem ela, um link antigo ainda pode ser pago e é creditado.
-2. Agendar `php scripts/conferir-carteira.php` a cada 5 minutos. Ele tenta de novo os pagamentos avisados e não confirmados e sai
+2. Agendar `php scripts/conferir-carteira.php` a cada 5 minutos (ver Tarefas agendadas). Ele tenta de novo os pagamentos avisados e não confirmados e sai
    com 1 se saldo e lançamentos não baterem. No fechamento do dia, passar o arquivo com as transações estornadas ou contestadas no
    aplicativo: a API da InfinitePay não informa estorno. Pagamento que aparece no aplicativo e não aqui (aviso perdido e pessoa
    que não voltou ao site) entra por um segundo arquivo, com `order_nsu transaction_nsu slug` em cada linha.
-3. `UPDATE site.parametro SET valor = 'S' WHERE chave = 'deposito_aberto'`, com `site_aberto` também em `S`.
+3. Em Site › Parâmetros do site, com o perfil Master, ligar Depósitos abertos e Site aberto.
 4. Fazer um depósito real de R$ 10,00, um saque e o estorno.
 
 Para o site aceitar apostas:
 
 1. No painel, dar cotações, limites e extrações à área SITE. A migration já cria a área, o gerente, o vendedor (comissão 0) e o
    terminal SITE e grava o vendedor em `aposta_vendedor`. Para fechar todos os jogos, desativar o vendedor SITE; não trocar o parâmetro.
-2. Agendar `php scripts/apurar-site.php` a cada minuto. Ele credita os prêmios e envia os avisos de resultado; sai com 1 se algum
+2. Agendar `php scripts/apurar-site.php` a cada minuto (ver Tarefas agendadas). Ele credita os prêmios e envia os avisos de resultado; sai com 1 se algum
    sorteio falhar. Sorteio encerrado e não apurado aparece como pendência em `conferir-carteira.php`.
-3. Ligar cada loteria em `aposta_quininha`, `aposta_seninha` e `aposta_lotinha` (`S`). O Jogo do Bicho não tem parâmetro: só
+3. Ligar cada loteria em Site › Parâmetros do site. O Jogo do Bicho não tem parâmetro: só
    aceita aposta com `APP_ENV=test`.
+
+**Tarefas agendadas.** No Docker Compose, o serviço `agendador` roda as duas: `docker compose up -d agendador`, e
+`docker logs applications_agendador` mostra cada execução. Para conferir com os arquivos do aplicativo da InfinitePay,
+`docker compose exec agendador php scripts/conferir-carteira.php estornados.txt recebidos.txt`. Em hospedagem sem Compose, cadastrar as
+duas no agendador dela, com os mesmos intervalos e as mesmas variáveis de ambiente. Nunca nos dois lugares para o mesmo banco.
+
+**Publicar uma migration.** Antes de publicar o código, com as variáveis do `psql` do banco de destino e as ferramentas do PostgreSQL na
+mesma versão do servidor ou mais nova:
+`PGDATABASE=<banco> bash scripts/publicar-migration.sh <pasta fora da raiz web> app/migrations/2027-01-01_site_painel.sql`. O script guarda
+uma cópia, confere que ela abre e só então aplica; no primeiro erro, para. A cópia tem dados pessoais: apagar quando não precisar mais.
+
+**Contato do suporte.** Preencher e-mail e telefone em Site › Parâmetros: aparecem na tela Suporte, aberta a quem não consegue entrar.
+
+**Saúde.** Site › Saúde mostra as duas tarefas, as diferenças da carteira, os erros por hora (da API e das telas do site) e o tempo das telas, e se renova a cada
+minuto. Apuração parada vira alerta em até 5 minutos; conferência, em 15. O alerta aparece em
+qualquer tela do painel, para Master e Administrador, e cada alerta novo põe um aviso no sino do Master. Fora do painel ninguém é
+chamado. A conferência mostrada é a da última execução da tarefa.
+`conferir-carteira.php` também apaga medições e erros com mais de 30 dias.
+
+**Ajuste de saldo**, só para corrigir erro comprovado: em Site › Usuários, abrir a pessoa e Pedir ajuste de saldo, com motivo e
+evidência. Outro operador aprova em Ajustes de saldo; quem pediu não pode, nem sendo Master.
+
+Os parâmetros abaixo mudam em Site › Parâmetros do site, e cada mudança fica na auditoria.
 
 | Parâmetro (`site.parametro`) | Padrão | O que limita |
 |---|---|---|

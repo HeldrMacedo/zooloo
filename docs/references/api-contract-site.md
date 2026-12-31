@@ -19,9 +19,9 @@ Sem CORS: site e API ficam na mesma origem.
 
 | Endpoint | Sessão | Resposta |
 |---|---|---|
-| `SiteStatusRestService::info` | Não | `hora` (ISO 8601, São Paulo), `versao_minima` (inteiro), `aberto` (booleano) |
+| `SiteStatusRestService::info` | Não | `hora` (ISO 8601, São Paulo), `versao_minima` (inteiro), `aberto` (booleano), `suporte_email`, `suporte_telefone` (só dígitos; nulos sem cadastro) |
 
-`aberto` e `versao_minima` vêm de `site.parametro` (`site_aberto`, `versao_minima`). O site nasce fechado.
+`aberto` e `versao_minima` vêm de `site.parametro` (`site_aberto`, `versao_minima`), como o contato público do suporte. O site nasce fechado.
 
 ## Sessão
 
@@ -56,7 +56,7 @@ tempo indeterminado).
 | `atualizar` | Sim | `nome`, `telefone` | Perfil |
 | `trocarSenha` | Sim | `senha` (atual), `nova` | `trocada: true`; encerra as outras sessões |
 | `pausar` | Sim | `periodo`: `1`, `7`, `30`, `90`, `180` ou `indeterminada` (texto) | Perfil. Nunca encurta uma pausa em curso |
-| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `apostas`, `historico` |
+| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `apostas`, `chamados` (uma linha por mensagem), `historico` |
 | `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais e as chaves Pix, e guarda os lançamentos sem nome. Com saldo, saque em andamento, dívida (prêmio corrigido ou depósito estornado) ou aposta esperando resultado (inclusive correção ainda não creditada), 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
 
 Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos, até 20 tentativas por
@@ -93,7 +93,7 @@ Todos exigem sessão e só mostram o que é da própria pessoa. Valores em centa
 
 - `chave`: de 16 a 64 letras, números ou hífens, criada pelo site para cada pedido. Repetir devolve o pedido que já existe; com
   outros dados, 422. É assim que o site repete depois de uma resposta perdida.
-- **Item do extrato:** `ref`, `tipo` (`deposito`, `saque`, `aposta`, `premio`, `estorno`), `valor_centavos` (negativo quando sai),
+- **Item do extrato:** `ref`, `tipo` (`deposito`, `saque`, `aposta`, `premio`, `estorno`, `ajuste`), `valor_centavos` (negativo quando sai),
   `situacao` (`pendente`, `concluido`, `recusado`, `vencido`, `estornado`: pagamento devolvido sem ter sido creditado), `criado_em`, `operacao` e `operacao_id` (nulos quando não há detalhe).
   Depósito estornado depois de gasto é descontado dos créditos seguintes: um item `estorno` negativo por desconto, ligado ao depósito.
 - **Operação:** `id`, `tipo`, `valor_centavos`, `situacao` (as do extrato, mais `em_estorno`), `criado_em`,
@@ -149,7 +149,7 @@ Todos exigem sessão e só mostram o que é da própria pessoa.
 
 ## Avisos (`SiteNotificacaoRestService`)
 
-Todos exigem sessão. Tipos: `resultado`, `brinde` e `seguranca`. A escolha vale para a sessão deste aparelho e acaba com ela.
+Todos exigem sessão. Tipos: `resultado`, `brinde`, `seguranca` e `suporte`. A escolha vale para a sessão deste aparelho e acaba com ela.
 **Situação** é `{ chave, tipos }`: a chave pública VAPID, nula quando o servidor não envia avisos, e os tipos ligados aqui.
 
 | Método | Envia | Resposta |
@@ -161,6 +161,33 @@ Todos exigem sessão. Tipos: `resultado`, `brinde` e `seguranca`. A escolha vale
 | `marcarLida` | `id` (inteiro) | `lida: true`; aviso de outra pessoa responde 422 |
 
 O push leva `{ titulo, texto, destino }`, sem saldo nem valor. Quem envia é `EnvioPush::enviar`.
+
+## Suporte (`SiteSuporteRestService`)
+
+Todos exigem sessão e só alcançam o chamado da própria pessoa; o de outra responde 422, como se não existisse. Só texto.
+**Chamado** é `id`, `assunto` (`conta`, `deposito`, `saque`, `aposta`, `outro`), `situacao` (`aberto`: espera a equipe; `respondido`;
+`encerrado`), `criado_em` e `atualizado_em`. **Com mensagens** acrescenta `mensagens`, da mais antiga à mais nova: `id`, `texto`,
+`da_equipe` (booleano) e `criada_em`.
+
+| Método | Envia | Resposta |
+|---|---|---|
+| `abrir` | `assunto`, `texto` (até 2.000 caracteres), `chave` | Chamado com mensagens. Até 3 não encerrados por pessoa |
+| `responder` | `id` (inteiro), `texto`, `chave` | Chamado com mensagens; encerrado responde 422 |
+| `lista` | | Os 50 mudados por último |
+| `detalhe` | `id` (inteiro) | Chamado com mensagens |
+
+`abrir` e `responder` somam 20 por hora, por conta. `chave` identifica o envio: repeti-la depois de uma
+resposta perdida devolve o que já existe, mesmo com o chamado já respondido ou encerrado; com outros dados, responde 422. O
+nome do operador não sai: a pessoa vê só `da_equipe`.
+
+## Medição e falhas (`SiteSaudeRestService`)
+
+| Método | Sessão | Envia | Resposta |
+|---|---|---|---|
+| `medir` | Não | `tela` (caminho em minúsculas, com `:id` no lugar dos números), `lcp_ms`, `inp_ms` (inteiros ou nulos), `cls` (número ou nulo) | `recebido: true` |
+| `relatar` | Não | `tela`, `nome` do erro (lista fechada em `SiteSaudeRestService`), `onde` (`assets/arquivo.js:linha:coluna`, `Classe::metodo` da lista ou nulo) | `recebido: true` |
+
+`relatar` conta a falha que só o aparelho viu, 30 por hora e endereço. A mensagem do erro não é enviada: pode ter dado da pessoa. Em `medir`, pelo menos uma medida. 120 por hora, por endereço. Tela fora da lista do servidor é gravada como `/outra`. Nada identifica a pessoa, e a linha é apagada depois de 30 dias.
 
 ## Endpoint novo
 

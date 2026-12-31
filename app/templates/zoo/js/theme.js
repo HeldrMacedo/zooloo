@@ -61,6 +61,69 @@ Template.getGlobalTheme = function() {
     return (saved !== null) ? saved : (document.documentElement.getAttribute('data-bs-theme') || 'light');
 };
 
+// Alertas de saúde do site em qualquer tela, enquanto houver algum: confere ao entrar e a cada minuto. Fechado pela pessoa, o
+// aviso volta em 5 minutos, ou na hora em que surgir um alerta novo.
+Template.vigiarSite = function() {
+    let vistos = {};
+    let fechadoEm = 0;
+    let uso = Date.now();
+
+    $(document).on('click keydown', function() {
+        uso = Date.now();
+    });
+
+    let abrir = function(texto) {
+        iziToast.error({
+            id: 'alerta-site',
+            title: 'Alerta do site',
+            message: '<span class="alerta-site-texto">' + texto + '</span><br><a generator="adianti" style="color:inherit;text-decoration:underline" href="index.php?class=SiteSaudeView">Abrir a saúde do site</a>',
+            position: 'bottomRight', // em cima cobriria o sino e o menu da pessoa
+            timeout: false,
+            onOpening: function(opcoes, toast) {
+                toast.setAttribute('role', 'alert');
+                $(toast).find('.iziToast-close').attr('aria-label', 'Fechar alerta do site');
+            },
+            onClosing: function(opcoes, toast, por) {
+                if (por == 'button' || por == 'drag') {
+                    fechadoEm = Date.now();
+                }
+            }
+        });
+    };
+
+    let conferir = function() {
+        // Sem uso há 15 minutos, para: senão a sessão do painel nunca venceria.
+        if (document.visibilityState !== 'visible' || Date.now() - uso > 15 * 60000) {
+            return;
+        }
+        fetch('engine.php?class=SiteSaudeView&method=onAlertas&static=1').then((r) => r.json()).then(function(alertas) {
+            let chaves = Object.keys(alertas);
+            let novo = chaves.some((chave) => !(chave in vistos));
+            let texto = Object.values(alertas).map((t) => $('<i>').text(t).html()).join('<br>');
+            let aberto = $('#alerta-site:not(.fechando)');
+            vistos = alertas;
+            if (aberto.length && !novo && chaves.length) {
+                if (aberto.find('.alerta-site-texto').html() != texto) {
+                    aberto.removeAttr('role').find('.alerta-site-texto').html(texto); // o leitor de tela só ouve alerta novo
+                }
+                return;
+            }
+            if (aberto.length) {
+                iziToast.hide({}, aberto.addClass('fechando').removeAttr('id')[0]);
+            }
+            if (novo || (chaves.length && Date.now() - fechadoEm > 5 * 60000)) {
+                abrir(texto);
+            }
+            if (novo) {
+                Template.updateNotificationDropdown();
+            }
+        }).catch(function() {}); // sem rede ou sessão vencida: tenta no próximo minuto
+    };
+
+    conferir();
+    setInterval(conferir, 60000);
+};
+
 // Marca no menu a tela aberta direto pela URL e abre o grupo dela
 Template.markCurrentMenuItem = function() {
     let atual = new URLSearchParams(window.location.search).get('class');

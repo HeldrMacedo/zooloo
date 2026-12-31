@@ -59,5 +59,12 @@ class SiteEndpoints
             'lista' => self::SESSAO,
             'marcarLida' => self::SESSAO,
         ],
+        'SiteSuporteRestService' => [
+            'abrir' => self::SESSAO,
+            'responder' => self::SESSAO,
+            'lista' => self::SESSAO,
+            'detalhe' => self::SESSAO,
+        ],
+        'SiteSaudeRestService' => ['medir' => self::PUBLICO, 'relatar' => self::PUBLICO],
     ];
 }

@@ -456,6 +456,14 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   schema `site`; **para sem mudar nada se `site.mov_jb` tiver linha**. Idempotente; aplicada em `applications` e `teste` em 2026-12-30.
   **Fazer `pg_dump -Fc` antes e publicar junto com o código**, com o site fechado: o anterior grava nas cópias. **Reverter:** sem
   bilhete `SALDO`, restaurar o backup e voltar o código. Com bilhete, só fechar: desativar o vendedor SITE.
+- `app/migrations/2027-01-01_site_painel.sql` — operação do site pelo painel: `site.auditoria_operador` (só inserção, por trigger que vale
+  até para o dono, e fora do alcance do papel do site), `site.ajuste` (pedido de um operador e decisão de outro, garantida por `CHECK`) e
+  o lançamento `ajuste`, que uma trigger recusa ao papel do site, `site.tarefa` (com o resultado da última execução), `site.alerta`,
+  `site.erro_hora` e `site.medicao` (saúde), os parâmetros `suporte_email` e `suporte_telefone`, `site.chamado` e `site.chamado_mensagem` (o papel do
+  site não assina mensagem como operador), o tipo de aviso `suporte` e os oito programas do menu Site, grupos 1 e 6. Rodar depois das
+  anteriores e publicar junto com o código. Idempotente; aplicada em `applications` e `teste` em 2026-12-31. **Reverter**, depois de
+  voltar o código: tirar do menu com `DELETE FROM system_group_program` e `system_program` desses oito programas; as tabelas podem ficar.
+  Com ajuste aprovado, não apagar `site.ajuste`: a conferência da carteira acusaria os lançamentos.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

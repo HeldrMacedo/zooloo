@@ -42,7 +42,18 @@ if ($ocupada) {
 }
 $falhas = CarteiraConferencia::receber($recebidos);
 ['diferencas' => $diferencas, 'pendencias' => $pendencias] = CarteiraConferencia::conferir($estornadas);
+// O que só o arquivo mostra fica alertando até a próxima conferência com o mesmo arquivo.
+$daqui = array_values(array_filter($diferencas, fn (string $d) => !str_starts_with($d, CarteiraConferencia::SO_NO_ARQUIVO)));
+SiteSaude::bater('conferir-carteira', count($daqui), ['diferencas' => $daqui, 'pendencias' => $pendencias]);
+if (isset($argv[1])) {
+    SiteSaude::bater('arquivo-estornados', count($diferencas) - count($daqui));
+}
+if (isset($argv[2])) {
+    SiteSaude::bater('arquivo-recebidos', count($falhas));
+}
 $diferencas = [...$falhas, ...$diferencas];
+SiteSaude::limpar();
+SiteSaude::vigiar();
 echo "Pagamentos confirmados agora: {$recuperados}\n";
 foreach ($pendencias as $p) {
     echo "PENDÊNCIA {$p}\n";
