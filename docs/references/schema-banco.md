@@ -440,6 +440,14 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   da anterior. Idempotente; aplicada em `applications` e `teste` em 2026-12-30. **Reverter**, só sem dívida descontada em parcelas e
   depois de voltar o código: `DROP TABLE site.transacao_estornada; DROP INDEX site.idx_site_lancamento_estorna; ALTER TABLE
   site.carteira_lancamento ADD CONSTRAINT carteira_lancamento_estorna_id_key UNIQUE (estorna_id);`.
+- `app/migrations/2026-12-31_site_jogos.sql` — aposta do site: `site.aposta_usuario` (de quem é cada `site.mov_jb`, a chave do pedido e o
+  débito), `site.aposta_premio` (quanto cada item creditou e o que falta devolver de correção para menos), os parâmetros
+  `aposta_area`, `aposta_quininha`, `aposta_seninha` e `aposta_lotinha` (nascem fechados), leitura de oito colunas de
+  `cfg_parametros` e a função `site.travar_sorteios`, que só trava linhas de `public.mov_sorteio`. Tira da cópia `site.mov_sorteio` os
+  dois índices únicos por extração. Rodar depois da anterior. Idempotente; aplicada em `applications` e `teste` em 2026-12-30.
+  **Reverter**, só enquanto não houver aposta e depois de voltar o código: `DROP FUNCTION site.travar_sorteios(integer[]); DROP TABLE
+  site.aposta_premio, site.aposta_usuario;` e apagar os quatro parâmetros. Com aposta, só fechar: `UPDATE site.parametro SET valor = '0'
+  WHERE chave = 'aposta_area'`.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

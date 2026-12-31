@@ -3640,6 +3640,20 @@ CREATE FUNCTION site.liberar_cadastro_abandonado(p_login text, p_email text) RET
 $$;
 
 
+--
+-- Name: travar_sorteios(integer[]); Type: FUNCTION; Schema: site; Owner: -
+--
+
+CREATE FUNCTION site.travar_sorteios(ids integer[]) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    PERFORM 1 FROM public.mov_sorteio WHERE sorteio_id = ANY (ids) ORDER BY sorteio_id FOR SHARE;
+END;
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -6061,6 +6075,37 @@ CREATE VIEW public.vw_vendajb AS
 
 
 --
+-- Name: aposta_premio; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.aposta_premio (
+    jb_sorteio_id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    lancamento_id bigint NOT NULL,
+    premio_centavos bigint NOT NULL,
+    falta_centavos bigint DEFAULT 0 NOT NULL,
+    versao integer DEFAULT 0 NOT NULL,
+    CONSTRAINT aposta_premio_falta_centavos_check CHECK ((falta_centavos >= 0)),
+    CONSTRAINT aposta_premio_premio_centavos_check CHECK ((premio_centavos >= 0))
+);
+
+
+--
+-- Name: aposta_usuario; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.aposta_usuario (
+    jb_id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    chave character varying(64) NOT NULL,
+    pedido character(64) NOT NULL,
+    lancamento_id bigint NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    avisado_em timestamp with time zone
+);
+
+
+--
 -- Name: auditoria; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -7599,6 +7644,38 @@ ALTER TABLE ONLY public.mov_pix_cobranca
 
 
 --
+-- Name: aposta_premio aposta_premio_lancamento_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_premio
+    ADD CONSTRAINT aposta_premio_lancamento_id_key UNIQUE (lancamento_id);
+
+
+--
+-- Name: aposta_premio aposta_premio_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_premio
+    ADD CONSTRAINT aposta_premio_pkey PRIMARY KEY (jb_sorteio_id);
+
+
+--
+-- Name: aposta_usuario aposta_usuario_lancamento_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_usuario
+    ADD CONSTRAINT aposta_usuario_lancamento_id_key UNIQUE (lancamento_id);
+
+
+--
+-- Name: aposta_usuario aposta_usuario_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_usuario
+    ADD CONSTRAINT aposta_usuario_pkey PRIMARY KEY (jb_id);
+
+
+--
 -- Name: auditoria auditoria_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -7684,14 +7761,6 @@ ALTER TABLE ONLY site.mov_jb_sort_palpite
 
 ALTER TABLE ONLY site.mov_jb_sorteio
     ADD CONSTRAINT mov_jb_sorteio_pkey PRIMARY KEY (jb_sorteio_id);
-
-
---
--- Name: mov_sorteio mov_sorteio_extracao_id_sorteio_numero_key; Type: CONSTRAINT; Schema: site; Owner: -
---
-
-ALTER TABLE ONLY site.mov_sorteio
-    ADD CONSTRAINT mov_sorteio_extracao_id_sorteio_numero_key UNIQUE (extracao_id, sorteio_numero);
 
 
 --
@@ -7788,6 +7857,14 @@ ALTER TABLE ONLY site.token
 
 ALTER TABLE ONLY site.transacao_estornada
     ADD CONSTRAINT transacao_estornada_pkey PRIMARY KEY (transaction_nsu);
+
+
+--
+-- Name: aposta_usuario uq_site_aposta_chave; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_usuario
+    ADD CONSTRAINT uq_site_aposta_chave UNIQUE (usuario_id, chave);
 
 
 --
@@ -8678,6 +8755,20 @@ CREATE UNIQUE INDEX uq_vendedor_mod_comissao ON public.cfg_vendedor_mod_comissao
 
 
 --
+-- Name: idx_site_aposta_sem_aviso; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_aposta_sem_aviso ON site.aposta_usuario USING btree (jb_id) WHERE (avisado_em IS NULL);
+
+
+--
+-- Name: idx_site_aposta_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_aposta_usuario ON site.aposta_usuario USING btree (usuario_id, jb_id);
+
+
+--
 -- Name: idx_site_auditoria_usuario; Type: INDEX; Schema: site; Owner: -
 --
 
@@ -8717,6 +8808,13 @@ CREATE INDEX idx_site_notificacao_usuario ON site.notificacao USING btree (usuar
 --
 
 CREATE INDEX idx_site_pagamento_situacao ON site.deposito_pagamento USING btree (situacao, pagamento_id);
+
+
+--
+-- Name: idx_site_premio_falta; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_premio_falta ON site.aposta_premio USING btree (usuario_id) WHERE (falta_centavos > 0);
 
 
 --
@@ -8850,13 +8948,6 @@ CREATE INDEX mov_jb_vendedor_id_data_hora_idx ON site.mov_jb USING btree (vended
 --
 
 CREATE INDEX mov_jb_vendedor_id_string_autorizacao_idx ON site.mov_jb USING btree (vendedor_id, string_autorizacao);
-
-
---
--- Name: mov_sorteio_extracao_id_data_sorteio_idx; Type: INDEX; Schema: site; Owner: -
---
-
-CREATE UNIQUE INDEX mov_sorteio_extracao_id_data_sorteio_idx ON site.mov_sorteio USING btree (extracao_id, data_sorteio) WHERE (situacao = 'A'::bpchar);
 
 
 --
@@ -9782,6 +9873,54 @@ ALTER TABLE ONLY public.system_wiki_share_group
 
 ALTER TABLE ONLY public.system_wiki_tag
     ADD CONSTRAINT system_wiki_tag_system_wiki_page_id_fkey FOREIGN KEY (system_wiki_page_id) REFERENCES public.system_wiki_page(id);
+
+
+--
+-- Name: aposta_premio aposta_premio_jb_sorteio_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_premio
+    ADD CONSTRAINT aposta_premio_jb_sorteio_id_fkey FOREIGN KEY (jb_sorteio_id) REFERENCES site.mov_jb_sorteio(jb_sorteio_id);
+
+
+--
+-- Name: aposta_premio aposta_premio_lancamento_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_premio
+    ADD CONSTRAINT aposta_premio_lancamento_id_fkey FOREIGN KEY (lancamento_id) REFERENCES site.carteira_lancamento(lancamento_id);
+
+
+--
+-- Name: aposta_premio aposta_premio_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_premio
+    ADD CONSTRAINT aposta_premio_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.carteira(usuario_id);
+
+
+--
+-- Name: aposta_usuario aposta_usuario_jb_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_usuario
+    ADD CONSTRAINT aposta_usuario_jb_id_fkey FOREIGN KEY (jb_id) REFERENCES site.mov_jb(jb_id);
+
+
+--
+-- Name: aposta_usuario aposta_usuario_lancamento_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_usuario
+    ADD CONSTRAINT aposta_usuario_lancamento_id_fkey FOREIGN KEY (lancamento_id) REFERENCES site.carteira_lancamento(lancamento_id);
+
+
+--
+-- Name: aposta_usuario aposta_usuario_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.aposta_usuario
+    ADD CONSTRAINT aposta_usuario_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
 
 
 --

@@ -35,6 +35,17 @@ class CarteiraConferencia
             SELECT 'depósito ' || p.deposito_id FROM deposito_pagamento p
              WHERE p.lancamento_id IS NOT NULL AND CASE WHEN p.situacao = 'estornado' THEN p.retido_centavos ELSE 0 END
                    <> -(SELECT COALESCE(sum(e.valor_centavos), 0) FROM carteira_lancamento e WHERE e.estorna_id = p.lancamento_id)",
+        'Aposta sem o débito certo' => "
+            SELECT 'aposta ' || a.jb_id FROM aposta_usuario a JOIN mov_jb j ON j.jb_id = a.jb_id JOIN carteira_lancamento l ON l.lancamento_id = a.lancamento_id
+             WHERE l.usuario_id <> a.usuario_id OR l.valor_centavos <> -round(j.total_bilhete * 100)
+                OR (j.cancelado = 'S') <> EXISTS (SELECT 1 FROM carteira_lancamento e WHERE e.estorna_id = l.lancamento_id)",
+        'Prêmio apurado diferente do creditado' => "
+            SELECT 'aposta ' || a.jb_id || ', item ' || js.jb_sorteio_id FROM aposta_usuario a JOIN mov_jb_sorteio js ON js.jb_id = a.jb_id
+              LEFT JOIN aposta_premio p ON p.jb_sorteio_id = js.jb_sorteio_id
+             WHERE round(js.sorteado_valor * 100) <> COALESCE(p.premio_centavos, 0)
+                OR p.premio_centavos + p.falta_centavos <> (
+                   SELECT COALESCE(sum(l.valor_centavos), 0) FROM carteira_lancamento l
+                    WHERE l.usuario_id = p.usuario_id AND (l.chave = 'premio:' || p.jb_sorteio_id OR l.chave LIKE 'ajuste:' || p.jb_sorteio_id || ':%'))",
     ];
 
     /** Trabalho parado. Não é erro de conta, mas alguém está esperando. */
@@ -46,6 +57,11 @@ class CarteiraConferencia
             SELECT 'depósito ' || p.deposito_id || ': faltaram ' || (d.valor_centavos - p.retido_centavos) || ' centavos'
               FROM deposito_pagamento p JOIN deposito d ON d.deposito_id = p.deposito_id
              WHERE p.lancamento_id IS NOT NULL AND p.situacao IN ('estornar', 'estornado') AND p.retido_centavos < d.valor_centavos",
+        'Sorteio encerrado e ainda não apurado no site' => "
+            SELECT 'sorteio ' || s.sorteio_id FROM site.mov_sorteio s JOIN public.mov_sorteio p USING (sorteio_id)
+             WHERE p.situacao = 'F' AND (s.situacao <> 'F' OR s.numeros_sorteados <> COALESCE(p.numeros_sorteados, ''))",
+        'Prêmio corrigido depois de gasto' => "
+            SELECT 'conta ' || usuario_id || ', item ' || jb_sorteio_id || ': faltam ' || falta_centavos || ' centavos' FROM aposta_premio WHERE falta_centavos > 0",
         'Conta excluída com saldo' => "
             SELECT 'conta ' || c.usuario_id || ': ' || (c.disponivel_centavos + c.reservado_centavos) || ' centavos'
               FROM carteira c JOIN usuario u ON u.usuario_id = c.usuario_id
