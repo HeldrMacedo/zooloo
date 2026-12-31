@@ -53,7 +53,7 @@
 
 **Movimento:**
 - `mov_sorteio` — sorteios (situacao: A=Aberto, F=Fechado; numeros_sorteados)
-- `mov_jb` — bilhetes de Jogo do Bicho (`meio_pagamento`: `DINHEIRO` ou `PIX`)
+- `mov_jb` — bilhetes de Jogo do Bicho (`meio_pagamento`: `DINHEIRO`, `PIX` ou, só no site, `SALDO`)
 - `mov_pix_cobranca` — vendas no Pix, da criação do link ao bilhete ou estorno (ADR-003)
 - `cfg_meio_pagamento_bloqueio` — meio bloqueado por banca (sem área nem vendedor), área ou vendedor
 - `mov_jb_sorteio` / `mov_jb_sort_palpite` — detalhe do JB por sorteio
@@ -408,9 +408,8 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   `previsao_premio` quando há palpite cotado. Só venda nova; o prêmio pago não muda. Idempotente; aplicada em
   `applications` e `teste` em 2026-12-27.
 - `app/migrations/2026-12-29_site_schema.sql` — schema `site` do site público: `mov_sorteio`, `mov_jb`, `mov_jb_sorteio`,
-  `mov_jb_sort_palpite`, 7 funções de apuração e seus triggers. **Gerada** por `scripts/gerar-schema-site.php`; não editar.
-  Mudou função de apuração em `public`: exporte o `schema.sql`, gere uma migration nova e aplique-a junto (o teste
-  `site-schema` acusa). Idempotente; aplicada em `applications` e `teste` em 2026-12-29.
+  `mov_jb_sort_palpite`, 7 funções de apuração e seus triggers. As cópias saem em
+  `2026-12-31_site_tabelas_da_banca.sql`, que não deve ser seguida de nova execução desta nem da próxima. Idempotente; aplicada em `applications` e `teste` em 2026-12-29.
 - `app/migrations/2026-12-29_site_servico.sql` — papel `zooloo_site` (escreve só em `site`; em `public`, lê cadastro e
   `mov_sorteio`), `site.parametro` e permissões. Rodar depois da anterior; cria o papel sem senha (ver
   [configuração](../design-docs/configuracao-ambiente.md#site-público)). Idempotente; aplicada em `applications` e `teste` em
@@ -427,7 +426,7 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   DROP FUNCTION site.liberar_cadastro_abandonado;`.
 - `app/migrations/2026-12-30_site_notificacao.sql` — avisos do site: `site.push_inscricao` (uma por sessão, com os tipos ligados no
   aparelho) e `site.notificacao` (o que foi avisado). Rodar depois das três anteriores. Idempotente. Aplicada em
-  `applications` e `teste` em 2026-12-30. **Reverter**: `DROP TABLE site.push_inscricao, site.notificacao;`, depois de voltar o código.
+  `applications` e `teste` em 2026-12-30, junto com as quatro seguintes. **Reverter**: `DROP TABLE site.push_inscricao, site.notificacao;`, depois de voltar o código.
 - `app/migrations/2026-12-31_site_carteira.sql` — carteira do site em centavos: `site.carteira` (disponível e reservado),
   `site.carteira_lancamento` (só inserção; estorno aponta o original), `site.deposito` e `site.deposito_pagamento` (pedido e cada
   pagamento avisado), `site.saque`, os limites em `site.parametro` (`deposito_*`, `saque_*`; o depósito nasce fechado) e o programa
@@ -448,6 +447,15 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   **Reverter**, só enquanto não houver aposta e depois de voltar o código: `DROP FUNCTION site.travar_sorteios(integer[]); DROP TABLE
   site.aposta_premio, site.aposta_usuario;` e apagar os quatro parâmetros. Com aposta, só fechar: `UPDATE site.parametro SET valor = '0'
   WHERE chave = 'aposta_area'`.
+- `app/migrations/2026-12-31_site_tabelas_da_banca.sql` — a aposta do site passa a ser bilhete em `public.mov_jb`
+  ([ADR-006](../design-docs/adr/ADR-006-aposta-do-site-nas-tabelas-da-banca.md)). Cria área, gerente, vendedor (comissão 0) e terminal
+  SITE, sem usuário; `aposta_vendedor` entra no lugar de `aposta_area`. `mov_jb.meio_pagamento` aceita `SALDO`. `mov_jb`,
+  `mov_jb_sorteio` e `mov_jb_sort_palpite` ganham segurança por linha: a política `site` só alcança bilhete do vendedor SITE com `SALDO`, e
+  a `banca` libera quem não é `zooloo_site`. `site.sorteio_apurado` guarda os números com que cada sorteio foi creditado, e
+  `site.vendedor()` devolve o cadastro SITE, ou nada se ele estiver inativo. Apaga as quatro tabelas `mov_*` e as 7 funções copiadas do
+  schema `site`; **para sem mudar nada se `site.mov_jb` tiver linha**. Idempotente; aplicada em `applications` e `teste` em 2026-12-30.
+  **Fazer `pg_dump -Fc` antes e publicar junto com o código**, com o site fechado: o anterior grava nas cópias. **Reverter:** sem
+  bilhete `SALDO`, restaurar o backup e voltar o código. Com bilhete, só fechar: desativar o vendedor SITE.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

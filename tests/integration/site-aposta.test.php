@@ -24,6 +24,10 @@ final class SjCenario
     /** @var array<string, int> modalidade por sigla do JB */
     public array $modalidade = [];
     public int $area = 0;
+    /** Vendedor SITE do teste. */
+    public int $vendedor = 0;
+    public int $gerente = 0;
+    public int $terminal = 0;
     public string $senha = '';
 
     /** Sorteio aberto da extração do jogo; $n 0 é o mais próximo. */
@@ -64,14 +68,25 @@ function sj_com_jogos(callable $fn): void
         $pdo = fx_pdo();
         $s = new SjCenario();
         $s->senha = $senha;
-        $s->area = (int) $pdo->query("INSERT INTO cad_area (descricao, ativo) VALUES ('EG-SITE', 'S') RETURNING area_id")->fetchColumn();
+        $s->area = eg_id('cad_area', 'area_id');
+        $s->gerente = eg_id('cad_coletor', 'coletor_id');
+        $s->vendedor = eg_id('cad_vendedor', 'vendedor_id');
+        $s->terminal = eg_id('cad_terminal', 'terminal_id');
+        // Como a migration cria: comissão zero na área, que vence a do cadastro (10%, de propósito) e a geral da modalidade.
+        $pdo->exec("INSERT INTO cad_area (area_id, descricao, ativo) VALUES ({$s->area}, 'EG-SITE', 'S')");
+        $pdo->exec("INSERT INTO cad_coletor (coletor_id, nome, area_id, ativo) VALUES ({$s->gerente}, 'EG-SITE', {$s->area}, 'S')");
+        $pdo->exec("INSERT INTO cfg_coletor_area (coletor_id, area_id, ativo) VALUES ({$s->gerente}, {$s->area}, true)");
+        $pdo->exec("INSERT INTO cad_vendedor (vendedor_id, area_id, coletor_id, nome, comissao, pode_cancelar, limite_venda, exibe_comissao, exibe_premiacao, treinamento, ativo)
+                    VALUES ({$s->vendedor}, {$s->area}, {$s->gerente}, 'EG-SITE', 10, 'N', 0, 'N', 'N', 'N', 'S')");
+        $pdo->exec("INSERT INTO cad_terminal (terminal_id, vendedor_id, tipo, serial, multi_usuario, ativo) VALUES ({$s->terminal}, {$s->vendedor}, 'SITE', 'EG-SITE', 'N', 'S')");
+        $pdo->exec("INSERT INTO cfg_vendedor_mod_comissao (comissao, area_id) VALUES (0, {$s->area})");
         $criadas = [];
         try {
             ['mapa' => $s->modalidade, 'criadas' => $criadas] = bm_garantir_modalidades($pdo, [...array_column(SJ_PREMIADAS, 0), 'MB', 'PS']);
             foreach ([1, 2, 3, 4] as $jogo) {
                 [$s->extracao[$jogo]] = bm_abrir_sorteio($pdo, ['area_id' => $s->area], ['filtro_banca' => $jogo, 'premiacao_maxima' => $jogo === 1 ? 10 : 5]);
             }
-            sp_parametro('aposta_area', (string) $s->area);
+            sp_parametro('aposta_vendedor', (string) $s->vendedor);
             foreach (['quininha', 'seninha', 'lotinha'] as $jogo) {
                 sp_parametro("aposta_{$jogo}", 'S');
             }
@@ -90,7 +105,8 @@ function sj_com_jogos(callable $fn): void
             foreach ($s->extracao as $extracao) {
                 fx_limpar_extracao($pdo, $extracao);
             }
-            foreach (['cfg_area_cotacao', 'cfg_area_limite', 'cad_area'] as $tabela) {
+            $pdo->exec("DELETE FROM cad_terminal WHERE vendedor_id = {$s->vendedor}");
+            foreach (['cfg_area_cotacao', 'cfg_area_limite', 'cfg_vendedor_mod_comissao', 'cad_vendedor', 'cfg_coletor_area', 'cad_coletor', 'cad_area'] as $tabela) {
                 $pdo->exec("DELETE FROM {$tabela} WHERE area_id = {$s->area}");
             }
             bm_remover_modalidades($pdo, $criadas);
@@ -150,12 +166,12 @@ function sj_http(int $porta, ScNavegador $n, array $chamadas, ?PDO $segura = nul
     return array_map(fn ($ch) => [curl_getinfo($ch, CURLINFO_RESPONSE_CODE), json_decode((string) curl_multi_getcontent($ch), true)['data'] ?? null], $chs);
 }
 
-test('aposta do site: grava no schema site, debita o total do servidor e não toca em public', function () {
+test('aposta do site: é um bilhete do vendedor SITE, sem comissão, ligado à pessoa e pago com o saldo', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_ap1', 5000);
-        $contar = fn () => fx_pdo()->query("SELECT md5(string_agg(t::text, '|')) FROM (SELECT * FROM public.mov_sorteio ORDER BY sorteio_id) t")->fetchColumn()
-            . fx_pdo()->query('SELECT count(*) FROM public.mov_jb')->fetchColumn();
-        $antes = $contar();
+        $sorteios = fn () => fx_pdo()->query("SELECT md5(string_agg(t::text, '|')) FROM (SELECT * FROM public.mov_sorteio ORDER BY sorteio_id) t")->fetchColumn();
+        $antes = $sorteios();
+        fx_pdo()->exec("INSERT INTO cfg_vendedor_mod_comissao (comissao, modalidade_id) VALUES (15, {$s->modalidade['M']})");
         $itens = [$s->item('M', ['1234', '5678'], ['colocacao_final' => 5, 'rateado' => false, 'valor_centavos' => 10]), $s->cartela(2, $s->sorteio(2))];
 
         $v = $n->ok('validar', SJ + ['itens' => $itens]);
@@ -164,10 +180,16 @@ test('aposta do site: grava no schema site, debita o total do servidor e não to
         assertSameValue([300, 'aberta', 0, true, 2], [$a['total_centavos'], $a['situacao'], $a['premio_centavos'], $a['pode_cancelar'], count($a['itens'])]);
         assertSameValue([100, 200], array_column($a['itens'], 'total_centavos'));
         assertSameValue([4700, 0], sw_saldo('sc_ap1'));
-        assertSameValue($antes, $contar());
+        fx_pdo()->exec("DELETE FROM cfg_vendedor_mod_comissao WHERE area_id IS NULL AND modalidade_id = {$s->modalidade['M']}");
+        assertSameValue($antes, $sorteios());
 
-        $jb = fx_pdo()->query("SELECT area_id, coletor_id, terminal_id, vendedor_id, data_hora_servidor IS NOT NULL AS hora, chave_idempotencia FROM site.mov_jb WHERE jb_id = {$a['id']}")->fetch();
-        assertSameValue([$s->area, 0, 0, 0, true, null], array_values($jb));
+        $jb = fx_pdo()->query(
+            "SELECT area_id, coletor_id, terminal_id, vendedor_id, bilhete_numero, meio_pagamento, comissao_valor, data_hora_servidor IS NOT NULL AS hora, chave_idempotencia, nome_cliente,
+                    (SELECT sum(comissao_sorteio) FROM mov_jb_sorteio js WHERE js.jb_id = j.jb_id) AS comissao_itens,
+                    (SELECT array_agg(usuario_id)::text FROM site.aposta_usuario a WHERE a.jb_id = j.jb_id) AS dono
+               FROM public.mov_jb j WHERE jb_id = {$a['id']}"
+        )->fetch();
+        assertSameValue([$s->area, $s->gerente, $s->terminal, $s->vendedor, $a['id'], 'SALDO', '0.00', true, null, null, '0.00', '{' . sc_id('sc_ap1') . '}'], array_values($jb));
         assertTrue(abs(time() - strtotime($a['criada_em'])) < 60, 'hora de São Paulo');
     });
 });
@@ -199,7 +221,7 @@ test('aposta do site: recusas não gravam nem debitam', function () {
         $n->acesso = '';
         assertSameValue(401, $n->chamar('registrar', SJ + ['itens' => [$ok], 'chave' => bin2hex(random_bytes(16))])[0]);
         assertSameValue([0, [500, 0]], [sj_apostas('sc_ap2'), sw_saldo('sc_ap2')]);
-        assertSameValue(0, (int) fx_pdo()->query("SELECT count(*) FROM site.mov_jb WHERE area_id = {$s->area}")->fetchColumn());
+        assertSameValue(0, (int) fx_pdo()->query("SELECT count(*) FROM public.mov_jb WHERE vendedor_id = {$s->vendedor}")->fetchColumn());
     });
 });
 
@@ -331,26 +353,77 @@ test('aposta do site: cancelar devolve tudo uma vez, só com todos os sorteios a
     });
 });
 
-test('aposta do site: trocar ou fechar a área do site não prende quem quer cancelar', function () {
+test('aposta do site: desativar o vendedor SITE fecha os jogos e não prende quem quer cancelar', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_ap11', 1000);
         $id = sj_apostar($n, [$s->item()])['id'];
-        sp_parametro('aposta_area', '0');
+        fx_pdo()->exec("UPDATE cad_vendedor SET ativo = 'N' WHERE vendedor_id = {$s->vendedor}");
+        $n->recusa(422, 'não está disponível no site', 'registrar', SJ + ['itens' => [$s->item()], 'chave' => bin2hex(random_bytes(16))]);
         assertSameValue(true, $n->ok('detalhe', SJ + ['id' => $id])['pode_cancelar']);
         assertSameValue('cancelada', $n->ok('cancelar', SJ + ['id' => $id])['situacao']);
         assertSameValue([1000, 0], sw_saldo('sc_ap11'));
     });
 });
 
-test('aposta do site: extração fora da área ou sorteio retirado pela banca não prendem o dinheiro', function () {
+test('aposta do site: nem com usuário ligado ao vendedor SITE o app cancela o bilhete, e o painel não cria esse usuário', function () {
+    sj_com_jogos(function (SjCenario $s) {
+        eg_com_fixture(function (array $f) use ($s) {
+            $n = sj_conta('sc_ap20', 1000);
+            $id = sj_apostar($n, [$s->item()])['id'];
+            $salvar = fn () => eg_como($f['master'], fn () => eg_saida(function () use ($s) {
+                $_POST = $campos = ['vendedor_id' => (string) $s->vendedor, 'nome' => 'EG-SITE', 'login' => 'eg_site_login', 'area_id' => (string) $s->area, 'ativo' => 'S',
+                    'password' => 'senha-de-teste', 'repassword' => 'senha-de-teste', 'pode_cancelar' => 'S'];
+                (new VendedorForm())->onSave($campos);
+            }));
+            $post = $_POST;
+            $saida = $salvar();
+            $_POST = $post;
+            assertContainsText('Vendedor do site', $saida);
+            assertSameValue(0, (int) fx_pdo()->query("SELECT count(*) FROM system_users WHERE login = 'eg_site_login'")->fetchColumn());
+
+            fx_pdo()->exec("UPDATE cad_vendedor SET usuario_id = {$f['admin']}, pode_cancelar = 'S' WHERE vendedor_id = {$s->vendedor}");
+            try {
+                assertThrows(fn () => BilheteRestService::cancelar(['_auth' => ['id' => $f['admin']], 'bilhete_id' => $id, 'data' => ['bilhete_id' => $id, 'motivo' => 'teste de cancelamento']]), 'só a pessoa cancela');
+            } finally {
+                fx_pdo()->exec("UPDATE cad_vendedor SET usuario_id = NULL WHERE vendedor_id = {$s->vendedor}");
+            }
+            assertSameValue([800, 0], sw_saldo('sc_ap20'));
+        });
+    });
+});
+
+test('aposta do site: cadastro SITE desativado durante a espera recusa sem debitar', function () {
+    sj_com_jogos(function (SjCenario $s) {
+        $n = sj_conta('sc_ap21', 1000);
+        $item = $s->item();
+        sj_apostar($n, [$item]);
+        seg_com_servidor(sj_ambiente($s->senha), function ($pedir, $porta) use ($n, $item, $s) {
+            $c = fd_outra_conexao();
+            $c->beginTransaction();
+            $c->exec("SELECT 1 FROM site.sorteio_apurado WHERE sorteio_id = {$item['sorteio_id']} FOR UPDATE");
+            $r = sj_http($porta, $n, [['method' => 'registrar', 'itens' => [$item], 'chave' => 'cadastro-mudou-na-espera']], $c, function () use ($c, $s) {
+                fx_pdo()->exec("UPDATE cad_vendedor SET ativo = 'N' WHERE vendedor_id = {$s->vendedor}");
+                $c->commit();
+            });
+            assertSameValue([422, 'Este jogo não está disponível no site.'], $r[0]);
+        });
+        assertSameValue([800, 0], sw_saldo('sc_ap21'));
+    });
+});
+
+test('aposta do site: extração fora da área não prende o dinheiro, e o sorteio com aposta do site não é apagado', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_ap13', 1000);
         $id = sj_apostar($n, [$s->item()])['id'];
         fx_pdo()->exec("DELETE FROM cfg_area_extracao WHERE area_id = {$s->area} AND extracao_id = {$s->extracao[1]}");
         assertSameValue('cancelada', $n->ok('cancelar', SJ + ['id' => $id])['situacao']);
         $id = sj_apostar($n, [$s->cartela(2, $s->sorteio(2))])['id'];
-        // O painel apaga o sorteio futuro sem aposta da banca quando o dia sai da extração.
-        fx_pdo()->exec("DELETE FROM public.mov_sorteio WHERE sorteio_id = {$s->sorteio(2)}");
+        // O painel tira da extração o dia da semana dos dois próximos sorteios: só sai o que não tem aposta.
+        [$aberto, $depois] = [$s->sorteio(2), $s->sorteio(2, 1)];
+        $dias = array_map(fn (array $x) => ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'][(int) date('w', strtotime($x['data_sorteio']))], array_slice(fx_abertos(fx_pdo(), $s->extracao[2]), 0, 2));
+        fx_pdo()->exec("UPDATE cad_extracao SET {$dias[0]} = 'N', {$dias[1]} = 'N' WHERE extracao_id = {$s->extracao[2]}");
+        $ficou = fn (int $sorteio) => (int) fx_pdo()->query("SELECT count(*) FROM public.mov_sorteio WHERE sorteio_id = {$sorteio}")->fetchColumn();
+        assertSameValue([1, 0], [$ficou($aberto), $ficou($depois)]);
         $d = $n->ok('detalhe', SJ + ['id' => $id]);
         assertSameValue([true, 1], [$d['pode_cancelar'], count($d['itens'])]);
         assertSameValue('cancelada', $n->ok('cancelar', SJ + ['id' => $id])['situacao']);
@@ -363,23 +436,29 @@ test('aposta do site: com aposta aberta no site a maior cartela da banca não mu
         $n = sj_conta('sc_ap14', 1000);
         $cartela = $s->cartela(2, $s->sorteio(2));
         $mod = fx_pdo()->query("SELECT * FROM cad_modalidade WHERE modalidade_id = {$cartela['modalidade_id']}")->fetch(PDO::FETCH_ASSOC);
-        $id = sj_apostar($n, [$cartela])['id'];
-        assertContainsText('apostas em aberto', mf_salvar_quininha($mod, ['qtd_dezenas_grade' => '81']));
-        $n->ok('cancelar', SJ + ['id' => $id]);
-        assertContainsText('salva com sucesso', mf_salvar_quininha($mod, ['qtd_dezenas_grade' => '81']));
+        try {
+            $id = sj_apostar($n, [$cartela])['id'];
+            assertContainsText('apostas em aberto', mf_salvar_quininha($mod, ['qtd_dezenas_grade' => '81']));
+            $n->ok('cancelar', SJ + ['id' => $id]);
+            assertContainsText('salva com sucesso', mf_salvar_quininha($mod, ['qtd_dezenas_grade' => '81']));
+        } finally { // a cartela maior mudaria os outros testes e a próxima rodada
+            $colunas = array_diff(array_keys($mod), ['modalidade_id']);
+            fx_pdo()->prepare('UPDATE cad_modalidade SET ' . implode(' = ?, ', $colunas) . " = ? WHERE modalidade_id = {$mod['modalidade_id']}")
+                ->execute(array_values(array_intersect_key($mod, array_flip($colunas))));
+        }
     });
 });
 
 test('aposta do site: a hora limite que passa durante a espera por uma trava recusa a aposta', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_ap12');
-        sj_apostar($n, [$s->item()]); // cria a cópia do sorteio
+        sj_apostar($n, [$s->item()]); // cria a linha do sorteio em site.sorteio_apurado
         $outra = fd_outra_conexao();
         seg_com_servidor(sj_ambiente($s->senha), function ($pedir, $porta) use ($n, $s, $outra) {
             $item = $s->item();
             $outra->exec("UPDATE public.cad_extracao SET hora_limite = CAST(clock_timestamp() AT TIME ZONE 'America/Sao_Paulo' + interval '3 seconds' AS time) WHERE extracao_id = {$s->extracao[1]}");
             $outra->beginTransaction();
-            $outra->exec("SELECT 1 FROM site.mov_sorteio WHERE sorteio_id = {$item['sorteio_id']} FOR UPDATE");
+            $outra->exec("SELECT 1 FROM site.sorteio_apurado WHERE sorteio_id = {$item['sorteio_id']} FOR UPDATE");
             $r = sj_http($porta, $n, [['method' => 'registrar', 'itens' => [$item], 'chave' => 'aposta-que-esperou-1']], $outra, function () use ($outra) {
                 sleep(4);
                 $outra->commit();
@@ -391,7 +470,7 @@ test('aposta do site: a hora limite que passa durante a espera por uma trava rec
     });
 });
 
-test('aposta do site: sorteio remarcado acompanha a data, e outro pode ocupar a data antiga', function () {
+test('aposta do site: sorteio remarcado mostra a data nova', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_ap9');
         [$a, $b] = [$s->sorteio(), $s->sorteio(1, 1)];
@@ -400,9 +479,8 @@ test('aposta do site: sorteio remarcado acompanha a data, e outro pode ocupar a 
         fx_pdo()->exec("UPDATE public.mov_sorteio SET data_sorteio = data_sorteio - 1 WHERE sorteio_id = {$b}");
         sj_apostar($n, [$s->item('M', '1234', ['sorteio_id' => $b])]);
         $r = sj_apostar($n, [$s->item('M', '1234', ['sorteio_id' => $a])]);
-        $datas = fn (string $schema) => fx_pdo()->query("SELECT sorteio_id, data_sorteio::text FROM {$schema}.mov_sorteio WHERE sorteio_id IN ({$a}, {$b}) ORDER BY 1")->fetchAll();
-        assertSameValue($datas('public'), $datas('site'));
-        assertContainsText($datas('public')[0]['data_sorteio'], $r['itens'][0]['limite']);
+        $data = fx_pdo()->query("SELECT data_sorteio::text FROM public.mov_sorteio WHERE sorteio_id = {$a}")->fetchColumn();
+        assertContainsText($data, $r['itens'][0]['limite']);
     });
 });
 
@@ -454,7 +532,7 @@ test('aposta do site: JB só com APP_ENV=test, loteria só com o parâmetro, e n
         fx_pdo()->exec("UPDATE cfg_parametros SET ativo_quininha = 'N'");
         assertSameValue([1, 3, 4], $jogos(), 'desligada na banca');
         $recusa($cartela);
-        sp_parametro('aposta_area', '0');
+        sp_parametro('aposta_vendedor', '0');
         assertSameValue([], $jogos());
         $recusa($s->item());
     });

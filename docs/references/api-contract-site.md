@@ -57,7 +57,7 @@ tempo indeterminado).
 | `trocarSenha` | Sim | `senha` (atual), `nova` | `trocada: true`; encerra as outras sessões |
 | `pausar` | Sim | `periodo`: `1`, `7`, `30`, `90`, `180` ou `indeterminada` (texto) | Perfil. Nunca encurta uma pausa em curso |
 | `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `apostas`, `historico` |
-| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais e as chaves Pix, e guarda os lançamentos sem nome. Com saldo, saque em andamento ou aposta esperando resultado, 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
+| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais e as chaves Pix, e guarda os lançamentos sem nome. Com saldo, saque em andamento, dívida (prêmio corrigido ou depósito estornado) ou aposta esperando resultado (inclusive correção ainda não creditada), 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
 
 Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos, até 20 tentativas por
 conta em 24 horas, somando reenvios e endereços. Cadastro não confirmado libera o e-mail em 15 minutos e o usuário em 24
@@ -133,7 +133,7 @@ Todos exigem sessão e só mostram o que é da própria pessoa.
 | `lista` | `situacao`, `depois` (opcionais) | `itens` (20 por página, resumo da aposta) e `proxima` |
 | `detalhe` | `id` | Aposta |
 | `repetir` | `id` | `itens` (com `jogo`, sem sorteio), `ratear_extracoes`, `ignorados`, `avisos` |
-| `cancelar` | `id` | Aposta. Só com todos os sorteios abertos, ou apagados pela banca; devolve tudo. Repetir não devolve de novo |
+| `cancelar` | `id` | Aposta. Só com todos os sorteios abertos; devolve tudo. Repetir não devolve de novo |
 
 - **Item enviado:** `modalidade_id`, `palpites` (textos), `colocacao_inicial`, `colocacao_final`, `valor_centavos`, `rateado` e
   `sorteio_id` ou `ratear_sorteios` (lista: o valor é dividido entre eles). Até 150 itens, contando um por extração.
@@ -144,7 +144,7 @@ Todos exigem sessão e só mostram o que é da própria pessoa.
   `colocacao_final`, `rateado`, `total_centavos`, `brinde`, `previsao_centavos`, `premio_centavos`, `extracao`, `limite`, `apurado`,
   `numeros`, `acertos` (Bicho: `palpite` e `colocacoes`) e `dezenas_certas` (cartela).
 - Conta em pausa não registra, mas consulta e cancela.
-- O prêmio é apurado pelas triggers do schema `site` e creditado por `scripts/apurar-site.php`; as consultas de aposta e resultado fazem o mesmo como
+- O prêmio é apurado pelas triggers da banca e creditado por `scripts/apurar-site.php`; as consultas de aposta e resultado fazem o mesmo como
   reserva, até dois sorteios por vez. Correção de resultado ajusta o crédito; o que já foi gasto é descontado dos créditos seguintes.
 
 ## Avisos (`SiteNotificacaoRestService`)

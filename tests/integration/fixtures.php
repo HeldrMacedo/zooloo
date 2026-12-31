@@ -112,6 +112,10 @@ function fx_vincular_area(PDO $pdo, int $extracaoId, int $areaId, bool $ativo = 
 /** Remove a extração de teste e tudo que depende dela. */
 function fx_limpar_extracao(PDO $pdo, int $extracaoId): void
 {
+    foreach (['aposta_premio', 'aposta_usuario'] as $tabela) { // aposta do site de um teste interrompido
+        $pdo->prepare("DELETE FROM site.{$tabela} x USING mov_jb_sorteio js JOIN mov_sorteio ms USING (sorteio_id)
+                        WHERE ms.extracao_id = ? AND js." . ($tabela === 'aposta_premio' ? 'jb_sorteio_id = x.jb_sorteio_id' : 'jb_id = x.jb_id'))->execute([$extracaoId]);
+    }
     $pdo->prepare(
         'DELETE FROM mov_jb WHERE jb_id IN (
             SELECT js.jb_id FROM mov_jb_sorteio js

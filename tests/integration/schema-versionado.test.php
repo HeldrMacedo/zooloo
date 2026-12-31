@@ -72,6 +72,10 @@ function sv_catalogo(PDO $pdo): array
                             FROM pg_depend d JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
                            WHERE d.classid = 'pg_class'::regclass AND d.objid = seqrelid AND d.deptype IN ('a', 'i')))
           FROM pg_sequence
+        UNION ALL
+        SELECT 'politica ' || polrelid::regclass || '.' || polname,
+               concat_ws(' ', c.relrowsecurity, polcmd, polroles::regrole[]::text, pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid))
+          FROM pg_policy JOIN pg_class c ON c.oid = polrelid
         SQL;
     return array_map(
         fn (string $definicao) => str_replace("\r\n", "\n", $definicao),

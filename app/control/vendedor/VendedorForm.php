@@ -276,6 +276,13 @@ class VendedorForm extends TPage
             if (!empty($data->vendedor_id))
             {
                 EscopoAcesso::exigirVendedor($data->vendedor_id);
+                // Salvar aqui criaria um usuário para ele, e as apostas do site apareceriam no app dessa pessoa.
+                $doSite = TTransaction::get()->prepare("SELECT 1 FROM site.parametro WHERE chave = 'aposta_vendedor' AND valor = ?");
+                $doSite->execute([(string) (int) $data->vendedor_id]);
+                if ($doSite->fetchColumn())
+                {
+                    throw new Exception('Vendedor do site: não tem login e não é editado aqui. Para fechar os jogos do site, desative-o na lista.');
+                }
             }
             EscopoAcesso::exigirArea($data->area_id);
 

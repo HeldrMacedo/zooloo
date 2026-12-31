@@ -54,12 +54,15 @@ final class ResultadoGravacao
      * Trava os itens do sorteio e diz se algum já foi pago. O FOR UPDATE espera um pagamento em
      * andamento. PagamentoPremio::pagar trava as mesmas linhas na mesma ordem (jb_sorteio_id), e a trigger
      * de apuração as muda sem ordem: travar antes evita o deadlock também no primeiro lançamento. Olha
-     * `sorteado_pago`, não `pago_em`: pagamentos antigos ficaram sem data.
+     * `sorteado_pago`, não `pago_em`: pagamentos antigos ficaram sem data. Prêmio de bilhete do site não conta: ele é
+     * crédito em saldo, e SiteApuracao lança a diferença depois da correção.
      */
     private static function travarItens(int $sorteio_id): bool
     {
         $stmt = TTransaction::get()->prepare(
-            'SELECT sorteado_pago FROM mov_jb_sorteio WHERE sorteio_id = :id ORDER BY jb_sorteio_id FOR UPDATE'
+            "SELECT CASE WHEN jb.meio_pagamento = 'SALDO' THEN 'N' ELSE js.sorteado_pago END
+               FROM mov_jb_sorteio js JOIN mov_jb jb ON jb.jb_id = js.jb_id
+              WHERE js.sorteio_id = :id ORDER BY js.jb_sorteio_id FOR UPDATE OF js"
         );
         $stmt->execute([':id' => $sorteio_id]);
         return in_array('S', $stmt->fetchAll(PDO::FETCH_COLUMN), true);

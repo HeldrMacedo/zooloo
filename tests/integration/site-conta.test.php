@@ -74,8 +74,8 @@ function sc_limpar(): void
     foreach (['aposta_premio', 'aposta_usuario'] as $tabela) {
         $pdo->exec("DELETE FROM site.{$tabela} WHERE usuario_id IN ({$ids})");
     }
-    $pdo->exec("DELETE FROM site.mov_jb WHERE jb_id IN ({$lista})");
-    $pdo->exec('DELETE FROM site.mov_sorteio s WHERE NOT EXISTS (SELECT 1 FROM site.mov_jb_sorteio js WHERE js.sorteio_id = s.sorteio_id)');
+    $pdo->exec("DELETE FROM public.mov_jb WHERE jb_id IN ({$lista})");
+    $pdo->exec('DELETE FROM site.sorteio_apurado s WHERE NOT EXISTS (SELECT 1 FROM site.aposta_usuario a JOIN public.mov_jb_sorteio js USING (jb_id) WHERE js.sorteio_id = s.sorteio_id)');
     foreach (['deposito', 'saque', 'carteira_lancamento', 'carteira'] as $tabela) {
         $pdo->exec("DELETE FROM site.{$tabela} WHERE usuario_id IN ({$ids})");
     }

@@ -55,6 +55,7 @@ test('PosVenda: motivoNaoCancela na ordem cancelado, instantâneo, pago, encerra
         'Bilhete com sorteio encerrado não pode ser cancelado',
         PosVenda::motivoNaoCancela($aberto, [pv_item(), pv_item(['situacao' => 'F'])], true)
     );
+    assertSameValue('Bilhete do site: só a pessoa cancela, pelo site', PosVenda::motivoNaoCancela(['meio_pagamento' => 'SALDO'] + $aberto, [pv_item()], false));
     assertSameValue('Dia já fechado: o bilhete não pode ser cancelado', PosVenda::motivoNaoCancela($aberto, [pv_item()], true));
     assertSameValue(null, PosVenda::motivoNaoCancela($aberto, [pv_item(), pv_item()], false));
 });

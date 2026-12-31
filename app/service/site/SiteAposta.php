@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Aposta da pessoa no site: mesmas regras do bilhete do vendedor (`ApostaRegras`), gravada no schema `site` e paga com o
- * saldo. Ordem das travas: conta, cartelas, sorteios em public, aposta e, por último, carteira.
+ * Aposta da pessoa no site: um bilhete do vendedor SITE nas tabelas da banca, com as mesmas regras (`ApostaRegras`), pago
+ * com o saldo e ligado à pessoa em `aposta_usuario`. Ordem das travas: conta, cartelas, sorteios, aposta e, por último, carteira.
  */
 final class SiteAposta
 {
@@ -30,18 +30,16 @@ final class SiteAposta
         $liberados = self::liberados($c);
         $erros = [];
         $total = 0;
-        self::lendoBanca($c, function () use ($c, $partes, $area, $liberados, &$erros, &$total): void {
-            foreach ($partes as $jogo) {
-                try {
-                    $total += Dinheiro::de(self::preparar($c, $jogo, $area, $liberados)['total_jogo'])->centavos();
-                } catch (BusinessException $e) {
-                    $erros[] = [
-                        'indice' => $jogo['indice'], 'sorteio_id' => $jogo['sorteio_id'], 'modalidade_id' => $jogo['modalidade_id'],
-                        'mensagem' => $e->getMessage(),
-                    ];
-                }
+        foreach ($partes as $jogo) {
+            try {
+                $total += Dinheiro::de(self::preparar($c, $jogo, $area, $liberados)['total_jogo'])->centavos();
+            } catch (BusinessException $e) {
+                $erros[] = [
+                    'indice' => $jogo['indice'], 'sorteio_id' => $jogo['sorteio_id'], 'modalidade_id' => $jogo['modalidade_id'],
+                    'mensagem' => $e->getMessage(),
+                ];
             }
-        });
+        }
         return ['valida' => $geral === null && $erros === [], 'total_centavos' => $total, 'erro_geral' => $geral, 'erros' => $erros];
     }
 
@@ -63,23 +61,33 @@ final class SiteAposta
         self::travarSorteios($c, array_column($partes, 'sorteio_id'));
 
         $liberados = self::liberados($c);
-        $preparados = self::lendoBanca($c, fn () => array_map(fn (array $jogo) => self::preparar($c, $jogo, $area, $liberados), $partes));
+        $preparados = array_map(fn (array $jogo) => self::preparar($c, $jogo, $area, $liberados), $partes);
         $somar = fn (array $lista) => Dinheiro::soma(array_map(fn (array $p) => Dinheiro::de($p['total_jogo']), $lista));
         $total = $somar($preparados);
         $sorteios = array_values(array_unique(array_column($preparados, 'sorteio_id')));
 
-        self::copiarSorteios($c, $sorteios);
+        // Aposta nova num sorteio já apurado (a banca o reabriu): precisa ser apurado de novo, mesmo que saia o mesmo resultado.
+        SiteBanco::rodar(
+            $c,
+            'INSERT INTO sorteio_apurado AS s (sorteio_id) SELECT unnest(CAST(? AS integer[])) ORDER BY 1
+             ON CONFLICT (sorteio_id) DO UPDATE SET numeros = NULL WHERE s.numeros IS NOT NULL',
+            [self::lista($sorteios)]
+        );
         // De novo, com todas as travas na mão: a hora limite pode ter passado durante a espera.
-        self::lendoBanca($c, fn () => array_map(fn (int $id) => ApostaRegras::validarSorteioAberto($c, $id, $area), $sorteios));
+        array_map(fn (int $id) => ApostaRegras::validarSorteioAberto($c, $id, $area), $sorteios);
         $aposta = (int) SiteBanco::rodar(
             $c,
-            "INSERT INTO mov_jb (area_id, coletor_id, terminal_id, vendedor_id, bilhete_numero, sorteios_ids, sorteios_quantidade, total_bilhete,
-                                 comissao_valor, data_hora, data_hora_servidor)
-             SELECT ?, 0, 0, 0, 0, ?, ?, ?, 0, t, t FROM (SELECT statement_timestamp() AT TIME ZONE 'America/Sao_Paulo' AS t) agora RETURNING jb_id",
-            [$area, implode(',', $sorteios), count($sorteios), $total->paraBanco()]
+            "INSERT INTO mov_jb (jb_id, bilhete_numero, area_id, coletor_id, terminal_id, vendedor_id, sorteios_ids, sorteios_quantidade, total_bilhete,
+                                 comissao_valor, meio_pagamento, data_hora)
+             SELECT n.id, n.id, v.area_id, v.coletor_id, v.terminal_id, v.vendedor_id, ?, ?, ?, 0, 'SALDO', statement_timestamp() AT TIME ZONE 'America/Sao_Paulo'
+               FROM site.vendedor() v CROSS JOIN (SELECT nextval('public.mov_jb_jb_id_seq') AS id) n WHERE v.area_id = ? RETURNING jb_id",
+            [implode(',', $sorteios), count($sorteios), $total->paraBanco(), $area]
         )->fetchColumn();
+        if ($aposta === 0) { // o cadastro SITE mudou de área, ou foi desativado, durante a espera: as regras valiam para a outra
+            throw new BusinessException('Este jogo não está disponível no site.');
+        }
         foreach ($preparados as $p) {
-            // As triggers do schema site geram os palpites e a previsão do prêmio.
+            // As triggers da banca geram os palpites, a previsão do prêmio e a comissão, que é zero.
             SiteBanco::rodar(
                 $c,
                 'INSERT INTO mov_jb_sorteio (jb_id, sorteio_id, modalidade_id, palpites, palpites_quantidade, colocao_inicial, colocao_final, valor_palpites,
@@ -134,8 +142,8 @@ final class SiteAposta
     }
 
     /**
-     * Nenhum sorteio passou da hora limite nem tem resultado. Não importa se a banca parou de vender a extração, e sorteio que
-     * ela apagou nunca terá resultado: o dinheiro não fica preso.
+     * Nenhum sorteio passou da hora limite nem tem resultado. Não importa se a banca parou de vender a extração: o dinheiro
+     * não fica preso.
      *
      * @param list<int|string> $sorteios
      */
@@ -143,17 +151,17 @@ final class SiteAposta
     {
         return SiteBanco::linha(
             $c,
-            "SELECT 1 FROM site.mov_sorteio s JOIN cad_extracao e USING (extracao_id) LEFT JOIN public.mov_sorteio p USING (sorteio_id)
-              WHERE s.sorteio_id = ANY (CAST(? AS integer[])) AND (s.situacao = 'F' OR p.situacao <> 'A' OR trim(COALESCE(p.numeros_sorteados, '')) <> ''
-                 OR p.data_sorteio + e.hora_limite <= statement_timestamp() AT TIME ZONE 'America/Sao_Paulo') LIMIT 1",
+            "SELECT 1 FROM mov_sorteio s JOIN cad_extracao e USING (extracao_id)
+              WHERE s.sorteio_id = ANY (CAST(? AS integer[])) AND (s.situacao <> 'A' OR trim(COALESCE(s.numeros_sorteados, '')) <> ''
+                 OR s.data_sorteio + e.hora_limite <= statement_timestamp() AT TIME ZONE 'America/Sao_Paulo') LIMIT 1",
             [self::lista($sorteios)]
         ) === null;
     }
 
-    /** Área da banca usada pelo site; 0 sem nenhuma. */
+    /** Área do vendedor SITE; 0 sem vendedor, ou com ele ou a área inativos. */
     public static function area(PDO $c): int
     {
-        return Carteira::parametro($c, 'aposta_area');
+        return (int) (SiteBanco::linha($c, 'SELECT area_id FROM site.vendedor()')['area_id'] ?? 0);
     }
 
     /** @return list<int> `filtro_banca` dos jogos que aceitam aposta agora, no site e na banca */
@@ -169,22 +177,6 @@ final class SiteAposta
                 ? getenv('APP_ENV') === 'test'
                 : ($parametros[self::JOGOS[$jogo]] ?? 'N') === 'S' && !ModalidadeRestService::jogoDesligado($c, $jogo)
         ));
-    }
-
-    /**
-     * Roda $fn com `public` na frente: o código da banca cita `mov_sorteio` sem schema, e a cópia do site não vale para
-     * decidir venda nem mostrar resultado. Exceção sai com a transação inteira desfeita, e o caminho volta junto.
-     *
-     * @template T
-     * @param callable(): T $fn
-     * @return T
-     */
-    public static function lendoBanca(PDO $c, callable $fn)
-    {
-        $c->exec('SET LOCAL search_path TO public');
-        $resultado = $fn();
-        $c->exec('SET LOCAL search_path TO site, public');
-        return $resultado;
     }
 
     /**
@@ -239,23 +231,9 @@ final class SiteAposta
     }
 
     /** @param list<int|string> $ids */
-    private static function travarSorteios(PDO $c, array $ids): void
+    public static function travarSorteios(PDO $c, array $ids): void
     {
         SiteBanco::rodar($c, 'SELECT site.travar_sorteios(CAST(? AS integer[]))', [self::lista($ids)]);
-    }
-
-    /** O resultado da cópia só muda na apuração; data e hora acompanham a banca enquanto o sorteio está aberto. @param list<int> $ids */
-    private static function copiarSorteios(PDO $c, array $ids): void
-    {
-        SiteBanco::rodar(
-            $c,
-            "INSERT INTO site.mov_sorteio AS s (sorteio_id, extracao_id, sorteio_numero, data_sorteio, hora_sorteio, situacao, numeros_sorteados)
-             SELECT sorteio_id, extracao_id, sorteio_numero, data_sorteio, hora_sorteio, 'A', '' FROM public.mov_sorteio
-              WHERE sorteio_id = ANY (CAST(? AS integer[])) ORDER BY sorteio_id
-             ON CONFLICT (sorteio_id) DO UPDATE SET data_sorteio = EXCLUDED.data_sorteio, hora_sorteio = EXCLUDED.hora_sorteio
-              WHERE (s.data_sorteio, s.hora_sorteio) IS DISTINCT FROM (EXCLUDED.data_sorteio, EXCLUDED.hora_sorteio)",
-            [self::lista($ids)]
-        );
     }
 
     /** @param array<int|string> $ids */

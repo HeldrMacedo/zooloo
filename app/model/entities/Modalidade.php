@@ -153,7 +153,7 @@ class Modalidade extends TRecord
         }
     }
 
-    /** Aposta em aberto = sorteio aberto e bilhete não cancelado, da banca ou do site. */
+    /** Aposta em aberto = sorteio aberto e bilhete não cancelado. */
     private static function exigirSemApostaAberta(int $filtro_banca, int $universo): void
     {
         $stmt = TTransaction::get()->prepare(
@@ -161,14 +161,9 @@ class Modalidade extends TRecord
                JOIN mov_jb b ON b.jb_id = i.jb_id AND b.cancelado = 'N'
                JOIN mov_sorteio s ON s.sorteio_id = i.sorteio_id AND s.situacao = 'A'
                JOIN cad_extracao e ON e.extracao_id = s.extracao_id AND e.filtro_banca = :filtro
-             UNION ALL
-             SELECT 1 FROM site.mov_jb_sorteio i
-               JOIN site.mov_jb b ON b.jb_id = i.jb_id AND b.cancelado = 'N'
-               JOIN site.mov_sorteio s ON s.sorteio_id = i.sorteio_id AND s.situacao = 'A'
-               JOIN cad_extracao e ON e.extracao_id = s.extracao_id AND e.filtro_banca = :filtro_site
               LIMIT 1"
         );
-        $stmt->execute([':filtro' => $filtro_banca, ':filtro_site' => $filtro_banca]);
+        $stmt->execute([':filtro' => $filtro_banca]);
         if ($stmt->fetchColumn()) {
             throw new BusinessException(
                 "Há apostas em aberto neste jogo: a maior cartela ({$universo} números) não pode mudar, porque "

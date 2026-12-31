@@ -17,7 +17,7 @@ class SiteResultadoRestService
         SiteApuracao::rodar(false); // reserva da tarefa agendada; não atrasa nem derruba a consulta
         return SiteBanco::transacao(function (PDO $c) use ($data, $hoje, $jogos): array {
             $area = SiteAposta::area($c);
-            return SiteAposta::lendoBanca($c, fn () => [
+            return [
                 'atualizado_em' => SiteJogoRestService::agora(),
                 'data' => $data,
                 'data_minima' => ResultadoSorteio::dataMinima($hoje),
@@ -28,7 +28,7 @@ class SiteResultadoRestService
                     ],
                     ResultadoSorteio::listar($c, $area, $data, $jogo)
                 ), $jogos)),
-            ]);
+            ];
         });
     }
 }

@@ -549,6 +549,7 @@ test('dívida de estorno: todo crédito que entra desconta o que faltou, uma vez
             $lancar('aposta', -4000, 'aposta:1');
             $admin(fn () => Deposito::pedirEstorno($p, 'Contestação'));
             $admin(fn () => Deposito::confirmarEstorno($p));
+            $n->recusa(422, 'dívida de R$ 40,00', 'excluir', ['senha' => SC_SENHA]);
             assertSameValue([[0, 0], '1000'], [sw_saldo('sw_div'), (string) sw_pagamento($d['id'])['retido_centavos']]);
 
             $lancar('premio', 1500, 'premio:1');
@@ -567,6 +568,22 @@ test('dívida de estorno: todo crédito que entra desconta o que faltou, uma vez
 
             $descontos = array_values(array_filter($n->ok('extrato', sw_api(['tipo' => 'estorno']))['itens'], fn ($i) => $i['operacao_id'] === $d['id']));
             assertSameValue([-2500, -1500, -1000], array_column($descontos, 'valor_centavos'), 'cada desconto aparece no extrato, ligado ao depósito');
+            $lancar('aposta', -3200, 'aposta:2');
+            assertSameValue(true, $n->ok('excluir', ['senha' => SC_SENHA])['excluida'], 'quitada, a conta pode sair');
+        });
+    });
+});
+
+test('dívida: estorno aberto sem saldo para cobrir também segura a exclusão da conta', function () {
+    sw_com_carteira(function () {
+        eg_com_fixture(function (array $f) {
+            $n = sc_conta('sw_dv3');
+            $d = sw_depositar($n);
+            Deposito::avisar(sw_nsu($d['id']), 'tx-1', 'abc');
+            SiteBanco::transacao(fn (PDO $c) => Carteira::lancar($c, sc_id('sw_dv3'), 'aposta', -5000, 'aposta:1'));
+            eg_como($f['admin'], fn () => Deposito::pedirEstorno((int) sw_pagamento($d['id'])['pagamento_id'], 'Contestação'));
+            assertSameValue([0, 0], sw_saldo('sw_dv3'));
+            $n->recusa(422, 'dívida de R$ 50,00', 'excluir', ['senha' => SC_SENHA]);
         });
     });
 });

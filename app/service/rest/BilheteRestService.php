@@ -1380,7 +1380,7 @@ class BilheteRestService
     private static function travarBilhete(int $jb_id): ?array
     {
         $stmt = TTransaction::get()->prepare(
-            'SELECT jb_id, vendedor_id, cancelado, data_hora, reimpressao FROM mov_jb WHERE jb_id = :id FOR UPDATE'
+            'SELECT jb_id, vendedor_id, cancelado, data_hora, reimpressao, meio_pagamento FROM mov_jb WHERE jb_id = :id FOR UPDATE'
         );
         $stmt->execute([':id' => $jb_id]);
         return $stmt->fetch(\PDO::FETCH_ASSOC) ?: null;

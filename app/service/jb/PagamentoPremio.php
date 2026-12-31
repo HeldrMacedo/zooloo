@@ -14,6 +14,7 @@ class PagamentoPremio
     public const SEM_PERMISSAO = 'Vendedor sem permissão para pagar prêmios';
     public const NAO_PREMIADO = 'Bilhete não premiado';
     public const PREMIO_ALTERADO = 'Prêmio alterado, consulte novamente';
+    public const BILHETE_DO_SITE = 'Bilhete do site: o prêmio entra sozinho no saldo da pessoa';
     public const AGUARDA_ENCERRAMENTO = 'Prêmio só pode ser pago depois do encerramento do sorteio';
 
     /**
@@ -122,7 +123,7 @@ class PagamentoPremio
     {
         $jb = self::bilhete($conn, $jb_id, $vendedor_id, false);
         $itens = self::itensPremiados($conn, $jb_id, self::prazoDias($conn), $hoje);
-        $motivo = self::motivo($jb['cancelado'], $itens, $pode_pagar);
+        $motivo = $jb['meio_pagamento'] === MeioPagamento::SALDO ? self::BILHETE_DO_SITE : self::motivo($jb['cancelado'], $itens, $pode_pagar);
         if ($motivo === null && FechamentoDia::diaFechado($conn, $vendedor_id, $hoje)) $motivo = self::DIA_FECHADO;
         $a_pagar = self::aPagar($itens);
 
@@ -162,6 +163,7 @@ class PagamentoPremio
 
         $chave = self::validarChave($chave);
         $jb = self::bilhete($conn, $jb_id, $vendedor_id, true);
+        if ($jb['meio_pagamento'] === MeioPagamento::SALDO) throw new BusinessException(self::BILHETE_DO_SITE);
 
         $usada = $conn->prepare('SELECT 1 FROM mov_jb_sorteio WHERE jb_id = :jb AND pagamento_chave = :chave LIMIT 1');
         $usada->execute([':jb' => $jb_id, ':chave' => $chave]);
@@ -256,7 +258,7 @@ class PagamentoPremio
     private static function bilhete(PDO $conn, int $jb_id, int $vendedor_id, bool $travar): array
     {
         $stmt = $conn->prepare(
-            'SELECT jb.jb_id, jb.bilhete_numero, jb.string_autorizacao, jb.cancelado, v.nome AS vendedor_nome
+            'SELECT jb.jb_id, jb.bilhete_numero, jb.string_autorizacao, jb.cancelado, jb.meio_pagamento, v.nome AS vendedor_nome
                FROM mov_jb jb JOIN cad_vendedor v ON v.vendedor_id = jb.vendedor_id
               WHERE jb.jb_id = :jb AND jb.vendedor_id = :vid' . ($travar ? ' FOR UPDATE OF jb' : '')
         );

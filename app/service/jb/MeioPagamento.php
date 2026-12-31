@@ -8,6 +8,8 @@ final class MeioPagamento
 {
     public const DINHEIRO = 'DINHEIRO';
     public const PIX      = 'PIX';
+    /** Aposta do site, paga com o saldo da pessoa. Fora de NOMES: ninguém vende nem bloqueia por aqui. */
+    public const SALDO    = 'SALDO';
     public const NOMES    = [self::DINHEIRO => 'Dinheiro', self::PIX => 'Pix'];
 
     /** Meio enviado pelo app. Ausente = app antigo, que só vende em dinheiro. */

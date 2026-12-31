@@ -30,7 +30,7 @@ CREATE INDEX IF NOT EXISTS idx_site_premio_falta ON site.aposta_premio (usuario_
 
 -- Quem garante um sorteio aberto por dia é public. Na cópia, sorteio remarcado esbarraria no que ocupou a data antiga.
 DROP INDEX IF EXISTS site.mov_sorteio_extracao_id_data_sorteio_idx;
-ALTER TABLE site.mov_sorteio DROP CONSTRAINT IF EXISTS mov_sorteio_extracao_id_sorteio_numero_key;
+ALTER TABLE IF EXISTS site.mov_sorteio DROP CONSTRAINT IF EXISTS mov_sorteio_extracao_id_sorteio_numero_key;
 
 -- aposta_area: cad_area do site; 0 = sem jogo. As loterias nascem fechadas, uma a uma. O JB não tem parâmetro: só em teste.
 INSERT INTO site.parametro (chave, valor) VALUES

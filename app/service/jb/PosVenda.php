@@ -20,13 +20,15 @@ final class PosVenda
     }
 
     /**
-     * Por que o bilhete não pode ser cancelado, na ordem: já cancelado, instantâneo, prêmio pago,
+     * Por que o bilhete não pode ser cancelado, na ordem: já cancelado, do site, instantâneo, prêmio pago,
      * sorteio encerrado, dia fechado. Itens: `sorteado_pago`, `situacao` (do sorteio) e
      * `extracao_instantanea`.
      */
     public static function motivoNaoCancela(array $bilhete, array $itens, bool $diaFechado): ?string
     {
         if (($bilhete['cancelado'] ?? 'N') === 'S') return 'Bilhete já está cancelado';
+        // Só o cancelamento do site devolve o valor ao saldo da pessoa.
+        if (($bilhete['meio_pagamento'] ?? '') === MeioPagamento::SALDO) return 'Bilhete do site: só a pessoa cancela, pelo site';
         // O resultado sai na venda: cancelar depois seria escolher só os perdedores.
         if (self::algum($itens, 'extracao_instantanea', 'S')) return 'Bilhete instantâneo não pode ser cancelado: o sorteio já foi feito.';
         if (self::algum($itens, 'sorteado_pago', 'S')) return 'Bilhete com prêmio pago não pode ser cancelado';

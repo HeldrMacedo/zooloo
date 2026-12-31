@@ -455,6 +455,7 @@ do `mov_jb` é lida com `FOR UPDATE` e o cancelamento usa a mesma trava do fecha
   pontas);
 - `Vendedor não tem permissão para cancelar bilhetes`, `Bilhete não pertence a este vendedor`;
 - `Bilhete já está cancelado`;
+- `Bilhete do site: só a pessoa cancela, pelo site` (`meio_pagamento = 'SALDO'`: o valor volta ao saldo dela);
 - `Bilhete instantâneo não pode ser cancelado: o sorteio já foi feito.`;
 - `Bilhete com prêmio pago não pode ser cancelado` (algum item `sorteado_pago = 'S'`);
 - `Bilhete com sorteio encerrado não pode ser cancelado` (algum sorteio com `situacao = 'F'`:

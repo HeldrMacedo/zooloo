@@ -252,7 +252,7 @@ class SiteContaRestService
                 'saques' => $todas('SELECT saque_id, valor_centavos, tipo_chave, chave_pix, situacao, criado_em, decidido_em, comprovante, motivo FROM saque WHERE usuario_id = ? ORDER BY saque_id'),
                 'apostas' => $todas(
                     'SELECT a.jb_id AS aposta_id, a.criado_em, j.cancelado, j.total_bilhete, s.data_sorteio, s.extracao_id, js.modalidade_id, js.palpites, js.colocao_inicial,
-                            js.colocao_final, js.total_sorteio, js.sorteado, p.premio_centavos, p.falta_centavos
+                            js.colocao_final, js.total_sorteio, COALESCE(p.premio_centavos, 0) > 0 AS sorteado, p.premio_centavos, p.falta_centavos
                        FROM aposta_usuario a JOIN mov_jb j USING (jb_id) JOIN mov_jb_sorteio js USING (jb_id) JOIN mov_sorteio s USING (sorteio_id)
                        LEFT JOIN aposta_premio p USING (jb_sorteio_id) WHERE a.usuario_id = ? ORDER BY js.jb_sorteio_id'
                 ),
@@ -263,8 +263,8 @@ class SiteContaRestService
 
     /**
      * Apaga os dados pessoais e mantém só o número da conta, que liga registros de guarda obrigatória. Pausa em curso
-     * continua valendo para o e-mail, guardado como hash. Com dinheiro na conta, inclusive reservado, ou aposta esperando
-     * resultado, recusa. Lançamentos e apostas ficam, sem nome; a chave Pix sai.
+     * continua valendo para o e-mail, guardado como hash. Com dinheiro na conta, inclusive reservado, dívida ou aposta
+     * esperando resultado, recusa. Lançamentos e apostas ficam, sem nome; a chave Pix sai.
      */
     public static function excluir($param): array
     {
@@ -273,10 +273,16 @@ class SiteContaRestService
             if (array_sum(Carteira::travar($c, $id)) > 0) {
                 throw new BusinessException('Sua conta tem saldo ou saque em andamento. Saque tudo e espere a conclusão antes de excluir.');
             }
+            $divida = Carteira::divida($c, $id);
+            if ($divida > 0) {
+                throw new BusinessException('Sua conta tem uma dívida de ' . Carteira::reais($divida) . ', de prêmio corrigido ou depósito estornado. Quite com um depósito antes de excluir.');
+            }
+            // Sem resultado creditado, ou com o resultado corrigido e a diferença ainda por lançar.
             $aberta = SiteBanco::linha(
                 $c,
-                "SELECT 1 FROM aposta_usuario a JOIN mov_jb j USING (jb_id) JOIN mov_jb_sorteio js USING (jb_id) JOIN mov_sorteio s USING (sorteio_id)
-                  WHERE a.usuario_id = ? AND j.cancelado = 'N' AND s.situacao <> 'F' LIMIT 1",
+                "SELECT 1 FROM aposta_usuario a JOIN mov_jb j USING (jb_id) JOIN mov_jb_sorteio js USING (jb_id) JOIN sorteio_apurado s USING (sorteio_id)
+                   JOIN mov_sorteio ms USING (sorteio_id)
+                  WHERE a.usuario_id = ? AND j.cancelado = 'N' AND s.numeros IS DISTINCT FROM COALESCE(ms.numeros_sorteados, '') LIMIT 1",
                 [$id]
             );
             if ($aberta !== null) {

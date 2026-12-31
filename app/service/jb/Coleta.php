@@ -29,6 +29,8 @@ final class Coleta
     public const MAX_LOTE = 100;
     public const MAX_VALOR = 9999999.99;
     public const MAX_OBSERVACAO = 200;
+    /** Tira o vendedor SITE (`v`) da coleta: não há dinheiro com ele. */
+    public const SEM_SITE = "NOT EXISTS (SELECT 1 FROM site.parametro s WHERE s.chave = 'aposta_vendedor' AND s.valor = v.vendedor_id::text)";
 
     /** @return array{coletor_id:int, nome:string, area_id:?int} */
     public static function resolverColetor(PDO $conn, $usuario_id): array
@@ -53,7 +55,7 @@ final class Coleta
     /**
      * Vendedores das áreas do coletor (`cfg_coletor_area` ativa), ativos ou não: o inativo só fica
      * na carteira com saldo ou lançamento na data, e quem decide é `saldos`. Mesma regra do escopo
-     * do gerente no painel (EscopoAcesso); cada área tem no máximo um gerente.
+     * do gerente no painel (EscopoAcesso); cada área tem no máximo um gerente. O vendedor SITE fica fora: não tem caixa.
      *
      * @return array<int,string> vendedor_id => nome
      */
@@ -63,7 +65,8 @@ final class Coleta
             "SELECT v.vendedor_id, v.nome FROM cad_vendedor v
              WHERE v.area_id IN (
                    SELECT ca.area_id FROM cfg_coletor_area ca WHERE ca.coletor_id = :cid AND ca.ativo)
-             ORDER BY v.nome, v.vendedor_id"
+               AND " . self::SEM_SITE . '
+             ORDER BY v.nome, v.vendedor_id'
         );
         $stmt->execute([':cid' => $coletor['coletor_id']]);
 
@@ -121,8 +124,8 @@ final class Coleta
         $stmtCadastro->execute($periodo);
         $cadastro = self::porVendedor($stmtCadastro->fetchAll(PDO::FETCH_ASSOC));
 
-        // O Pix caiu na conta da banca: do bilhete sobra só a comissão, crédito do vendedor.
-        $recolher = "CASE WHEN meio_pagamento = 'PIX' THEN 0 ELSE total_bilhete END - COALESCE(comissao_valor, 0)";
+        // O Pix e o saldo do site caíram na conta da banca: do bilhete sobra só a comissão, crédito do vendedor.
+        $recolher = "CASE WHEN meio_pagamento = 'DINHEIRO' THEN total_bilhete ELSE 0 END - COALESCE(comissao_valor, 0)";
         $stmtVendas = $conn->prepare(
             "SELECT vendedor_id,
                     COALESCE(SUM({$recolher}), 0) AS total,

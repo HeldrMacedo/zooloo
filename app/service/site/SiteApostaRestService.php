@@ -14,10 +14,10 @@ class SiteApostaRestService
                CASE WHEN j.cancelado = 'S' THEN 'cancelada' WHEN i.falta THEN 'aberta' WHEN i.premio > 0 THEN 'premiada' ELSE 'nao_premiada' END AS situacao,
                to_char(j.data_cancelamento, '" . self::ISO . "') AS cancelada_em
           FROM aposta_usuario a JOIN mov_jb j USING (jb_id)
-          JOIN LATERAL (SELECT count(*) AS itens, count(DISTINCT js.sorteio_id) AS sorteios, bool_or(s.situacao <> 'F') AS falta,
+          JOIN LATERAL (SELECT count(*) AS itens, count(DISTINCT js.sorteio_id) AS sorteios, bool_or(ap.numeros IS NULL) AS falta,
                                COALESCE(sum(p.premio_centavos), 0)::bigint AS premio, json_agg(DISTINCT e.filtro_banca) AS jogos
                           FROM mov_jb_sorteio js JOIN mov_sorteio s USING (sorteio_id) JOIN cad_extracao e USING (extracao_id)
-                          LEFT JOIN aposta_premio p USING (jb_sorteio_id) WHERE js.jb_id = a.jb_id) i ON true
+                          LEFT JOIN sorteio_apurado ap USING (sorteio_id) LEFT JOIN aposta_premio p USING (jb_sorteio_id) WHERE js.jb_id = a.jb_id) i ON true
          WHERE a.usuario_id = :usuario";
 
     /**
@@ -150,15 +150,15 @@ class SiteApostaRestService
     private static function aposta(int $usuario, int $id): array
     {
         return SiteBanco::transacao(function (PDO $c) use ($usuario, $id): array {
+            $c->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'); // resumo e itens do mesmo crédito
             $a = SiteBanco::linha($c, self::APOSTAS . ' AND a.jb_id = :id', ['usuario' => $usuario, 'id' => $id]) ?? throw new BusinessException('Aposta não encontrada.');
             $linhas = SiteBanco::rodar(
                 $c,
-                "SELECT js.*, m.apresentacao, trim(j.abreviacao) AS sigla, j.filtro_banca, COALESCE(e.descricao_mobile, e.descricao) AS extracao, s.situacao,
-                        s.numeros_sorteados, " . SiteJogoRestService::LIMITE . " AS limite, COALESCE(p.premio_centavos, 0) AS premio_centavos, g.acertos
+                "SELECT js.*, m.apresentacao, trim(j.abreviacao) AS sigla, j.filtro_banca, COALESCE(e.descricao_mobile, e.descricao) AS extracao,
+                        ap.numeros AS numeros_apurados, ap.numeros = COALESCE(ms.numeros_sorteados, '') AS em_dia, " . SiteJogoRestService::LIMITE . " AS limite, COALESCE(p.premio_centavos, 0) AS premio_centavos, g.acertos
                    FROM mov_jb_sorteio js JOIN cad_modalidade m USING (modalidade_id) JOIN int_jogo j USING (jogo_id)
-                   JOIN site.mov_sorteio s USING (sorteio_id) JOIN cad_extracao e USING (extracao_id)
-                   JOIN LATERAL (SELECT COALESCE((SELECT data_sorteio FROM public.mov_sorteio p WHERE p.sorteio_id = s.sorteio_id), s.data_sorteio) AS data_sorteio) ms ON true
-                   LEFT JOIN aposta_premio p USING (jb_sorteio_id)
+                   JOIN mov_sorteio ms USING (sorteio_id) JOIN cad_extracao e USING (extracao_id)
+                   LEFT JOIN sorteio_apurado ap USING (sorteio_id) LEFT JOIN aposta_premio p USING (jb_sorteio_id)
                    LEFT JOIN LATERAL (
                         SELECT json_agg(json_build_object('palpite', trim(b.palpite), 'colocacoes', array_remove(ARRAY[" . self::ganhou() . "], NULL)) ORDER BY b.jb_palpites_id) AS acertos
                           FROM mov_jb_sort_palpite b WHERE b.jb_sorteio_id = js.jb_sorteio_id AND b.ganhou_premio_total > 0) g ON true
@@ -194,8 +194,9 @@ class SiteApostaRestService
     {
         $palpites = explode(',', $i['palpites']);
         $jogo = (int) $i['filtro_banca'];
-        $apurado = $i['situacao'] === 'F';
-        $numeros = $apurado ? ResultadoSorteio::numeros($i['numeros_sorteados'], $jogo) : [];
+        // O resultado aparece junto com o prêmio, e não quando a banca lança.
+        $apurado = $i['numeros_apurados'] !== null;
+        $numeros = $apurado ? ResultadoSorteio::numeros($i['numeros_apurados'], $jogo) : [];
         return [
             'id' => (int) $i['jb_sorteio_id'], 'jogo' => $jogo, 'modalidade_id' => (int) $i['modalidade_id'], 'modalidade' => $i['apresentacao'], 'palpites' => $palpites,
             'colocacao_inicial' => (int) $i['colocao_inicial'], 'colocacao_final' => (int) $i['colocao_final'], 'rateado' => (bool) $i['rateado'],
@@ -203,7 +204,8 @@ class SiteApostaRestService
             'previsao_centavos' => Dinheiro::de($i['previsao_premio'])->centavos(), 'premio_centavos' => (int) $i['premio_centavos'],
             'extracao' => $i['extracao'], 'limite' => $i['limite'], 'apurado' => $apurado, 'numeros' => $numeros,
             // Jogo do Bicho: o que ganhou e em qual prêmio. Cartela: dezenas marcadas que saíram, ganhando ou não.
-            'acertos' => $jogo === 1 ? json_decode($i['acertos'] ?? '[]', true) : [],
+            // Os acertos são da banca; os números, do crédito. Entre a correção e a diferença lançada, não combinam.
+            'acertos' => $jogo === 1 && $apurado && $i['em_dia'] ? json_decode($i['acertos'] ?? '[]', true) : [],
             'dezenas_certas' => $jogo === 1 ? [] : array_values(array_intersect($palpites, array_column($numeros, 'numero'))),
         ];
     }

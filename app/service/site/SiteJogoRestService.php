@@ -137,8 +137,7 @@ class SiteJogoRestService
     private static function responder(string $campo, callable $fn): array
     {
         return SiteBanco::transacao(function (PDO $c) use ($campo, $fn): array {
-            [$area, $liberados] = [SiteAposta::area($c), SiteAposta::liberados($c)];
-            return ['atualizado_em' => self::agora(), $campo => SiteAposta::lendoBanca($c, fn () => $fn($c, $area, $liberados))];
+            return ['atualizado_em' => self::agora(), $campo => $fn($c, SiteAposta::area($c), SiteAposta::liberados($c))];
         });
     }
 

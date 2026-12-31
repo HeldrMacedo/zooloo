@@ -27,9 +27,15 @@ GRANT SELECT ON public.cad_area, public.cad_extracao, public.cad_modalidade, pub
     public.cfg_area_extracao, public.cfg_area_limite, public.cfg_extracao_modalidade, public.cfg_palpite_cotado,
     public.int_grupo, public.int_jogo, public.mov_sorteio TO zooloo_site;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON site.mov_sorteio, site.mov_jb, site.mov_jb_sorteio, site.mov_jb_sort_palpite TO zooloo_site;
-GRANT USAGE, SELECT ON SEQUENCE site.mov_jb_jb_id_seq, site.mov_jb_sorteio_jb_sorteio_id_seq,
-    site.mov_jb_sort_palpite_jb_palpites_id_seq TO zooloo_site;
+-- A cópia sai em 2026-12-31_site_tabelas_da_banca.sql: banco criado do schema.sql atual já nasce sem ela.
+DO $$
+BEGIN
+    IF to_regclass('site.mov_jb') IS NOT NULL THEN
+        GRANT SELECT, INSERT, UPDATE, DELETE ON site.mov_sorteio, site.mov_jb, site.mov_jb_sorteio, site.mov_jb_sort_palpite TO zooloo_site;
+        GRANT USAGE, SELECT ON SEQUENCE site.mov_jb_jb_id_seq, site.mov_jb_sorteio_jb_sorteio_id_seq,
+            site.mov_jb_sort_palpite_jb_palpites_id_seq TO zooloo_site;
+    END IF;
+END $$;
 GRANT SELECT ON site.parametro TO zooloo_site;
 
 -- Papel que já existia com poder demais não serve: a migration para aqui, sem gravar nada.

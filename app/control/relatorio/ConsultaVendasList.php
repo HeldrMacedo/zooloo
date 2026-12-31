@@ -267,7 +267,8 @@ class ConsultaVendasList extends TPage
             TTransaction::open('permission');
             $conn = TTransaction::get();
 
-            $sql = 'SELECT * FROM vw_vendajb WHERE jb_sorteio_id = :jb_sorteio_id';
+            $sql = 'SELECT v.*, u.login AS login_site FROM vw_vendajb v LEFT JOIN site.aposta_usuario a ON a.jb_id = v.nsu
+                      LEFT JOIN site.usuario u ON u.usuario_id = a.usuario_id WHERE jb_sorteio_id = :jb_sorteio_id';
             $stmt = $conn->prepare($sql);
             $stmt->execute([':jb_sorteio_id' => (int) $param['jb_sorteio_id']]);
             $venda = $stmt->fetch(\PDO::FETCH_OBJ);
@@ -320,6 +321,7 @@ class ConsultaVendasList extends TPage
                 $reimpressao_info .= ' - Sem Reimpressão';
             }
 
+            $dono = $venda->login_site === null ? '' : '<br><strong>Usuário do site:</strong> ' . htmlspecialchars($venda->login_site);
             $content = new TElement('div');
             $content->style = 'padding: 15px; font-size: 14px;';
             $content->add("
@@ -336,7 +338,7 @@ class ConsultaVendasList extends TPage
                                 <strong>Data:</strong> {$data_hora}<br>
                                 <strong>Bilhete/Poule:</strong> {$poule}<br>
                                 <strong>Extração:</strong> {$venda->extracao}<br>
-                                <strong>Vendedor:</strong> {$venda->vendedor}
+                                <strong>Vendedor:</strong> {$venda->vendedor}{$dono}
                             </div>
                             <div class='col-md-6'>
                                 <strong>Modalidade:</strong> " . ($venda->apresentacao ?? $venda->modalidade) . "<br>

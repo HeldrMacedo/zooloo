@@ -197,7 +197,7 @@ class ColetaList extends TPage
     private function pontos(PDO $conn, array $filter, array &$gerentes): array
     {
         $params = [];
-        $where = ['TRUE'];
+        $where = [Coleta::SEM_SITE];
         if ($escopo = EscopoAcesso::condicaoArea('v.area_id', $params)) {
             $where[] = $escopo;
         }

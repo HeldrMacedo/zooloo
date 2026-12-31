@@ -8,7 +8,7 @@
  *
  * Fórmulas (todas em reais, arredondadas a 2 casas):
  * - `total_liquido`  = `total_vendido` - `total_cancelado`
- * - `total_pix`      = bilhetes ativos pagos no Pix; `total_dinheiro` = `total_liquido` - `total_pix`
+ * - `total_pix`      = bilhetes ativos pagos no Pix ou com saldo do site; `total_dinheiro` = `total_liquido` - `total_pix`
  * - `saldo_liquido`  = `total_dinheiro` - `total_premios_pagos` (o Pix cai na conta da banca)
  *   (a comissão **não** é descontada do saldo; vem à parte em `total_comissao`)
  * - `total_comissao` ignora bilhetes cancelados.
@@ -96,7 +96,7 @@ final class CaixaResumo
                 COALESCE(SUM(comissao_valor) FILTER (WHERE cancelado = 'N'), 0) AS total_comissao,
                 COUNT(*) FILTER (WHERE cancelado = 'S')    AS qtde_cancelados,
                 COALESCE(SUM(total_bilhete) FILTER (WHERE cancelado = 'S'), 0) AS total_cancelado,
-                COALESCE(SUM(total_bilhete) FILTER (WHERE cancelado = 'N' AND meio_pagamento = 'PIX'), 0) AS total_pix
+                COALESCE(SUM(total_bilhete) FILTER (WHERE cancelado = 'N' AND meio_pagamento <> 'DINHEIRO'), 0) AS total_pix
              FROM mov_jb
              WHERE vendedor_id = :vid AND data_hora >= :di AND data_hora < :df"
         );

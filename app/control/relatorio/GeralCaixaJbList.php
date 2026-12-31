@@ -67,7 +67,7 @@ class GeralCaixaJbList extends TPage
         $col_vendedor = new TDataGridColumn('vendedor', 'Vendedor', 'left', '15%');
         $col_apurado  = new TDataGridColumn('apurado', 'Apurado', 'right', '10%');
         $col_dinheiro = new TDataGridColumn('dinheiro', 'Dinheiro', 'right', '10%');
-        $col_pix      = new TDataGridColumn('pix', 'Pix', 'right', '10%');
+        $col_pix      = new TDataGridColumn('pix', 'Pix e saldo', 'right', '10%');
         $col_comissao = new TDataGridColumn('comissao', 'Comissão', 'right', '10%');
         $col_total    = new TDataGridColumn('total', 'Total', 'right', '10%');
         $col_premio   = new TDataGridColumn('premio', 'Valor Prêmio', 'right', '11%');
@@ -180,7 +180,7 @@ class GeralCaixaJbList extends TPage
                     SUM(x.premio) - SUM(x.premio_pago) AS diferenca
                 FROM (
                     SELECT jb.area_id, jb.vendedor_id, js.total_sorteio AS apurado,
-                           CASE WHEN jb.meio_pagamento = 'PIX' THEN js.total_sorteio ELSE 0 END AS pix, js.comissao_sorteio AS comissao,
+                           CASE WHEN jb.meio_pagamento = 'DINHEIRO' THEN 0 ELSE js.total_sorteio END AS pix, js.comissao_sorteio AS comissao,
                            js.sorteado_valor AS premio, 0 AS premio_pago
                     {$deVendas}
                     WHERE jb.cancelado = 'N'" . $filtros('jb.data_hora', '') . "

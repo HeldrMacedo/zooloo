@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-/** Apuração do site: igualdade com public, prêmio na carteira, correção, aviso, volume e independência da banca. Usa sj_*. */
+use Adianti\Database\TTransaction;
+use Adianti\Registry\TSession;
 
-/** Copia as apostas do site para public, no mesmo sorteio e na mesma área, com o vendedor de fixture. */
+/** Prêmio das apostas do site: igual ao do app, crédito na carteira, correção, aviso, volume e o que a banca vê. Usa sj_*. */
+
+/** Repete as apostas do site como venda de um vendedor do app, no mesmo sorteio e na mesma área. */
 function sj_espelhar(int $area): void
 {
     $v = fx_vendedor(fx_pdo());
@@ -12,23 +15,23 @@ function sj_espelhar(int $area): void
         "WITH novo AS (
             INSERT INTO public.mov_jb (area_id, coletor_id, terminal_id, sorteios_ids, vendedor_id, bilhete_numero, total_bilhete, data_hora)
             SELECT {$area}, {$v['coletor_id']}, (SELECT min(terminal_id) FROM cad_terminal), 'espelho', {$v['vendedor_id']}, jb_sorteio_id, total_bilhete, now()
-              FROM site.mov_jb_sorteio JOIN site.mov_jb USING (jb_id) WHERE area_id = {$area} RETURNING jb_id, bilhete_numero)
+              FROM public.mov_jb_sorteio JOIN public.mov_jb USING (jb_id) WHERE area_id = {$area} RETURNING jb_id, bilhete_numero)
          INSERT INTO public.mov_jb_sorteio (jb_id, sorteio_id, modalidade_id, palpites, palpites_quantidade, colocao_inicial, colocao_final, valor_palpites, total_sorteio, comissao_sorteio, sorteado_valor, previsao_premio)
          SELECT n.jb_id, s.sorteio_id, s.modalidade_id, s.palpites, s.palpites_quantidade, s.colocao_inicial, s.colocao_final, s.valor_palpites, s.total_sorteio, 0, 0, 0
-           FROM novo n JOIN site.mov_jb_sorteio s ON s.jb_sorteio_id = n.bilhete_numero ORDER BY s.jb_sorteio_id"
+           FROM novo n JOIN public.mov_jb_sorteio s ON s.jb_sorteio_id = n.bilhete_numero ORDER BY s.jb_sorteio_id"
     );
 }
 
-/** Itens cujo resultado difere entre os schemas. As colocações são comparadas em ordem: a trigger as junta sem `ORDER BY`. @return list<string> */
+/** Itens cujos palpites, previsão ou prêmio diferem da mesma venda pelo app. As colocações são comparadas em ordem: a trigger as junta sem `ORDER BY`. @return list<string> */
 function sj_diferencas(int $area): array
 {
-    $palpites = fn (string $schema) => "(SELECT string_agg(concat_ws('|', palpite, valor_palpite, premio_colocacao_01, premio_colocacao_02, premio_colocacao_03, ganhou_colocacao_01, ganhou_colocacao_02,
-        ganhou_colocacao_03, ganhou_colocacao_04, ganhou_colocacao_05, ganhou_colocacao_10, ganhou_premio_total), ';' ORDER BY palpite, premio_colocacao_01) FROM {$schema}.mov_jb_sort_palpite b WHERE b.jb_sorteio_id = ";
+    $palpites = "(SELECT string_agg(concat_ws('|', palpite, valor_palpite, premio_colocacao_01, premio_colocacao_02, premio_colocacao_03, ganhou_colocacao_01, ganhou_colocacao_02,
+        ganhou_colocacao_03, ganhou_colocacao_04, ganhou_colocacao_05, ganhou_colocacao_10, ganhou_premio_total), ';' ORDER BY palpite, premio_colocacao_01) FROM public.mov_jb_sort_palpite b WHERE b.jb_sorteio_id = ";
     $colocacoes = fn (string $t) => "ARRAY(SELECT unnest(string_to_array({$t}.sorteado_colocacao, ',')) ORDER BY 1)";
     return fx_pdo()->query(
-        "SELECT s.palpites || ' ' || s.sorteado_valor || ' x ' || p.sorteado_valor FROM public.mov_jb j JOIN public.mov_jb_sorteio p USING (jb_id) JOIN site.mov_jb_sorteio s ON s.jb_sorteio_id = j.bilhete_numero
+        "SELECT s.palpites || ' ' || s.sorteado_valor || ' x ' || p.sorteado_valor FROM public.mov_jb j JOIN public.mov_jb_sorteio p USING (jb_id) JOIN public.mov_jb_sorteio s ON s.jb_sorteio_id = j.bilhete_numero
           WHERE j.sorteios_ids = 'espelho' AND j.area_id = {$area} AND ((s.sorteado, s.sorteado_valor, {$colocacoes('s')}, s.previsao_premio) IS DISTINCT FROM (p.sorteado, p.sorteado_valor, {$colocacoes('p')}, p.previsao_premio)
-             OR {$palpites('site')}s.jb_sorteio_id) IS DISTINCT FROM {$palpites('public')}p.jb_sorteio_id))"
+             OR {$palpites}s.jb_sorteio_id) IS DISTINCT FROM {$palpites}p.jb_sorteio_id))"
     )->fetchAll(PDO::FETCH_COLUMN);
 }
 
@@ -36,12 +39,12 @@ function sj_diferencas(int $area): array
 function sj_premios(int $area): array
 {
     return array_map('floatval', fx_pdo()->query(
-        "SELECT trim(o.abreviacao) || '/' || js.palpites || CASE WHEN j.total_bilhete = 5 THEN ' em 5' ELSE '' END, js.sorteado_valor FROM site.mov_jb_sorteio js JOIN site.mov_jb j USING (jb_id) JOIN cad_modalidade m USING (modalidade_id) JOIN int_jogo o USING (jogo_id)
-          WHERE j.area_id = {$area} ORDER BY js.jb_sorteio_id"
+        "SELECT trim(o.abreviacao) || '/' || js.palpites || CASE WHEN j.total_bilhete = 5 THEN ' em 5' ELSE '' END, js.sorteado_valor FROM public.mov_jb_sorteio js JOIN public.mov_jb j USING (jb_id) JOIN cad_modalidade m USING (modalidade_id) JOIN int_jogo o USING (jogo_id)
+          WHERE j.area_id = {$area} AND j.meio_pagamento = 'SALDO' ORDER BY js.jb_sorteio_id"
     )->fetchAll(PDO::FETCH_KEY_PAIR));
 }
 
-test('apuração do site: zero diferença com public em todas as modalidades, com cotação por área, correção e volta', function () {
+test('apuração do site: mesmos palpites, previsão e prêmio da venda pelo app em todas as modalidades, com cotação por área, correção e volta', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_au1', 1000000);
         $m = $s->modalidade;
@@ -93,6 +96,51 @@ test('apuração do site: zero diferença com public em todas as modalidades, co
     });
 });
 
+test('aposta do site: o mesmo pedido pelo app grava as mesmas linhas, previsão e prêmio, e só a comissão muda', function () {
+    sj_com_jogos(function (SjCenario $s) {
+        $n = sj_conta('sc_au15', 100000);
+        $pdo = fx_pdo();
+        $v = fx_vendedor($pdo);
+        foreach ($s->extracao as $extracao) {
+            fx_vincular_area($pdo, $extracao, $v['area_id']);
+        }
+        $itens = [
+            $s->item('M', ['4827', '1234'], ['colocacao_final' => 5, 'valor_centavos' => 1000]),
+            $s->item('MCD', '4827', ['rateado' => false]),
+            $s->item('MI', '7284', ['colocacao_final' => 5, 'valor_centavos' => 2400]),
+            $s->item('DG1/5', '07x16', ['colocacao_final' => 5]),
+            $s->item('TD', '27x64x50', ['colocacao_final' => 5, 'rateado' => false]),
+            ...array_map(fn (int $jogo) => $s->cartela($jogo, $s->sorteio($jogo)), [2, 3, 4]),
+        ];
+        $comissao = (int) $pdo->query("INSERT INTO cfg_vendedor_mod_comissao (comissao, area_id, vendedor_id) VALUES (15, {$v['area_id']}, {$v['vendedor_id']}) RETURNING vendedor_mod_comissao_id")->fetchColumn();
+        try {
+            $site = sj_apostar($n, $itens)['id'];
+            $app = (int) BilheteRestService::registrar(['_auth' => ['id' => $v['usuario_id']], 'data' => [
+                'terminal_id' => bm_terminal($pdo, $v),
+                'jogos' => array_map(fn (array $i) => bm_jogo($i['sorteio_id'], $i['modalidade_id'], $i['palpites'], $i['colocacao_inicial'], $i['colocacao_final'], $i['valor_centavos'] / 100, $i['rateado']), $itens),
+            ]])['jb_id'];
+        } finally {
+            $pdo->exec("DELETE FROM cfg_vendedor_mod_comissao WHERE vendedor_mod_comissao_id = {$comissao}");
+        }
+        $linhas = fn (int $jb) => [
+            $pdo->query("SELECT to_jsonb(i) - '{jb_sorteio_id,jb_id,comissao_sorteio,sorteado_colocacao,sorteado_pago,sorteado_valor_pago,pago_em}'::text[] FROM mov_jb_sorteio i WHERE jb_id = {$jb} ORDER BY jb_sorteio_id")->fetchAll(PDO::FETCH_COLUMN),
+            $pdo->query("SELECT to_jsonb(p) - '{jb_palpites_id,jb_sorteio_id,jb_id}'::text[] FROM mov_jb_sort_palpite p WHERE jb_id = {$jb} ORDER BY jb_sorteio_id, modalidade_id, palpite, premio_colocacao_01")->fetchAll(PDO::FETCH_COLUMN),
+            $pdo->query("SELECT total_bilhete, sorteios_quantidade FROM mov_jb WHERE jb_id = {$jb}")->fetch(),
+        ];
+        assertSameValue($linhas($app), $linhas($site));
+        $comissoes = fn (int $jb) => (float) $pdo->query("SELECT comissao_valor FROM mov_jb WHERE jb_id = {$jb}")->fetchColumn();
+        assertSameValue([0.0, true], [$comissoes($site), $comissoes($app) > 0]);
+
+        $dezenas = fn (int $quantas) => implode(',', array_map(fn ($d) => sprintf('%02d', $d), range(1, $quantas)));
+        foreach ([1 => SJ_DEZ, 2 => $dezenas(5), 3 => $dezenas(6), 4 => $dezenas(15)] as $jogo => $numeros) {
+            $s->lancar($s->sorteio($jogo), $numeros);
+        }
+        SiteApuracao::rodar();
+        assertSameValue($linhas($app), $linhas($site));
+        assertTrue((float) $pdo->query("SELECT min(sorteado_valor) FROM mov_jb_sorteio WHERE jb_id = {$site}")->fetchColumn() > 0, 'todos os itens premiados');
+    });
+});
+
 test('apuração do site: só depois de encerrado, uma vez, com acertos no detalhe', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_au2', 1000);
@@ -132,6 +180,7 @@ test('apuração do site: correção para menos com o prêmio gasto vira dívida
         $s->lancar($sorteio, '1111,' . substr(SJ_DEZ, 5));
         SiteApuracao::rodar();
         assertSameValue([[0, 0], 7000], [sw_saldo('sc_au3'), $falta()]);
+        $n->recusa(422, 'dívida de R$ 70,00', 'excluir', ['senha' => SC_SENHA]);
         assertSameValue([], CarteiraConferencia::conferir()['diferencas']);
         assertTrue((bool) preg_grep('/faltam 7000 centavos/', CarteiraConferencia::conferir()['pendencias']));
 
@@ -178,7 +227,7 @@ test('apuração do site: a reserva das consultas faz poucos sorteios por vez, e
         sj_apostar($n, array_map(fn (int $id) => $s->item('M', '4827', ['sorteio_id' => $id]), $sorteios));
         array_map(fn (int $id) => $s->lancar($id, SJ_DEZ), $sorteios);
         fx_pdo()->exec("CREATE FUNCTION tst_quebra() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''quebrou''; END'");
-        fx_pdo()->exec("CREATE TRIGGER tst_quebra BEFORE UPDATE ON site.mov_sorteio FOR EACH ROW WHEN (NEW.sorteio_id IN ({$sorteios[0]}, {$sorteios[1]})) EXECUTE FUNCTION tst_quebra()");
+        fx_pdo()->exec("CREATE TRIGGER tst_quebra BEFORE UPDATE ON site.sorteio_apurado FOR EACH ROW WHEN (NEW.sorteio_id IN ({$sorteios[0]}, {$sorteios[1]})) EXECUTE FUNCTION tst_quebra()");
         $antes = ini_set('error_log', '/dev/null');
         try {
             $feitos = 0;
@@ -232,11 +281,66 @@ test('apuração do site: aposta e correção simultâneas não gastam o que a c
     });
 });
 
+test('apuração do site: crédito e correção simultâneos esperam um pelo outro, e vale o último resultado', function () {
+    sj_com_jogos(function (SjCenario $s) {
+        $n = sj_conta('sc_au13', 100);
+        sj_apostar($n, [$s->item('M', '4827', ['valor_centavos' => 100])]);
+        $sorteio = $s->sorteio();
+        $s->lancar($sorteio, SJ_DEZ);
+        $outra = fd_outra_conexao();
+        $corrigir = fn (string $numeros) => $outra->exec("UPDATE mov_sorteio SET numeros_sorteados = '{$numeros}' WHERE sorteio_id = {$sorteio}");
+
+        // Correção ainda não confirmada: o crédito não usa o prêmio antigo nem o novo.
+        $outra->beginTransaction();
+        $corrigir('1111,' . substr(SJ_DEZ, 5));
+        $registro = ini_set('error_log', '/dev/null');
+        assertSameValue(['apurados' => 0, 'falhas' => 1], SiteApuracao::rodar(false));
+        ini_set('error_log', (string) $registro);
+        $outra->commit();
+        SiteApuracao::rodar();
+        assertSameValue([0, 0], sw_saldo('sc_au13'));
+
+        // Crédito ainda não confirmado: a correção espera, e depois a diferença é lançada uma vez.
+        $corrigir(SJ_DEZ);
+        TTransaction::open('site');
+        assertSameValue(1, SiteApuracao::sincronizar(TTransaction::get()));
+        $outra->exec("SET lock_timeout = '300ms'");
+        assertThrows(fn () => $corrigir('1111,' . substr(SJ_DEZ, 5)), 'lock timeout');
+        TTransaction::close();
+        assertSameValue([10000, 0], sw_saldo('sc_au13'));
+        $corrigir('1111,' . substr(SJ_DEZ, 5));
+        SiteApuracao::rodar();
+        SiteApuracao::rodar();
+        assertSameValue([0, 0], sw_saldo('sc_au13'));
+        assertSameValue([], CarteiraConferencia::conferir()['diferencas']);
+    });
+});
+
+test('excluir a conta do site: resultado corrigido e ainda não creditado segura a exclusão', function () {
+    sj_com_jogos(function (SjCenario $s) {
+        $n = sj_conta('sc_au14', 100);
+        $sorteio = $s->sorteio();
+        sj_apostar($n, [$s->item('M', '4827', ['valor_centavos' => 100])]);
+        $s->lancar($sorteio, '1111,' . substr(SJ_DEZ, 5));
+        SiteApuracao::rodar();
+        $s->lancar($sorteio, SJ_DEZ);
+        $c = fd_outra_conexao();
+        $c->exec('SELECT pg_advisory_lock(20261231)'); // a consulta não consegue lançar a diferença
+        $i = $n->ok('detalhe', SJ + ['id' => (int) fx_pdo()->query('SELECT max(jb_id) FROM site.aposta_usuario')->fetchColumn()])['itens'][0];
+        assertSameValue(['1111', 0, []], [$i['numeros'][0]['numero'], $i['premio_centavos'], $i['acertos']]);
+        $c->exec('SELECT pg_advisory_unlock_all()');
+        $n->recusa(422, 'esperando resultado', 'excluir', ['senha' => SC_SENHA]);
+        SiteApuracao::rodar();
+        assertSameValue([10000, 0], sw_saldo('sc_au14'));
+    });
+});
+
 test('apuração do site: a reserva desiste se outra estiver em curso, e falha de um sorteio não segura os outros', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_au5', 1000);
         sj_apostar($n, [$s->item('M', '4827'), $s->cartela(2, $s->sorteio(2))]);
-        $s->lancar($s->sorteio(), SJ_DEZ);
+        $sorteio = $s->sorteio();
+        $s->lancar($sorteio, SJ_DEZ);
         $s->lancar($s->sorteio(2), '01,02,03,04,05');
         $outra = fd_outra_conexao();
         $outra->exec('SELECT pg_advisory_lock(20261231)');
@@ -253,7 +357,7 @@ test('apuração do site: a reserva desiste se outra estiver em curso, e falha d
         assertSameValue([600, 0], sw_saldo('sc_au5'));
 
         fx_pdo()->exec("CREATE FUNCTION tst_quebra() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''quebrou''; END'");
-        fx_pdo()->exec("CREATE TRIGGER tst_quebra BEFORE UPDATE ON site.mov_sorteio FOR EACH ROW WHEN (NEW.extracao_id = {$s->extracao[1]}) EXECUTE FUNCTION tst_quebra()");
+        fx_pdo()->exec("CREATE TRIGGER tst_quebra BEFORE UPDATE ON site.sorteio_apurado FOR EACH ROW WHEN (NEW.sorteio_id = {$sorteio}) EXECUTE FUNCTION tst_quebra()");
         $antes = ini_set('error_log', '/dev/null');
         try {
             assertSameValue(['apurados' => 1, 'falhas' => 1], SiteApuracao::rodar());
@@ -293,29 +397,131 @@ test('apuração do site: avisa uma vez por aposta, no último sorteio, e só qu
     });
 });
 
-test('apuração do site: 100 apostas não mudam caixa, coleta, descarrego nem painel de gestão', function () {
+test('apuração do site: 100 apostas entram nas vendas e no descarrego da área SITE e não mudam o caixa nem a coleta de ninguém', function () {
     sj_com_jogos(function (SjCenario $s) {
         eg_com_fixture(function (array $f) use ($s) {
+            fx_pdo()->exec("INSERT INTO cfg_extracao_descarga (extracao_id, modalidade_id, limite_descarga) VALUES ({$s->extracao[1]}, {$s->modalidade['M']}, 0.5)");
             $n = sj_conta('sc_au7', 100000);
-            $foto = fn () => eg_como($f['admin'], function () {
-                $dados = [];
-                foreach (['mov_jb', 'mov_jb_sorteio', 'mov_jb_sort_palpite', 'mov_caixa', 'mov_caixa_lancamentos', 'mov_fechamento_dia'] as $tabela) {
-                    $dados[$tabela] = fx_pdo()->query("SELECT count(*) || md5(COALESCE(string_agg(t::text, '|' ORDER BY t::text), '')) FROM public.{$tabela} t")->fetchColumn();
-                }
-                $dados['painel'] = PainelGestao::consultar(fx_pdo(), []);
-                $dados['caixa'] = CaixaResumo::calcular(fx_pdo(), (object) (fx_vendedor(fx_pdo()) + ['nome' => 'x', 'exibe_comissao' => 'S']), fx_hoje(), fx_hoje());
-                return $dados;
-            });
-            $antes = $foto();
+            $hoje = fx_hoje();
+            $outros = fn () => array_map(fn (string $sql) => fx_pdo()->query($sql)->fetchColumn(), [
+                "SELECT count(*) || md5(COALESCE(string_agg(t::text, '|' ORDER BY jb_id), '')) FROM public.mov_jb t WHERE vendedor_id <> {$s->vendedor}",
+                "SELECT count(*) || md5(COALESCE(string_agg(t::text, '|' ORDER BY t::text), '')) FROM public.mov_caixa t",
+                "SELECT count(*) || md5(COALESCE(string_agg(t::text, '|' ORDER BY t::text), '')) FROM public.mov_caixa_lancamentos t",
+                "SELECT count(*) || md5(COALESCE(string_agg(t::text, '|' ORDER BY t::text), '')) FROM public.mov_fechamento_dia t",
+            ]) + ['caixa' => CaixaResumo::calcular(fx_pdo(), (object) (fx_vendedor(fx_pdo()) + ['nome' => 'x', 'exibe_comissao' => 'S']), $hoje, $hoje)];
+            $total = fn () => eg_como($f['admin'], fn () => PainelGestao::consultar(fx_pdo(), []))['movimento']['total'] ?? [];
+            [$antes, $painel] = [$outros(), $total()];
             for ($i = 0; $i < 100; $i++) {
                 sj_apostar($n, [$s->item('M', sprintf('%04d', $i), ['valor_centavos' => 100])]);
             }
-            assertSameValue($antes, $foto());
+            assertSameValue(100, count(ds_lista(fx_pdo(), $s->extracao[1], $hoje, false, false, $s->area)), 'descarrego');
+            $s->lancar($s->sorteio(), '0007,' . substr(SJ_DEZ, 5));
+            SiteApuracao::rodar();
+            assertSameValue($antes, $outros());
+            $depois = $total();
+            $mais = fn (string $campo) => (float) $depois[$campo] - (float) ($painel[$campo] ?? 0);
+            assertSameValue([100.0, 100.0, 0.0, 100.0, 100.0], array_map($mais, ['bilhetes', 'vendas', 'comissoes', 'premios', 'pagos']), 'painel de gestão');
+
+            // Nenhum centavo em dinheiro na linha do vendedor SITE; o prêmio aparece pago pela banca.
+            foreach (['GeralCaixaJbList', 'GeralFinanceiroList'] as $classe) {
+                TSession::setValue("{$classe}_filter", ['data_ini' => $hoje, 'data_fim' => $hoje, 'area_id' => $s->area]);
+                try {
+                    $totais = [];
+                    eg_como($f['master'], function () use ($classe, &$totais) { eg_saida(function () use ($classe, &$totais) {
+                        $tela = new $classe();
+                        $tela->onReload([]);
+                        $totais = (fn () => $this->totais)->call($tela);
+                    }); });
+                    assertSameValue([100.0, 0.0, 100.0], array_map(fn ($c) => (float) $totais[$c], ['apurado', 'dinheiro', 'pix']), $classe);
+                    assertSameValue(100.0, (float) ($totais['premio_pago'] ?? $totais['terceiros']), "{$classe}: prêmio");
+                } finally {
+                    TSession::setValue("{$classe}_filter", null);
+                }
+            }
+            assertSameValue([], Coleta::pontos(fx_pdo(), ['coletor_id' => $s->gerente]), 'o vendedor SITE não tem o que coletar');
+            $gerentes = [];
+            $noPainel = eg_como($f['master'], fn () => (new ReflectionMethod(ColetaList::class, 'pontos'))->invokeArgs(
+                (new ReflectionClass(ColetaList::class))->newInstanceWithoutConstructor(), [fx_pdo(), [], &$gerentes]
+            ));
+            assertSameValue([true, false], [$noPainel !== [], isset($noPainel[$s->vendedor])], 'coleta no painel');
         });
     });
 });
 
-test('apuração do site: 5 mil itens num sorteio não atrasam o lançamento no painel', function () {
+test('prêmio do site: o painel não paga, corrige o resultado depois do crédito e segue recusando se um vendedor já pagou', function () {
+    sj_com_jogos(function (SjCenario $s) {
+        eg_com_fixture(function (array $f) use ($s) {
+            $n = sj_conta('sc_au11', 100);
+            $a = sj_apostar($n, [$s->item('M', '4827', ['valor_centavos' => 100])]);
+            $sorteio = $s->sorteio();
+            $item = $a['itens'][0]['id'];
+            $ver = fn () => array_values(fx_pdo()->query("SELECT sorteado_pago, sorteado_valor_pago, pago_em IS NOT NULL, pago_usuario_id FROM mov_jb_sorteio WHERE jb_sorteio_id = {$item}")->fetch());
+            $pagar = fn () => pp_tx(fx_pdo(), fn () => PagamentoPremio::pagar(fx_pdo(), $a['id'], $s->vendedor, $f['admin'], bin2hex(random_bytes(8)), pp_agora()));
+            $gravar = fn (string $numeros) => eg_como($f['admin'], function () use ($sorteio, $numeros) {
+                TTransaction::open('permission');
+                try {
+                    ResultadoGravacao::numeros('Teste', ResultadoGravacao::travar($sorteio), $numeros, 'Teste');
+                    TTransaction::close();
+                } catch (Throwable $e) {
+                    TTransaction::rollback();
+                    throw $e;
+                }
+            });
+
+            $s->lancar($sorteio, SJ_DEZ);
+            // Encerrado e ainda não creditado: o botão do painel já é recusado.
+            assertSameValue(['N', '0.00', false, null], $ver());
+            assertSameValue([false, null], [$n->ok('exportar', [])['apostas'][0]['sorteado'], $n->ok('exportar', [])['apostas'][0]['premio_centavos']], 'os dados baixados não adiantam o resultado');
+            assertSameValue([false, PagamentoPremio::BILHETE_DO_SITE], array_values(array_intersect_key(PagamentoPremio::situacao(fx_pdo(), $a['id'], $s->vendedor, fx_hoje()), ['pode_pagar' => 1, 'motivo' => 1])));
+            assertThrows($pagar, PagamentoPremio::BILHETE_DO_SITE);
+            assertTrue((bool) preg_grep("/não apurado no site: sorteio {$sorteio}/", CarteiraConferencia::conferir()['pendencias']));
+            SiteApuracao::rodar();
+            assertSameValue([['S', '100.00', true, null], [10000, 0]], [$ver(), sw_saldo('sc_au11')]);
+            assertThrows($pagar, PagamentoPremio::BILHETE_DO_SITE);
+            assertContainsText('sc_au11', eg_como($f['master'], fn () => eg_saida(fn () => (new ConsultaVendasList())->onView(['jb_sorteio_id' => $item]))));
+
+            // Corrigir tira, e voltar devolve, mesmo com o prêmio já creditado.
+            $gravar('1111,' . substr(SJ_DEZ, 5));
+            SiteApuracao::rodar();
+            assertSameValue([['N', '0.00', false, null], [0, 0]], [$ver(), sw_saldo('sc_au11')]);
+            $gravar(SJ_DEZ);
+            SiteApuracao::rodar();
+            assertSameValue([['S', '100.00', true, null], [10000, 0]], [$ver(), sw_saldo('sc_au11')]);
+
+            // Prêmio de vendedor pago no mesmo sorteio: a correção continua recusada.
+            sj_espelhar($s->area);
+            fx_pdo()->exec("UPDATE mov_jb_sorteio SET sorteado_pago = 'S' WHERE jb_id = (SELECT jb_id FROM mov_jb WHERE sorteios_ids = 'espelho' AND area_id = {$s->area})");
+            assertThrows(fn () => $gravar('1111,' . substr(SJ_DEZ, 5)), ResultadoGravacao::PREMIO_PAGO);
+        });
+    });
+});
+
+test('prêmio do site: bilhete sem dono e prêmio não creditado aparecem na conferência', function () {
+    sj_com_jogos(function (SjCenario $s) {
+        $n = sj_conta('sc_au12', 100);
+        $a = sj_apostar($n, [$s->item('M', '4827', ['valor_centavos' => 100])]);
+        $s->lancar($s->sorteio(), SJ_DEZ);
+        SiteApuracao::rodar();
+        $item = $a['itens'][0]['id'];
+        $guardar = fn (string $tabela, string $onde) => fx_pdo()->query("SELECT * FROM site.{$tabela} WHERE {$onde}")->fetch();
+        $devolver = function (string $tabela, array $linha): void {
+            $colunas = array_keys($linha);
+            fx_pdo()->prepare("INSERT INTO site.{$tabela} (" . implode(',', $colunas) . ') VALUES (:' . implode(',:', $colunas) . ')')->execute($linha);
+        };
+        $dono = $guardar('aposta_usuario', "jb_id = {$a['id']}");
+        fx_pdo()->exec("DELETE FROM site.aposta_usuario WHERE jb_id = {$a['id']}");
+        $achou = CarteiraConferencia::conferir()['diferencas'];
+        $devolver('aposta_usuario', $dono);
+        assertSameValue(["Bilhete do site sem dono: aposta {$a['id']}"], $achou);
+
+        fx_pdo()->exec("UPDATE site.aposta_premio SET premio_centavos = 0, falta_centavos = 10000 WHERE jb_sorteio_id = {$item}");
+        $achou = CarteiraConferencia::conferir()['diferencas'];
+        fx_pdo()->exec("UPDATE site.aposta_premio SET premio_centavos = 10000, falta_centavos = 0 WHERE jb_sorteio_id = {$item}");
+        assertSameValue(["Prêmio apurado diferente do creditado: aposta {$a['id']}, item {$item}"], $achou);
+    });
+});
+
+test('apuração do site: lançar resultado com 5 mil itens do site custa o mesmo que com 5 mil do app', function () {
     sj_com_jogos(function (SjCenario $s) {
         $n = sj_conta('sc_au8b', 1000);
         $sorteio = $s->sorteio();
@@ -331,21 +537,31 @@ test('apuração do site: 5 mil itens num sorteio não atrasam o lançamento no 
         fx_pdo()->exec(
             "WITH l AS (INSERT INTO site.carteira_lancamento (usuario_id, tipo, valor_centavos, chave) SELECT {$u}, 'premio', 500000, 'volume' RETURNING 1),
                   d AS (INSERT INTO site.carteira_lancamento (usuario_id, tipo, valor_centavos, chave) SELECT {$u}, 'aposta', -100, 'volume:' || i FROM generate_series(1, 5000) i RETURNING lancamento_id, split_part(chave, ':', 2)::int AS i),
-                  j AS (INSERT INTO site.mov_jb (area_id, coletor_id, terminal_id, vendedor_id, bilhete_numero, sorteios_ids, total_bilhete) SELECT {$s->area}, 0, 0, 0, i, 'volume', 1 FROM generate_series(1, 5000) i RETURNING jb_id, bilhete_numero)
+                  j AS (INSERT INTO public.mov_jb (area_id, coletor_id, terminal_id, vendedor_id, bilhete_numero, sorteios_ids, total_bilhete, meio_pagamento, data_hora) SELECT {$s->area}, {$s->gerente}, {$s->terminal}, {$s->vendedor}, i, 'volume', 1, 'SALDO', now() FROM generate_series(1, 5000) i RETURNING jb_id, bilhete_numero)
              INSERT INTO site.aposta_usuario (jb_id, usuario_id, chave, pedido, lancamento_id) SELECT j.jb_id, {$u}, 'volume-' || d.i, '', d.lancamento_id FROM j JOIN d ON d.i = j.bilhete_numero"
         );
         fx_pdo()->exec(
-            "INSERT INTO site.mov_jb_sorteio (jb_id, sorteio_id, modalidade_id, palpites, valor_palpites, total_sorteio, comissao_sorteio, sorteado_valor)
+            "INSERT INTO public.mov_jb_sorteio (jb_id, sorteio_id, modalidade_id, palpites, valor_palpites, total_sorteio, comissao_sorteio, sorteado_valor)
              SELECT jb_id, {$sorteio}, {$s->modalidade['M']}, CASE WHEN bilhete_numero % 100 = 0 THEN '4827' ELSE lpad((bilhete_numero % 4000)::text, 4, '0') END, 1, 1, 0, 0
-               FROM site.mov_jb WHERE sorteios_ids = 'volume' AND area_id = {$s->area}"
+               FROM public.mov_jb WHERE sorteios_ids = 'volume' AND area_id = {$s->area}"
         );
-        fx_pdo()->exec('ANALYZE site.mov_jb, site.mov_jb_sorteio, site.mov_jb_sort_palpite, site.aposta_usuario');
+        // Os mesmos 5 mil como venda de um vendedor do app, noutro sorteio.
+        $app = $s->sorteio(1, 1);
+        $v = fx_vendedor(fx_pdo());
+        fx_pdo()->exec(
+            "WITH j AS (INSERT INTO public.mov_jb (area_id, coletor_id, terminal_id, vendedor_id, bilhete_numero, sorteios_ids, total_bilhete, data_hora)
+                        SELECT {$v['area_id']}, {$v['coletor_id']}, {$s->terminal}, {$v['vendedor_id']}, i, 'volume', 1, now() FROM generate_series(1, 5000) i RETURNING jb_id, bilhete_numero)
+             INSERT INTO public.mov_jb_sorteio (jb_id, sorteio_id, modalidade_id, palpites, valor_palpites, total_sorteio, comissao_sorteio, sorteado_valor)
+             SELECT jb_id, {$app}, {$s->modalidade['M']}, CASE WHEN bilhete_numero % 100 = 0 THEN '4827' ELSE lpad((bilhete_numero % 4000)::text, 4, '0') END, 1, 1, 0, 0 FROM j"
+        );
+        fx_pdo()->exec('ANALYZE public.mov_jb, public.mov_jb_sorteio, public.mov_jb_sort_palpite, site.aposta_usuario');
+        $doApp = $lancar($app, SJ_DEZ);
         $cheio = $lancar($sorteio, SJ_DEZ);
         $t = microtime(true);
         assertSameValue(['apurados' => 1, 'falhas' => 0], SiteApuracao::rodar());
         $apuracao = microtime(true) - $t;
-        printf("[volume] painel sem aposta no site: %.3fs; com 5 mil: %.3fs; apuração do site: %.2fs\n", $vazio, $cheio, $apuracao);
-        assertTrue($cheio < $vazio + 0.5, "lançamento {$cheio}s contra {$vazio}s");
+        printf("[volume] lançamento sem aposta: %.3fs; com 5 mil do app: %.3fs; com 5 mil do site: %.3fs; crédito no site: %.2fs\n", $vazio, $doApp, $cheio, $apuracao);
+        assertTrue($cheio < $doApp * 1.5 + 0.5, "lançamento {$cheio}s contra {$doApp}s do app");
         assertTrue($apuracao < 30, "apuração em {$apuracao}s");
         $ganhas = (int) fx_pdo()->query("SELECT count(*) FROM site.aposta_premio WHERE usuario_id = {$u}")->fetchColumn();
         assertTrue($ganhas >= 50, "{$ganhas} premiadas");

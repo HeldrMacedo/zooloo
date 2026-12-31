@@ -1,8 +1,8 @@
 <?php
 
 /**
- * Leva o resultado encerrado da banca para o schema `site`, onde as triggers apuram, e lança os prêmios na carteira.
- * Repetível: só trabalha no sorteio cujo resultado ainda difere do da banca. Não trava nada em `public`.
+ * Credita na carteira de cada pessoa o prêmio que as triggers da banca apuraram nos bilhetes do site, depois de encerrado o
+ * sorteio. Repetível: só trabalha no sorteio cujo resultado ainda difere do já creditado (`sorteio_apurado`).
  */
 final class SiteApuracao
 {
@@ -10,14 +10,14 @@ final class SiteApuracao
     /** Sorteios por consulta, na reserva da tarefa agendada: a pessoa não espera o acumulado. */
     private const RESERVA = 2;
 
-    /** Sorteios com aposta do site encerrados na banca e ainda não copiados, ou corrigidos depois. @return list<int> */
+    /** Sorteios com aposta do site encerrados na banca e ainda não creditados, ou corrigidos depois. @return list<int> */
     public static function pendentes(PDO $c, ?int $sorteio = null): array
     {
         return array_map('intval', SiteBanco::rodar(
             $c,
-            "SELECT s.sorteio_id FROM site.mov_sorteio s JOIN public.mov_sorteio p USING (sorteio_id)
-              WHERE p.situacao = 'F' AND (s.situacao <> 'F' OR s.numeros_sorteados <> COALESCE(p.numeros_sorteados, ''))
-                AND (CAST(:id AS integer) IS NULL OR s.sorteio_id = :id) ORDER BY s.sorteio_id",
+            "SELECT a.sorteio_id FROM sorteio_apurado a JOIN mov_sorteio s USING (sorteio_id)
+              WHERE s.situacao = 'F' AND a.numeros IS DISTINCT FROM COALESCE(s.numeros_sorteados, '')
+                AND (CAST(:id AS integer) IS NULL OR a.sorteio_id = :id) ORDER BY a.sorteio_id",
             ['id' => $sorteio]
         )->fetchAll(PDO::FETCH_COLUMN));
     }
@@ -27,11 +27,11 @@ final class SiteApuracao
     {
         SiteBanco::rodar($c, 'SELECT pg_advisory_xact_lock(?)', [self::TRAVA]);
         $ids = self::pendentes($c, $sorteio); // depois da trava: quem estava na frente pode já ter feito
+        SiteAposta::travarSorteios($c, $ids); // uma correção espera; assim os números e os prêmios lidos são do mesmo resultado
         foreach ($ids as $id) {
             SiteBanco::rodar(
                 $c,
-                "UPDATE site.mov_sorteio s SET situacao = 'F', numeros_sorteados = COALESCE(p.numeros_sorteados, '')
-                   FROM public.mov_sorteio p WHERE p.sorteio_id = s.sorteio_id AND s.sorteio_id = ? AND p.situacao = 'F'",
+                "UPDATE sorteio_apurado a SET numeros = COALESCE(s.numeros_sorteados, '') FROM mov_sorteio s WHERE s.sorteio_id = a.sorteio_id AND a.sorteio_id = ?",
                 [$id]
             );
             $itens = SiteBanco::rodar(
@@ -45,6 +45,14 @@ final class SiteApuracao
             foreach ($itens as $i) {
                 self::creditar($c, $i, Dinheiro::de($i['sorteado_valor'])->centavos());
             }
+            // Pago pela banca, sem pagador: não sai do caixa de nenhum vendedor. A correção mantém o dia do pagamento.
+            SiteBanco::rodar(
+                $c,
+                "UPDATE mov_jb_sorteio js SET sorteado_valor_pago = js.sorteado_valor, sorteado_pago = CASE WHEN js.sorteado_valor > 0 THEN 'S' ELSE 'N' END,
+                        pago_em = CASE WHEN js.sorteado_valor > 0 THEN COALESCE(js.pago_em, statement_timestamp() AT TIME ZONE 'America/Sao_Paulo') END
+                   FROM aposta_premio p WHERE p.jb_sorteio_id = js.jb_sorteio_id AND js.sorteio_id = ? AND js.sorteado_valor_pago IS DISTINCT FROM js.sorteado_valor",
+                [$id]
+            );
         }
         return count($ids);
     }
@@ -94,7 +102,7 @@ final class SiteApuracao
                 $c,
                 "UPDATE aposta_usuario a SET avisado_em = now()
                   WHERE jb_id IN (SELECT x.jb_id FROM aposta_usuario x WHERE x.avisado_em IS NULL
-                                     AND NOT EXISTS (SELECT 1 FROM mov_jb_sorteio js JOIN mov_sorteio s USING (sorteio_id) WHERE js.jb_id = x.jb_id AND s.situacao <> 'F')
+                                     AND NOT EXISTS (SELECT 1 FROM mov_jb_sorteio js JOIN sorteio_apurado s USING (sorteio_id) WHERE js.jb_id = x.jb_id AND s.numeros IS NULL)
                                    ORDER BY x.jb_id LIMIT 50 FOR UPDATE SKIP LOCKED)
                 RETURNING a.jb_id, a.usuario_id, EXISTS (SELECT 1 FROM push_inscricao p WHERE p.usuario_id = a.usuario_id AND p.resultado) AS pediu"
             )->fetchAll(PDO::FETCH_ASSOC));

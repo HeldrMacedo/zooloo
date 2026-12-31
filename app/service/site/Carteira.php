@@ -96,6 +96,18 @@ class Carteira
         return ['disponivel' => (int) ($linha['disponivel_centavos'] ?? 0), 'reservado' => (int) ($linha['reservado_centavos'] ?? 0)];
     }
 
+    /** O que a pessoa deve: depósito em estorno ou estornado sem cobertura e prêmio corrigido depois de gasto. */
+    public static function divida(PDO $c, int $usuarioId): int
+    {
+        return (int) SiteBanco::rodar(
+            $c,
+            "SELECT (SELECT COALESCE(sum(d.valor_centavos - p.retido_centavos), 0) FROM deposito_pagamento p JOIN deposito d ON d.deposito_id = p.deposito_id
+                      WHERE d.usuario_id = :id AND p.situacao IN ('estornar', 'estornado') AND p.lancamento_id IS NOT NULL)
+                  + (SELECT COALESCE(sum(falta_centavos), 0) FROM aposta_premio WHERE usuario_id = :id)",
+            ['id' => $usuarioId]
+        )->fetchColumn();
+    }
+
     /** Número inteiro de `site.parametro`. */
     public static function parametro(PDO $c, string $chave): int
     {

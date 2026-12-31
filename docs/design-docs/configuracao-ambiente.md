@@ -95,7 +95,8 @@ precisa de saída HTTPS para os serviços de push da lista de `EnvioPush` ([ADR-
 
 Para o site aceitar apostas:
 
-1. Criar no painel uma área só do site, com cotações, limites e extrações dela, e gravar o número em `aposta_area`.
+1. No painel, dar cotações, limites e extrações à área SITE. A migration já cria a área, o gerente, o vendedor (comissão 0) e o
+   terminal SITE e grava o vendedor em `aposta_vendedor`. Para fechar todos os jogos, desativar o vendedor SITE; não trocar o parâmetro.
 2. Agendar `php scripts/apurar-site.php` a cada minuto. Ele credita os prêmios e envia os avisos de resultado; sai com 1 se algum
    sorteio falhar. Sorteio encerrado e não apurado aparece como pendência em `conferir-carteira.php`.
 3. Ligar cada loteria em `aposta_quininha`, `aposta_seninha` e `aposta_lotinha` (`S`). O Jogo do Bicho não tem parâmetro: só

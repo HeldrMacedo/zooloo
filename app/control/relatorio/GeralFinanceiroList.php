@@ -88,7 +88,7 @@ class GeralFinanceiroList extends TPage
         $colunas = [
             new TDataGridColumn('apurado', 'Apurado', 'right', '10%'),
             new TDataGridColumn('dinheiro', 'Dinheiro', 'right', '10%'),
-            new TDataGridColumn('pix', 'Pix', 'right', '10%'),
+            new TDataGridColumn('pix', 'Pix e saldo', 'right', '10%'),
             new TDataGridColumn('comissao', 'Comissão', 'right', '10%'),
             new TDataGridColumn('liquido', 'Líquido', 'right', '10%'),
             new TDataGridColumn('pagos', 'Prêmio Pago', 'right', '10%'),
@@ -212,7 +212,7 @@ class GeralFinanceiroList extends TPage
                 FROM (
                     SELECT cv.vendedor_id, cv.nome AS vendedor,
                            js.total_sorteio AS apurado,
-                           CASE WHEN jb.meio_pagamento = 'PIX' THEN js.total_sorteio ELSE 0 END AS pix,
+                           CASE WHEN jb.meio_pagamento = 'DINHEIRO' THEN 0 ELSE js.total_sorteio END AS pix,
                            js.comissao_sorteio AS comissao,
                            js.total_sorteio - js.comissao_sorteio AS liquido,
                            0 AS pagos, 0 AS terceiros
