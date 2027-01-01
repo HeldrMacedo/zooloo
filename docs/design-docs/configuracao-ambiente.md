@@ -118,7 +118,8 @@ três no agendador dela, com os mesmos intervalos e as mesmas variáveis de ambi
 
 **Publicar uma migration.** Antes de publicar o código, com as variáveis do `psql` do banco de destino e as ferramentas do PostgreSQL na
 mesma versão do servidor ou mais nova:
-`PGDATABASE=<banco> bash scripts/publicar-migration.sh <pasta fora da raiz web> app/migrations/2027-01-02_site_comunidade.sql`. O script guarda
+`PGDATABASE=<banco> bash scripts/publicar-migration.sh <pasta fora da raiz web> app/migrations/2027-01-02_site_comunidade.sql` e,
+depois, o mesmo com `2027-01-03_sorteio_com_palpite.sql`. O script guarda
 uma cópia, confere que ela abre e só então aplica; no primeiro erro, para. A cópia tem dados pessoais: apagar quando não precisar mais.
 
 **Contato do suporte.** Preencher e-mail e telefone em Site › Parâmetros: aparecem na tela Suporte, aberta a quem não consegue entrar.

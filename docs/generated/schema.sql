@@ -377,7 +377,7 @@ BEGIN
     END IF;
 
     IF v_mudou_dias THEN
-        -- remove sorteios futuros sem aposta que caíam num dia desmarcado
+        -- remove sorteios futuros sem aposta nem palpite do site que caíam num dia desmarcado
         DELETE FROM mov_sorteio ms
          WHERE ms.extracao_id = new.extracao_id
            AND ms.situacao = 'A'
@@ -385,7 +385,8 @@ BEGIN
            AND v_dias_old[extract(dow FROM ms.data_sorteio)::integer + 1] = 'S'
            AND v_dias_new[extract(dow FROM ms.data_sorteio)::integer + 1] = 'N'
            AND NOT EXISTS (SELECT 1 FROM mov_jb_sorteio js WHERE js.sorteio_id = ms.sorteio_id)
-           AND NOT EXISTS (SELECT 1 FROM mov_bilhetinho_sorteio bs WHERE bs.sorteio_id = ms.sorteio_id);
+           AND NOT EXISTS (SELECT 1 FROM mov_bilhetinho_sorteio bs WHERE bs.sorteio_id = ms.sorteio_id)
+           AND NOT EXISTS (SELECT 1 FROM site.palpite p WHERE p.sorteio_id = ms.sorteio_id AND p.excluido_em IS NULL);
     END IF;
 
     IF v_mudou_hora THEN

@@ -70,7 +70,7 @@
   Sorteio vencido ainda sem resultado conta entre os 7. Índice único parcial
   `uq_mov_sorteio_aberto_extracao_data (extracao_id, data_sorteio) WHERE situacao = 'A'`.
 - `trg_mv_cad_extracao_cria_sorteios` (`func_trg_cad_extracao_criar_sorteio`) — ao criar/ativar
-  a extração gera os 7; ao mudar dias da semana apaga abertos futuros **sem aposta** do dia
+  a extração gera os 7; ao mudar dias da semana apaga abertos futuros **sem aposta nem palpite do site** do dia
   desmarcado e completa; ao mudar `hora_limite` atualiza `hora_sorteio` dos abertos futuros.
 - `trg_mv_sorteio_cria_sorteio_aberto` (`func_trg_mv_sorteio_cria_novo_sorteio_aberto`) — sorteio
   `A → F` (resultado lançado) repõe para manter 7 abertos.
@@ -473,6 +473,10 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   publicar **antes** do código. Idempotente; aplicada em `applications` e `teste` em 2026-12-31. **Reverter:** `UPDATE site.parametro SET valor = 'N' WHERE
   chave = 'comunidade_ativa'` esconde a área e mantém os dados. Com prêmio em créditos já dado, não apagar `site.ranking_semana`: a conferência da
   carteira acusaria os lançamentos.
+- `app/migrations/2027-01-03_sorteio_com_palpite.sql` — `func_trg_cad_extracao_criar_sorteio` não apaga mais, ao tirar um dia da semana, o
+  sorteio futuro com palpite do site. Ele continua aberto no dia antigo até o painel mudar a data em Vendas por Sorteio, e as apostas e os
+  palpites acompanham. Rodar depois da anterior. Idempotente; aplicada em `applications` e `teste` em 2026-12-31. **Reverter:** rodar de
+  novo só o `CREATE OR REPLACE` dessa função em `2026-11-15_sorteios_abertos.sql`.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

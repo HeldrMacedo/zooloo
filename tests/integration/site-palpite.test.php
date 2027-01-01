@@ -397,3 +397,36 @@ test('moderação: ocultar, trocar nome, bloquear e encerrar denúncias, só por
         });
     }));
 });
+
+test('S43: tirar o dia da extração guarda o sorteio com palpite, e mudar a data leva apostas e palpites', function () {
+    sv_com_comunidade(function (SjCenario $s) {
+        $pdo = fx_pdo();
+        $n = sv_palpiteiro('sv_data');
+        sw_creditar('sv_data', 1000);
+        [$com, $apagado, $sem] = [$s->sorteio(1, 2), $s->sorteio(1, 3), $s->sorteio(1, 4)];
+        $palpite = sv_publicar('sv_data', $com, SV_CINCO);
+        sv_excluir('sv_data', sv_publicar('sv_data', $apagado, SV_CINCO), new DateTimeImmutable());
+        $antes = vs_data_do_sorteio($pdo, $com);
+        $dias = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+        $tirar = array_map(fn (int $id) => $dias[fx_dow(vs_data_do_sorteio($pdo, $id))] . " = 'N'", [$com, $apagado, $sem]);
+        $pdo->exec('UPDATE cad_extracao SET ' . implode(', ', $tirar) . " WHERE extracao_id = {$s->extracao[1]}");
+        $abertos = array_map('intval', array_column(fx_abertos($pdo, $s->extracao[1]), 'sorteio_id'));
+        assertSameValue([true, false, false], array_map(fn (int $id) => in_array($id, $abertos, true), [$com, $apagado, $sem]), 'só o palpite que vale segura o sorteio');
+
+        $aposta = sj_apostar($n, [$s->item('M', '1234', ['sorteio_id' => $com])])['id'];
+        $depois = (new DateTime($antes))->modify('+20 days')->format('Y-m-d');
+        assertContainsText('alterada com sucesso', vs_salvar_data($com, $depois));
+        $visto = $n->ok('feed', SV)['itens'];
+        assertSameValue([[$palpite, $com, $depois, true]], array_map(fn (array $p) => [$p['id'], $p['sorteio_id'], $p['data'], $p['aberto']], $visto));
+        assertSameValue($depois, substr(array_column($n->ok('sorteios', SV), null, 'sorteio_id')[$com]['limite'], 0, 10), 'o prazo acompanha');
+        $item = $n->ok('detalhe', SJ + ['id' => $aposta])['itens'][0];
+        assertSameValue($depois, substr($item['limite'], 0, 10), 'a aposta acompanha');
+
+        // O resultado do dia novo vale para os dois, na semana do dia novo.
+        $s->lancar($com, '1234,1111,2222,3333,4444');
+        Pontuacao::rodar();
+        $posicao = fn (string $data) => SiteBanco::transacao(fn (PDO $c) => Ranking::posicao($c, Ranking::semana(new DateTimeImmutable("{$data} 12:00 America/Sao_Paulo")), sc_id('sv_data')));
+        assertSameValue([null, 1], [$posicao($antes), $posicao($depois)['posicao'] ?? null]);
+        assertSameValue('premiada', $n->ok('detalhe', SJ + ['id' => $aposta])['situacao']);
+    });
+});
