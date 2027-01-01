@@ -464,6 +464,15 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   anteriores e publicar junto com o código. Idempotente; aplicada em `applications` e `teste` em 2026-12-31. **Reverter**, depois de
   voltar o código: tirar do menu com `DELETE FROM system_group_program` e `system_program` desses oito programas; as tabelas podem ficar.
   Com ajuste aprovado, não apagar `site.ajuste`: a conferência da carteira acusaria os lançamentos.
+- `app/migrations/2027-01-02_site_comunidade.sql` — comunidade do site: `site.palpiteiro` (nome público), `site.palpite` (`repetido`: a conta com palpite igual foi excluída),
+  `site.palpite_milhar`,
+  `site.palpite_sorteio` (os números com que cada sorteio foi pontuado), `site.curtida`, `site.seguidor`, `site.denuncia`, `site.ranking_fechamento` e
+  `site.ranking_semana` (posição e prêmio, que não mudam depois), `site.brinde` (com o bilhete em que foi usado), onze parâmetros (a comunidade nasce
+  fechada e sem prêmio) e três programas do menu Site, grupos 1 e 6. `site.aposta_usuario.lancamento_id` passa a aceitar nulo: aposta com brinde não
+  debita. O papel do site não oculta palpite, não troca nome, não bloqueia perfil e não muda ranking nem valor de brinde. Rodar depois da anterior e
+  publicar **antes** do código. Idempotente; aplicada em `applications` e `teste` em 2026-12-31. **Reverter:** `UPDATE site.parametro SET valor = 'N' WHERE
+  chave = 'comunidade_ativa'` esconde a área e mantém os dados. Com prêmio em créditos já dado, não apagar `site.ranking_semana`: a conferência da
+  carteira acusaria os lançamentos.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela

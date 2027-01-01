@@ -6,6 +6,7 @@ class SiteParametro
     public const SIM_NAO = [
         'site_aberto' => 'Site aberto', 'deposito_aberto' => 'Depósitos abertos',
         'aposta_quininha' => 'Quininha', 'aposta_seninha' => 'Seninha', 'aposta_lotinha' => 'Lotinha',
+        'comunidade_ativa' => 'Comunidade aberta',
     ];
     /** Em centavos. */
     public const VALORES = [
@@ -13,6 +14,16 @@ class SiteParametro
         'saque_minimo' => 'Saque mínimo', 'saque_dia' => 'Saque por dia, por pessoa',
     ];
     public const PRAZO = 'saque_prazo_dias';
+    /** Inteiros: rótulo, mínimo e máximo. */
+    public const INTEIROS = [
+        self::PRAZO => ['Prazo do saque, em dias úteis', 1, 30],
+        'palpite_antecedencia_min' => ['Publicar palpite até quantos minutos antes', 1, 720],
+        'palpite_apagar_min' => ['Apagar palpite em até quantos minutos', 0, 60],
+        'palpite_apagar_dia' => ['Palpites que a pessoa apaga por dia', 0, 50],
+        'brinde_validade_dias' => ['Validade do brinde, em dias', 1, 60],
+    ];
+    public const POSICOES = [1, 2, 3];
+    public const PREMIOS = ['nenhum' => 'Sem prêmio', 'credito' => 'Créditos no saldo', 'milhar' => 'Milhar brinde', 'centena' => 'Centena brinde', 'dezena' => 'Dezena brinde'];
     /** Públicos, na tela Suporte do site. Vazio não aparece. */
     public const CONTATOS = ['suporte_email' => 'E-mail do suporte', 'suporte_telefone' => 'Telefone do suporte (celular vale como WhatsApp)'];
 
@@ -23,9 +34,15 @@ class SiteParametro
     public static function ler(PDO $c, bool $travar = false): array
     {
         OperadorSite::exigir();
-        $chaves = [...array_keys(self::SIM_NAO), ...array_keys(self::VALORES), ...array_keys(self::CONTATOS), self::PRAZO];
+        $chaves = [...array_keys(self::SIM_NAO), ...array_keys(self::VALORES), ...array_keys(self::CONTATOS), ...array_keys(self::INTEIROS), ...self::chavesDePremio()];
         $sql = 'SELECT chave, valor FROM parametro WHERE chave IN (' . implode(', ', array_fill(0, count($chaves), '?')) . ') ORDER BY chave' . ($travar ? ' FOR UPDATE' : '');
         return SiteBanco::rodar($c, $sql, $chaves)->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
+    /** @return list<string> */
+    public static function chavesDePremio(): array
+    {
+        return array_merge(...array_map(fn (int $p) => ["premio_{$p}_tipo", "premio_{$p}_valor"], self::POSICOES));
     }
 
     /** Muda quando qualquer parâmetro muda: a tela aberta antes não desfaz o que outro operador gravou. @param array<string, string> $valores */
@@ -45,6 +62,7 @@ class SiteParametro
                 throw new BusinessException('Os parâmetros mudaram enquanto a tela estava aberta. Recarregue e confira.');
             }
             self::validar($novos, $atuais);
+            self::validarPremios($c, $novos, $atuais);
             foreach ($novos as $chave => $novo) {
                 if ($novo === $atuais[$chave]) {
                     continue;
@@ -83,14 +101,45 @@ class SiteParametro
         if (!preg_match('/^(|0800\d{6,7}|[1-9]{2}(9\d{8}|[2-5]\d{7}))$/D', $novos['suporte_telefone'])) {
             throw new BusinessException('Telefone do suporte: informe com DDD, um 0800 ou deixe em branco.');
         }
-        if (!preg_match('/^\d{1,2}$/D', $novos[self::PRAZO]) || (int) $novos[self::PRAZO] < 1 || (int) $novos[self::PRAZO] > 30) {
-            throw new BusinessException('Prazo do saque: informe de 1 a 30 dias úteis.');
+        foreach (self::INTEIROS as $chave => [$rotulo, $minimo, $maximo]) {
+            if (!preg_match('/^\d{1,3}$/D', $novos[$chave]) || (int) $novos[$chave] < $minimo || (int) $novos[$chave] > $maximo) {
+                throw new BusinessException("{$rotulo}: informe de {$minimo} a {$maximo}.");
+            }
         }
         if ((int) $novos['deposito_minimo'] > (int) $novos['deposito_maximo'] || (int) $novos['deposito_maximo'] > (int) $novos['deposito_dia']) {
             throw new BusinessException('Depósito: o mínimo não passa do máximo, nem o máximo do limite do dia.');
         }
         if ((int) $novos['saque_minimo'] > (int) $novos['saque_dia']) {
             throw new BusinessException('Saque: o mínimo não passa do limite do dia.');
+        }
+    }
+
+    /**
+     * Prêmio do ranking. Só confere o que mudou: limite da modalidade que baixou depois não pode travar a tela inteira. Crédito é dinheiro
+     * sem o segundo operador do ajuste de saldo, então só o Master o define.
+     *
+     * @param array<string, string> $novos
+     * @param array<string, string> $atuais
+     */
+    private static function validarPremios(PDO $c, array $novos, array $atuais): void
+    {
+        foreach (self::POSICOES as $p) {
+            [$tipo, $valor] = [$novos["premio_{$p}_tipo"], $novos["premio_{$p}_valor"]];
+            if ([$tipo, $valor] === [$atuais["premio_{$p}_tipo"], $atuais["premio_{$p}_valor"]]) {
+                continue;
+            }
+            if (!isset(self::PREMIOS[$tipo]) || !preg_match('/^\d{1,9}$/D', $valor)) {
+                throw new BusinessException("Prêmio do {$p}º lugar: valor inválido.");
+            }
+            if (($tipo === 'nenhum') !== ((int) $valor === 0)) {
+                throw new BusinessException("Prêmio do {$p}º lugar: informe o valor, ou zero quando não há prêmio.");
+            }
+            if ($tipo === 'credito' && EscopoAcesso::perfil() !== EscopoAcesso::MASTER) {
+                throw new BusinessException('Só o Master define prêmio em créditos.');
+            }
+            if (isset(Brinde::TIPOS[$tipo])) {
+                Brinde::validarValor($c, $tipo, (int) $valor);
+            }
         }
     }
 }

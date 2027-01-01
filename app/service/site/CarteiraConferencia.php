@@ -45,6 +45,13 @@ class CarteiraConferencia
             SELECT 'aposta ' || a.jb_id FROM aposta_usuario a JOIN mov_jb j ON j.jb_id = a.jb_id JOIN carteira_lancamento l ON l.lancamento_id = a.lancamento_id
              WHERE l.usuario_id <> a.usuario_id OR l.valor_centavos <> -round(j.total_bilhete * 100)
                 OR (j.cancelado = 'S') <> EXISTS (SELECT 1 FROM carteira_lancamento e WHERE e.estorna_id = l.lancamento_id)",
+        'Aposta sem débito e sem brinde' => "
+            SELECT 'aposta ' || a.jb_id FROM aposta_usuario a JOIN mov_jb j ON j.jb_id = a.jb_id LEFT JOIN brinde b ON b.jb_id = a.jb_id
+             WHERE a.lancamento_id IS NULL AND (j.total_bilhete <> 0 OR (j.cancelado = 'S') <> (b.brinde_id IS NULL) OR b.usuario_id <> a.usuario_id)",
+        'Prêmio do ranking diferente do creditado' => "
+            SELECT 'lançamento ' || l.lancamento_id FROM carteira_lancamento l LEFT JOIN ranking_semana r ON r.lancamento_id = l.lancamento_id
+             WHERE l.tipo = 'premio' AND l.chave LIKE 'ranking:%'
+               AND (r.usuario_id, r.premio_centavos, 'ranking:' || r.semana) IS DISTINCT FROM (l.usuario_id, l.valor_centavos, l.chave)",
         'Bilhete do site sem dono' => "
             SELECT 'aposta ' || j.jb_id FROM mov_jb j LEFT JOIN aposta_usuario a ON a.jb_id = j.jb_id WHERE a.jb_id IS NULL",
         'Prêmio apurado diferente do creditado' => "

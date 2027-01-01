@@ -23,7 +23,7 @@ class SitePorta
         unset($pedido['_site']); // identidade só vem do servidor
 
         try {
-            if ($acesso !== SiteEndpoints::PUBLICO) {
+            if ($acesso !== SiteEndpoints::PUBLICO && ($acesso !== SiteEndpoints::OPCIONAL || self::bearer() !== '')) {
                 $pedido['_site'] = SiteToken::autenticar(self::bearer());
                 if ($pedido['_site'] === null) {
                     return self::erro(401, 'Entre na sua conta para continuar');

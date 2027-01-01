@@ -249,6 +249,9 @@ test('saúde do site: tarefa parada vira alerta em 5 minutos; erro e medição s
             assertTrue(!str_contains($alertas('+301 seconds'), 'Conferência da carteira'));
             SiteSaude::bater('apurar-site', 2);
             assertContainsText('2 sorteio(s) com falha', $alertas());
+            assertContainsText('Comunidade: pontos e ranking nunca rodou', $alertas());
+            SiteSaude::bater('fechar-ranking', 1);
+            assertContainsText('Comunidade: 1 falha(s)', $alertas());
             SiteSaude::bater('arquivo-recebidos', 3);
             SiteSaude::bater('conferir-carteira');
             assertContainsText('recebidos da InfinitePay: 3 diferença(s)', $alertas(), 'a execução seguinte, sem arquivo, não apaga');
@@ -313,6 +316,7 @@ test('alerta do site: um aviso no sino do Master por alerta, e o painel aberto r
         try {
             $agora = new DateTimeImmutable();
             SiteSaude::bater('apurar-site');
+            SiteSaude::bater('fechar-ranking');
             SiteSaude::bater('conferir-carteira', 2);
             SiteSaude::vigiar($agora);
             SiteSaude::bater('conferir-carteira', 3);

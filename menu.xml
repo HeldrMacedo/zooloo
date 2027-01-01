@@ -112,6 +112,14 @@
                 <icon>fas:balance-scale fa-fw</icon>
                 <action>SiteAjusteList</action>
             </menuitem>
+            <menuitem label="Comunidade">
+                <icon>fas:user-friends fa-fw</icon>
+                <action>SiteComunidadeList</action>
+            </menuitem>
+            <menuitem label="Ranking da semana">
+                <icon>fas:trophy fa-fw</icon>
+                <action>SiteRankingList</action>
+            </menuitem>
             <menuitem label="Suporte">
                 <icon>fas:comments fa-fw</icon>
                 <action>SiteSuporteList</action>

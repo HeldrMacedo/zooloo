@@ -256,6 +256,15 @@ class SiteContaRestService
                        FROM aposta_usuario a JOIN mov_jb j USING (jb_id) JOIN mov_jb_sorteio js USING (jb_id) JOIN mov_sorteio s USING (sorteio_id)
                        LEFT JOIN aposta_premio p USING (jb_sorteio_id) WHERE a.usuario_id = ? ORDER BY js.jb_sorteio_id'
                 ),
+                'palpiteiro' => $todas('SELECT nome, criado_em, bloqueado_em FROM palpiteiro WHERE usuario_id = ?')[0] ?? null,
+                'palpites' => $todas(
+                    'SELECT p.palpite_id, p.sorteio_id, p.assinatura AS milhares, p.endereco, p.criado_em, p.excluido_em, p.oculto_em, p.pontos FROM palpite p WHERE p.usuario_id = ? ORDER BY p.palpite_id'
+                ),
+                'curtidas' => $todas('SELECT palpite_id, criado_em FROM curtida WHERE usuario_id = ? ORDER BY criado_em'),
+                'seguindo' => $todas('SELECT q.nome, s.criado_em FROM seguidor s JOIN palpiteiro q ON q.usuario_id = s.seguido_id WHERE s.usuario_id = ? ORDER BY s.criado_em'),
+                'denuncias' => $todas('SELECT q.nome AS perfil, d.motivo, d.criado_em, d.resolvida_em FROM denuncia d JOIN palpiteiro q ON q.usuario_id = d.alvo_id WHERE d.usuario_id = ? ORDER BY d.denuncia_id'),
+                'ranking' => $todas('SELECT semana, posicao, pontos, milhares, centenas, premio_tipo, premio_centavos, situacao FROM ranking_semana WHERE usuario_id = ? ORDER BY semana'),
+                'brindes' => $todas('SELECT brinde_id, tipo, valor_centavos, criado_em, vence_em, jb_id AS aposta_id FROM brinde WHERE usuario_id = ? ORDER BY brinde_id'),
                 'chamados' => $todas(
                     'SELECT c.chamado_id, c.assunto, c.situacao, c.criado_em, m.texto, m.operador_id IS NOT NULL AS da_equipe, m.criado_em AS mensagem_em
                        FROM chamado c JOIN chamado_mensagem m USING (chamado_id) WHERE c.usuario_id = ? ORDER BY m.mensagem_id'
@@ -306,7 +315,9 @@ class SiteContaRestService
                   WHERE usuario_id = ?",
                 ["-{$id}", "excluida-{$id}@invalid", $id] // o hífen não é aceito em login: não colide
             );
-            foreach (['push_inscricao', 'notificacao', 'token', 'codigo_email', 'chamado'] as $tabela) {
+            Palpite::sinalizarIguais($c, $id);
+            // Com o perfil saem os palpites. A posição em semana fechada fica, sem nome.
+            foreach (['push_inscricao', 'notificacao', 'token', 'codigo_email', 'chamado', 'curtida', 'seguidor', 'denuncia', 'palpiteiro'] as $tabela) {
                 SiteBanco::rodar($c, "DELETE FROM {$tabela} WHERE usuario_id = ?", [$id]);
             }
             SiteAuditoria::registrar($c, $id, 'excluiu_conta');

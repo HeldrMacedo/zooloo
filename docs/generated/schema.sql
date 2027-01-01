@@ -5002,7 +5002,7 @@ CREATE TABLE site.aposta_usuario (
     usuario_id integer NOT NULL,
     chave character varying(64) NOT NULL,
     pedido character(64) NOT NULL,
-    lancamento_id bigint NOT NULL,
+    lancamento_id bigint,
     criado_em timestamp with time zone DEFAULT now() NOT NULL,
     avisado_em timestamp with time zone
 );
@@ -5059,6 +5059,39 @@ CREATE TABLE site.auditoria_operador (
 
 ALTER TABLE site.auditoria_operador ALTER COLUMN registro_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME site.auditoria_operador_registro_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: brinde; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.brinde (
+    brinde_id bigint NOT NULL,
+    ranking_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    tipo character varying(7) NOT NULL,
+    valor_centavos bigint NOT NULL,
+    criado_em timestamp with time zone NOT NULL,
+    vence_em timestamp with time zone NOT NULL,
+    jb_id integer,
+    avisado_em timestamp with time zone,
+    CONSTRAINT brinde_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['milhar'::character varying, 'centena'::character varying, 'dezena'::character varying])::text[]))),
+    CONSTRAINT brinde_valor_centavos_check CHECK ((valor_centavos > 0))
+);
+
+
+--
+-- Name: brinde_brinde_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.brinde ALTER COLUMN brinde_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.brinde_brinde_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -5183,6 +5216,46 @@ CREATE TABLE site.codigo_email (
     criado_em timestamp with time zone DEFAULT now() NOT NULL,
     expira_em timestamp with time zone NOT NULL,
     CONSTRAINT codigo_email_finalidade_check CHECK (((finalidade)::text = ANY ((ARRAY['confirmar'::character varying, 'senha'::character varying])::text[])))
+);
+
+
+--
+-- Name: curtida; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.curtida (
+    palpite_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: denuncia; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.denuncia (
+    denuncia_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    alvo_id integer NOT NULL,
+    motivo character varying(10) NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    resolvida_em timestamp with time zone,
+    CONSTRAINT denuncia_motivo_check CHECK (((motivo)::text = ANY ((ARRAY['nome'::character varying, 'fraude'::character varying, 'outro'::character varying])::text[])))
+);
+
+
+--
+-- Name: denuncia_denuncia_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.denuncia ALTER COLUMN denuncia_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.denuncia_denuncia_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -5330,6 +5403,80 @@ ALTER TABLE site.notificacao ALTER COLUMN notificacao_id ADD GENERATED ALWAYS AS
 
 
 --
+-- Name: palpite; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.palpite (
+    palpite_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    sorteio_id integer NOT NULL,
+    assinatura character(24) NOT NULL,
+    endereco character varying(45),
+    criado_em timestamp with time zone NOT NULL,
+    excluido_em timestamp with time zone,
+    oculto_em timestamp with time zone,
+    pontos smallint,
+    milhares smallint DEFAULT 0 NOT NULL,
+    centenas smallint DEFAULT 0 NOT NULL,
+    repetido boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: palpite_milhar; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.palpite_milhar (
+    palpite_id bigint NOT NULL,
+    ordem smallint NOT NULL,
+    milhar character(4) NOT NULL,
+    nivel character varying(7),
+    colocacao smallint,
+    vezes smallint DEFAULT 0 NOT NULL,
+    CONSTRAINT palpite_milhar_milhar_check CHECK ((milhar ~ '^[0-9]{4}$'::text)),
+    CONSTRAINT palpite_milhar_nivel_check CHECK (((nivel)::text = ANY ((ARRAY['milhar'::character varying, 'centena'::character varying, 'dezena'::character varying, 'grupo'::character varying])::text[]))),
+    CONSTRAINT palpite_milhar_ordem_check CHECK (((ordem >= 1) AND (ordem <= 5)))
+);
+
+
+--
+-- Name: palpite_palpite_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.palpite ALTER COLUMN palpite_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.palpite_palpite_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: palpite_sorteio; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.palpite_sorteio (
+    sorteio_id integer NOT NULL,
+    numeros text
+);
+
+
+--
+-- Name: palpiteiro; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.palpiteiro (
+    usuario_id integer NOT NULL,
+    nome character varying(20) NOT NULL,
+    chave character varying(20) NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    bloqueado_em timestamp with time zone
+);
+
+
+--
 -- Name: parametro; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -5385,6 +5532,58 @@ ALTER TABLE site.push_inscricao ALTER COLUMN inscricao_id ADD GENERATED ALWAYS A
 
 
 --
+-- Name: ranking_fechamento; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.ranking_fechamento (
+    semana date NOT NULL,
+    fechado_em timestamp with time zone,
+    premios jsonb NOT NULL,
+    CONSTRAINT ranking_fechamento_semana_check CHECK ((EXTRACT(isodow FROM semana) = (1)::numeric))
+);
+
+
+--
+-- Name: ranking_semana; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.ranking_semana (
+    ranking_id bigint NOT NULL,
+    semana date NOT NULL,
+    usuario_id integer NOT NULL,
+    posicao integer NOT NULL,
+    pontos integer NOT NULL,
+    milhares integer NOT NULL,
+    centenas integer NOT NULL,
+    premio_tipo character varying(7) DEFAULT 'nenhum'::character varying NOT NULL,
+    premio_centavos bigint DEFAULT 0 NOT NULL,
+    situacao character varying(10) DEFAULT 'sem_premio'::character varying NOT NULL,
+    lancamento_id bigint,
+    CONSTRAINT ck_site_ranking_credito CHECK (((lancamento_id IS NOT NULL) = (((situacao)::text = 'premiado'::text) AND ((premio_tipo)::text = 'credito'::text)))),
+    CONSTRAINT ck_site_ranking_premio CHECK ((((situacao)::text = 'sem_premio'::text) = ((premio_tipo)::text = 'nenhum'::text))),
+    CONSTRAINT ranking_semana_check CHECK (((((premio_tipo)::text = 'nenhum'::text) = (premio_centavos = 0)) AND (premio_centavos >= 0))),
+    CONSTRAINT ranking_semana_pontos_check CHECK ((pontos > 0)),
+    CONSTRAINT ranking_semana_posicao_check CHECK ((posicao > 0)),
+    CONSTRAINT ranking_semana_premio_tipo_check CHECK (((premio_tipo)::text = ANY ((ARRAY['nenhum'::character varying, 'credito'::character varying, 'milhar'::character varying, 'centena'::character varying, 'dezena'::character varying])::text[]))),
+    CONSTRAINT ranking_semana_situacao_check CHECK (((situacao)::text = ANY ((ARRAY['sem_premio'::character varying, 'premiado'::character varying, 'revisar'::character varying, 'negado'::character varying])::text[])))
+);
+
+
+--
+-- Name: ranking_semana_ranking_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.ranking_semana ALTER COLUMN ranking_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.ranking_semana_ranking_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: saque; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -5419,6 +5618,18 @@ ALTER TABLE site.saque ALTER COLUMN saque_id ADD GENERATED ALWAYS AS IDENTITY (
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: seguidor; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.seguidor (
+    usuario_id integer NOT NULL,
+    seguido_id integer NOT NULL,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT seguidor_check CHECK ((usuario_id <> seguido_id))
 );
 
 
@@ -6534,6 +6745,30 @@ ALTER TABLE ONLY site.auditoria
 
 
 --
+-- Name: brinde brinde_jb_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.brinde
+    ADD CONSTRAINT brinde_jb_id_key UNIQUE (jb_id);
+
+
+--
+-- Name: brinde brinde_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.brinde
+    ADD CONSTRAINT brinde_pkey PRIMARY KEY (brinde_id);
+
+
+--
+-- Name: brinde brinde_ranking_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.brinde
+    ADD CONSTRAINT brinde_ranking_id_key UNIQUE (ranking_id);
+
+
+--
 -- Name: carteira_lancamento carteira_lancamento_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -6571,6 +6806,22 @@ ALTER TABLE ONLY site.chamado
 
 ALTER TABLE ONLY site.codigo_email
     ADD CONSTRAINT codigo_email_pkey PRIMARY KEY (usuario_id, finalidade);
+
+
+--
+-- Name: curtida curtida_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.curtida
+    ADD CONSTRAINT curtida_pkey PRIMARY KEY (palpite_id, usuario_id);
+
+
+--
+-- Name: denuncia denuncia_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.denuncia
+    ADD CONSTRAINT denuncia_pkey PRIMARY KEY (denuncia_id);
 
 
 --
@@ -6630,6 +6881,54 @@ ALTER TABLE ONLY site.notificacao
 
 
 --
+-- Name: palpite_milhar palpite_milhar_palpite_id_milhar_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpite_milhar
+    ADD CONSTRAINT palpite_milhar_palpite_id_milhar_key UNIQUE (palpite_id, milhar);
+
+
+--
+-- Name: palpite_milhar palpite_milhar_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpite_milhar
+    ADD CONSTRAINT palpite_milhar_pkey PRIMARY KEY (palpite_id, ordem);
+
+
+--
+-- Name: palpite palpite_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpite
+    ADD CONSTRAINT palpite_pkey PRIMARY KEY (palpite_id);
+
+
+--
+-- Name: palpite_sorteio palpite_sorteio_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpite_sorteio
+    ADD CONSTRAINT palpite_sorteio_pkey PRIMARY KEY (sorteio_id);
+
+
+--
+-- Name: palpiteiro palpiteiro_chave_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpiteiro
+    ADD CONSTRAINT palpiteiro_chave_key UNIQUE (chave);
+
+
+--
+-- Name: palpiteiro palpiteiro_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpiteiro
+    ADD CONSTRAINT palpiteiro_pkey PRIMARY KEY (usuario_id);
+
+
+--
 -- Name: parametro parametro_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -6670,11 +6969,51 @@ ALTER TABLE ONLY site.push_inscricao
 
 
 --
+-- Name: ranking_fechamento ranking_fechamento_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ranking_fechamento
+    ADD CONSTRAINT ranking_fechamento_pkey PRIMARY KEY (semana);
+
+
+--
+-- Name: ranking_semana ranking_semana_lancamento_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ranking_semana
+    ADD CONSTRAINT ranking_semana_lancamento_id_key UNIQUE (lancamento_id);
+
+
+--
+-- Name: ranking_semana ranking_semana_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ranking_semana
+    ADD CONSTRAINT ranking_semana_pkey PRIMARY KEY (ranking_id);
+
+
+--
+-- Name: ranking_semana ranking_semana_semana_usuario_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ranking_semana
+    ADD CONSTRAINT ranking_semana_semana_usuario_id_key UNIQUE (semana, usuario_id);
+
+
+--
 -- Name: saque saque_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
 ALTER TABLE ONLY site.saque
     ADD CONSTRAINT saque_pkey PRIMARY KEY (saque_id);
+
+
+--
+-- Name: seguidor seguidor_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.seguidor
+    ADD CONSTRAINT seguidor_pkey PRIMARY KEY (usuario_id, seguido_id);
 
 
 --
@@ -7663,6 +8002,20 @@ CREATE INDEX idx_site_auditoria_usuario ON site.auditoria USING btree (usuario_i
 
 
 --
+-- Name: idx_site_brinde_a_vencer; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_brinde_a_vencer ON site.brinde USING btree (vence_em) WHERE ((jb_id IS NULL) AND (avisado_em IS NULL));
+
+
+--
+-- Name: idx_site_brinde_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_brinde_usuario ON site.brinde USING btree (usuario_id, brinde_id);
+
+
+--
 -- Name: idx_site_chamado_mensagem; Type: INDEX; Schema: site; Owner: -
 --
 
@@ -7681,6 +8034,20 @@ CREATE INDEX idx_site_chamado_situacao ON site.chamado USING btree (situacao, at
 --
 
 CREATE INDEX idx_site_chamado_usuario ON site.chamado USING btree (usuario_id, chamado_id);
+
+
+--
+-- Name: idx_site_curtida_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_curtida_usuario ON site.curtida USING btree (usuario_id);
+
+
+--
+-- Name: idx_site_denuncia_alvo; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_denuncia_alvo ON site.denuncia USING btree (alvo_id) WHERE (resolvida_em IS NULL);
 
 
 --
@@ -7726,6 +8093,27 @@ CREATE INDEX idx_site_pagamento_situacao ON site.deposito_pagamento USING btree 
 
 
 --
+-- Name: idx_site_palpite_criado; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_palpite_criado ON site.palpite USING btree (criado_em);
+
+
+--
+-- Name: idx_site_palpite_sorteio; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_palpite_sorteio ON site.palpite USING btree (sorteio_id, assinatura);
+
+
+--
+-- Name: idx_site_palpite_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_palpite_usuario ON site.palpite USING btree (usuario_id, palpite_id);
+
+
+--
 -- Name: idx_site_premio_falta; Type: INDEX; Schema: site; Owner: -
 --
 
@@ -7737,6 +8125,13 @@ CREATE INDEX idx_site_premio_falta ON site.aposta_premio USING btree (usuario_id
 --
 
 CREATE INDEX idx_site_push_inscricao_usuario ON site.push_inscricao USING btree (usuario_id);
+
+
+--
+-- Name: idx_site_ranking_usuario; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_ranking_usuario ON site.ranking_semana USING btree (usuario_id);
 
 
 --
@@ -7754,6 +8149,13 @@ CREATE INDEX idx_site_saque_usuario ON site.saque USING btree (usuario_id, criad
 
 
 --
+-- Name: idx_site_seguidor_seguido; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_seguidor_seguido ON site.seguidor USING btree (seguido_id);
+
+
+--
 -- Name: idx_site_token_familia; Type: INDEX; Schema: site; Owner: -
 --
 
@@ -7768,10 +8170,24 @@ CREATE INDEX idx_site_token_usuario ON site.token USING btree (usuario_id);
 
 
 --
+-- Name: uq_site_denuncia_aberta; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_site_denuncia_aberta ON site.denuncia USING btree (usuario_id, alvo_id) WHERE (resolvida_em IS NULL);
+
+
+--
 -- Name: uq_site_pagamento_transacao; Type: INDEX; Schema: site; Owner: -
 --
 
 CREATE UNIQUE INDEX uq_site_pagamento_transacao ON site.deposito_pagamento USING btree (transaction_nsu) WHERE ((situacao)::text <> 'conferir'::text);
+
+
+--
+-- Name: uq_site_palpite_sorteio; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_site_palpite_sorteio ON site.palpite USING btree (usuario_id, sorteio_id) WHERE (excluido_em IS NULL);
 
 
 --
@@ -8722,6 +9138,30 @@ ALTER TABLE ONLY site.aposta_usuario
 
 
 --
+-- Name: brinde brinde_jb_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.brinde
+    ADD CONSTRAINT brinde_jb_id_fkey FOREIGN KEY (jb_id) REFERENCES public.mov_jb(jb_id);
+
+
+--
+-- Name: brinde brinde_ranking_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.brinde
+    ADD CONSTRAINT brinde_ranking_id_fkey FOREIGN KEY (ranking_id) REFERENCES site.ranking_semana(ranking_id);
+
+
+--
+-- Name: brinde brinde_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.brinde
+    ADD CONSTRAINT brinde_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
+
+
+--
 -- Name: carteira_lancamento carteira_lancamento_estorna_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -8770,6 +9210,38 @@ ALTER TABLE ONLY site.codigo_email
 
 
 --
+-- Name: curtida curtida_palpite_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.curtida
+    ADD CONSTRAINT curtida_palpite_id_fkey FOREIGN KEY (palpite_id) REFERENCES site.palpite(palpite_id) ON DELETE CASCADE;
+
+
+--
+-- Name: curtida curtida_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.curtida
+    ADD CONSTRAINT curtida_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
+
+
+--
+-- Name: denuncia denuncia_alvo_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.denuncia
+    ADD CONSTRAINT denuncia_alvo_id_fkey FOREIGN KEY (alvo_id) REFERENCES site.palpiteiro(usuario_id) ON DELETE CASCADE;
+
+
+--
+-- Name: denuncia denuncia_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.denuncia
+    ADD CONSTRAINT denuncia_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
+
+
+--
 -- Name: deposito_pagamento deposito_pagamento_deposito_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -8802,6 +9274,46 @@ ALTER TABLE ONLY site.notificacao
 
 
 --
+-- Name: palpite_milhar palpite_milhar_palpite_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpite_milhar
+    ADD CONSTRAINT palpite_milhar_palpite_id_fkey FOREIGN KEY (palpite_id) REFERENCES site.palpite(palpite_id) ON DELETE CASCADE;
+
+
+--
+-- Name: palpite palpite_sorteio_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpite
+    ADD CONSTRAINT palpite_sorteio_id_fkey FOREIGN KEY (sorteio_id) REFERENCES public.mov_sorteio(sorteio_id) ON DELETE CASCADE;
+
+
+--
+-- Name: palpite_sorteio palpite_sorteio_sorteio_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpite_sorteio
+    ADD CONSTRAINT palpite_sorteio_sorteio_id_fkey FOREIGN KEY (sorteio_id) REFERENCES public.mov_sorteio(sorteio_id) ON DELETE CASCADE;
+
+
+--
+-- Name: palpite palpite_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpite
+    ADD CONSTRAINT palpite_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.palpiteiro(usuario_id) ON DELETE CASCADE;
+
+
+--
+-- Name: palpiteiro palpiteiro_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.palpiteiro
+    ADD CONSTRAINT palpiteiro_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
+
+
+--
 -- Name: push_inscricao push_inscricao_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -8810,11 +9322,51 @@ ALTER TABLE ONLY site.push_inscricao
 
 
 --
+-- Name: ranking_semana ranking_semana_lancamento_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ranking_semana
+    ADD CONSTRAINT ranking_semana_lancamento_id_fkey FOREIGN KEY (lancamento_id) REFERENCES site.carteira_lancamento(lancamento_id);
+
+
+--
+-- Name: ranking_semana ranking_semana_semana_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ranking_semana
+    ADD CONSTRAINT ranking_semana_semana_fkey FOREIGN KEY (semana) REFERENCES site.ranking_fechamento(semana);
+
+
+--
+-- Name: ranking_semana ranking_semana_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.ranking_semana
+    ADD CONSTRAINT ranking_semana_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
+
+
+--
 -- Name: saque saque_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
 --
 
 ALTER TABLE ONLY site.saque
     ADD CONSTRAINT saque_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
+
+
+--
+-- Name: seguidor seguidor_seguido_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.seguidor
+    ADD CONSTRAINT seguidor_seguido_id_fkey FOREIGN KEY (seguido_id) REFERENCES site.palpiteiro(usuario_id) ON DELETE CASCADE;
+
+
+--
+-- Name: seguidor seguidor_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.seguidor
+    ADD CONSTRAINT seguidor_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id) ON DELETE CASCADE;
 
 
 --

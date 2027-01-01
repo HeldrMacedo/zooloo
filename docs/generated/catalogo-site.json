@@ -43,6 +43,22 @@
         "repetir": "sessao",
         "cancelar": "sessao"
     },
+    "SitePalpiteRestService": {
+        "sorteios": "opcional",
+        "feed": "opcional",
+        "perfil": "opcional",
+        "ranking": "opcional",
+        "criarPerfil": "sessao",
+        "publicar": "sessao",
+        "excluir": "sessao",
+        "curtir": "sessao",
+        "seguir": "sessao",
+        "denunciar": "sessao"
+    },
+    "SiteBrindeRestService": {
+        "lista": "sessao",
+        "usar": "sessao"
+    },
     "SiteNotificacaoRestService": {
         "preferencias": "sessao",
         "inscrever": "sessao",

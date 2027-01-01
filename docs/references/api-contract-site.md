@@ -19,9 +19,11 @@ Sem CORS: site e API ficam na mesma origem.
 
 | Endpoint | Sessão | Resposta |
 |---|---|---|
-| `SiteStatusRestService::info` | Não | `hora` (ISO 8601, São Paulo), `versao_minima` (inteiro), `aberto` (booleano), `suporte_email`, `suporte_telefone` (só dígitos; nulos sem cadastro) |
+| `SiteStatusRestService::info` | Não | `hora` (ISO 8601, São Paulo), `versao_minima` (inteiro), `aberto` (booleano), `suporte_email`, `suporte_telefone` (só dígitos; nulos sem cadastro), `comunidade` (booleano) |
 
-`aberto` e `versao_minima` vêm de `site.parametro` (`site_aberto`, `versao_minima`), como o contato público do suporte. O site nasce fechado.
+`aberto` e `versao_minima` vêm de `site.parametro` (`site_aberto`, `versao_minima`), como o contato público do suporte e `comunidade` (`comunidade_ativa`). O site e a comunidade nascem fechados.
+
+Em "Sessão", **opcional** é endpoint público que, com o cabeçalho de sessão, mostra também o que é da pessoa. Sessão vencida responde 401.
 
 ## Sessão
 
@@ -56,8 +58,8 @@ tempo indeterminado).
 | `atualizar` | Sim | `nome`, `telefone` | Perfil |
 | `trocarSenha` | Sim | `senha` (atual), `nova` | `trocada: true`; encerra as outras sessões |
 | `pausar` | Sim | `periodo`: `1`, `7`, `30`, `90`, `180` ou `indeterminada` (texto) | Perfil. Nunca encurta uma pausa em curso |
-| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `apostas`, `chamados` (uma linha por mensagem), `historico` |
-| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais e as chaves Pix, e guarda os lançamentos sem nome. Com saldo, saque em andamento, dívida (prêmio corrigido ou depósito estornado) ou aposta esperando resultado (inclusive correção ainda não creditada), 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
+| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `apostas`, `palpiteiro`, `palpites`, `curtidas`, `seguindo`, `denuncias`, `ranking`, `brindes`, `chamados` (uma linha por mensagem), `historico` |
+| `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais, o perfil de palpiteiro com os palpites e as chaves Pix, e guarda os lançamentos sem nome. Com saldo, saque em andamento, dívida (prêmio corrigido ou depósito estornado) ou aposta esperando resultado (inclusive correção ainda não creditada), 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
 
 Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos, até 20 tentativas por
 conta em 24 horas, somando reenvios e endereços. Cadastro não confirmado libera o e-mail em 15 minutos e o usuário em 24
@@ -139,13 +141,60 @@ Todos exigem sessão e só mostram o que é da própria pessoa.
   `sorteio_id` ou `ratear_sorteios` (lista: o valor é dividido entre eles). Até 150 itens, contando um por extração.
 - `chave`: a mesma regra da carteira. Repetir devolve a aposta que já existe; com outros itens, 422.
 - **Resumo:** `id`, `criada_em`, `situacao` (`aberta`, `premiada`, `nao_premiada`, `cancelada`), `total_centavos`, `premio_centavos`,
-  `cancelada_em`, `quantidade`, `sorteios`, `jogos` (nomes).
+  `cancelada_em`, `brinde` (aposta feita com brinde, sem custo; não se repete), `quantidade`, `sorteios`, `jogos` (nomes).
 - **Aposta:** o resumo, `pode_cancelar` e `itens`: `id`, `jogo`, `modalidade_id`, `modalidade`, `palpites`, `colocacao_inicial`,
   `colocacao_final`, `rateado`, `total_centavos`, `brinde`, `previsao_centavos`, `premio_centavos`, `extracao`, `limite`, `apurado`,
   `numeros`, `acertos` (Bicho: `palpite` e `colocacoes`) e `dezenas_certas` (cartela).
 - Conta em pausa não registra, mas consulta e cancela.
 - O prêmio é apurado pelas triggers da banca e creditado por `scripts/apurar-site.php`; as consultas de aposta e resultado fazem o mesmo como
   reserva, até dois sorteios por vez. Correção de resultado ajusta o crédito; o que já foi gasto é descontado dos créditos seguintes.
+
+## Comunidade (`SitePalpiteRestService`)
+
+De cada pessoa sai só o nome de palpiteiro: nunca o número da conta, o usuário, o nome real ou o e-mail. Com `comunidade_ativa` em `N`, tudo
+responde 422 e os dados ficam. Os prazos estão em Site › Parâmetros; os valores abaixo são os iniciais.
+
+| Método | Sessão | Envia | Resposta |
+|---|---|---|---|
+| `sorteios` | Opcional | | Lista: `sorteio_id`, `extracao`, `data`, `limite` (última hora para publicar, 30 minutos antes da hora limite da extração), `publicado` |
+| `feed` | Opcional | `filtro` (`novos`, `em_alta`, `acertaram`, `seguindo`), `palpiteiro` e `depois`, opcionais | `itens` (20 por página) e `proxima`. `em_alta`: uma página, por curtidas, das últimas 48 horas. `seguindo` exige sessão |
+| `perfil` | Opcional | `palpiteiro` (nome), opcional | Perfil. Sem o nome, o próprio; nulo para quem ainda não escolheu nome ou não entrou |
+| `ranking` | Opcional | `semana` (`AAAA-MM-DD`, segunda-feira), opcional | Ranking |
+| `criarPerfil` | Sim | `nome` | Perfil. O nome é definitivo |
+| `publicar` | Sim | `sorteio_id`, `milhares` (5 textos de 4 dígitos, diferentes) | Palpite. Um por sorteio; repetir o mesmo devolve o que já existe |
+| `excluir` | Sim | `id` | `excluido: true`. Só o próprio, até 2 minutos depois, 3 por dia |
+| `curtir` | Sim | `id`, `curtir` (booleano) | `curtido` |
+| `seguir` | Sim | `palpiteiro`, `seguir` (booleano) | `seguido` |
+| `denunciar` | Sim | `palpiteiro`, `motivo` (`nome`, `fraude`, `outro`) | `recebida: true`. Uma aberta por pessoa e perfil |
+
+- **Nome:** de 3 a 20 letras sem acento, números, ponto ou sublinhado, começando com letra. Recusa termos barrados, o próprio usuário e nome igual a outro
+  sem contar caixa, separador e número no lugar de letra.
+- **Palpite:** `id`, `palpiteiro`, `proprio`, `sorteio_id`, `extracao`, `data`, `criado_em`, `aberto` (o sorteio ainda não fechou), `milhares`
+  (`milhar`, `grupo`, `nivel`, `colocacao`, `vezes`, `pontos`), `realizado` (nulo sem resultado; falso quando o sorteio foi encerrado sem números),
+  `pontos` (nulo sem resultado), `curtidas`, `curtido`, `pode_apagar`.
+- **Pontos:** cada milhar vale pelo melhor nível do 1º ao 5º prêmio: milhar 10, centena 5, dezena 2, grupo 1. `colocacao` é o primeiro prêmio em que o nível
+  saiu, e `vezes`, em quantos: a repetição não soma. Correção de resultado refaz a conta.
+- **Perfil:** `nome`, `proprio`, `desde`, `bloqueado`, `seguidores`, `seguindo`, `seguido`, `palpites`, `acertos`, `pontos`, `semana` (`posicao` e `pontos`, ou nulo).
+- **Ranking:** `semana` (a segunda-feira), `ate`, `fechada`, `fecha_em` (segunda seguinte, 12h), `premios` (`posicao`, `tipo`, `valor_centavos`; vazio na semana
+  fechada), `itens` (os 50 primeiros: `nome`, `posicao`, `pontos`, `milhares`, `centenas`, `proprio`) e `meu` (o mesmo, com `premio`: `tipo`, `valor_centavos`,
+  `situacao` `premiado`, `revisar` ou `negado`; nulo sem pontos). Desempate por milhares e depois centenas; persistindo, a posição é a mesma e a seguinte é pulada.
+- Quem está em pausa consulta e não participa. Perfil ou conta bloqueada some do feed e do ranking.
+- Limites por hora, por conta: criar perfil 20; publicar e apagar 30, somados; curtir 300; seguir 120; denunciar 20. Publicar também tem 60 por endereço.
+
+`scripts/fechar-ranking.php` pontua, fecha a semana e premia. O prêmio de cada posição vem de Site › Parâmetros: `credito` entra no saldo como lançamento
+`premio`; `milhar`, `centena` e `dezena` viram brinde. Conta com o mesmo endereço e o mesmo palpite de outra espera a revisão do painel.
+
+## Brindes (`SiteBrindeRestService`)
+
+Todos exigem sessão e só alcançam o brinde da própria pessoa. Valem mesmo com a comunidade fechada.
+
+| Método | Envia | Resposta |
+|---|---|---|
+| `lista` | | Os 50 mais novos: `id`, `tipo` (`milhar`, `centena`, `dezena`), `valor_centavos` (valor do palpite), `vence_em`, `situacao` (`disponivel`, `usado`, `vencido`), `aposta_id` |
+| `usar` | `id`, `sorteio_id`, `palpite`, `chave` | Aposta, no 1º prêmio, com total zero |
+
+A validade conta até a hora limite da extração escolhida. Cancelar a aposta devolve o brinde com o vencimento que tinha. Só vale onde o Jogo do Bicho do site
+aceita aposta: hoje, `APP_ENV=test`. `chave`: a mesma regra das apostas.
 
 ## Avisos (`SiteNotificacaoRestService`)
 

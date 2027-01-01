@@ -33,7 +33,8 @@ trait DialogoOperador
         [$rotulo, $icone, $orientacao, $campos] = self::ACOES[$nome];
         $form = new BootstrapFormBuilder('form_' . strtolower(__CLASS__) . '_acao');
         $ocultos = [];
-        foreach (['acao' => $nome, 'id' => (int) ($param['id'] ?? 0), 'token' => OperadorSite::token()] as $chave => $valor) {
+        // `alvo`: o item da tela em que a ação cai, quando não é o próprio id.
+        foreach (['acao' => $nome, 'id' => (int) ($param['id'] ?? 0), 'alvo' => (int) ($param['alvo'] ?? 0), 'token' => OperadorSite::token()] as $chave => $valor) {
             $ocultos[] = $oculto = new THidden($chave);
             $oculto->setValue($valor);
         }

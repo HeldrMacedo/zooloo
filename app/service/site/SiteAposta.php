@@ -56,9 +56,9 @@ final class SiteAposta
     {
         $partes = self::ler($itens);
         $pedido = hash('sha256', json_encode($partes, JSON_THROW_ON_ERROR));
-        $existe = SiteBanco::linha($c, 'SELECT jb_id, pedido FROM aposta_usuario WHERE usuario_id = ? AND chave = ?', [$usuarioId, $chave]);
-        if ($existe !== null) {
-            return $existe['pedido'] === $pedido ? (int) $existe['jb_id'] : throw new BusinessException('Esta aposta já foi enviada com outros dados.');
+        $feita = self::daChave($c, $usuarioId, $chave, $pedido);
+        if ($feita !== null) {
+            return $feita;
         }
         SiteConta::exigirLiberada($c, $usuarioId);
         $area = self::area($c);
@@ -67,8 +67,48 @@ final class SiteAposta
 
         $liberados = self::liberados($c, true); // depois das travas: o Master pode ter fechado o site durante a espera
         $preparados = array_map(fn (array $jogo) => self::preparar($c, $jogo, $area, $liberados), $partes);
-        $somar = fn (array $lista) => Dinheiro::soma(array_map(fn (array $p) => Dinheiro::de($p['total_jogo']), $lista));
-        $total = $somar($preparados);
+        $aposta = self::gravar($c, $preparados, $area);
+        $bicho = array_filter($preparados, fn (array $p) => $p['filtro_banca'] === 1);
+        MilharBrinde::conceder($c, $aposta, self::somar($bicho), array_column($bicho, 'sorteio_id'));
+
+        $lancamento = Carteira::lancar($c, $usuarioId, 'aposta', -self::somar($preparados)->centavos(), "aposta:{$aposta}");
+        SiteBanco::rodar(
+            $c,
+            'INSERT INTO aposta_usuario (jb_id, usuario_id, chave, pedido, lancamento_id) VALUES (?, ?, ?, ?, ?)',
+            [$aposta, $usuarioId, $chave, $pedido, $lancamento]
+        );
+        SiteAuditoria::registrar($c, $usuarioId, 'apostou', "aposta {$aposta}");
+        return $aposta;
+    }
+
+    /** Aposta já gravada com a chave, ou nulo. Com outro pedido, recusa. */
+    public static function daChave(PDO $c, int $usuarioId, string $chave, string $pedido): ?int
+    {
+        $existe = SiteBanco::linha($c, 'SELECT jb_id, pedido FROM aposta_usuario WHERE usuario_id = ? AND chave = ?', [$usuarioId, $chave]);
+        if ($existe === null) {
+            return null;
+        }
+        return $existe['pedido'] === $pedido ? (int) $existe['jb_id'] : throw new BusinessException('Esta aposta já foi enviada com outros dados.');
+    }
+
+    /**
+     * Um item pelas regras da banca, só nos jogos abertos no site agora.
+     *
+     * @param array<string, mixed> $jogo
+     * @return array<string, mixed>
+     */
+    public static function conferir(PDO $c, array $jogo, int $area): array
+    {
+        return self::preparar($c, $jogo, $area, self::liberados($c, true));
+    }
+
+    /**
+     * Grava o bilhete do vendedor SITE, com os sorteios já travados. Quem chama cuida do dono e do débito.
+     *
+     * @param list<array<string, mixed>> $preparados
+     */
+    public static function gravar(PDO $c, array $preparados, int $area): int
+    {
         $sorteios = array_values(array_unique(array_column($preparados, 'sorteio_id')));
 
         // Aposta nova num sorteio já apurado (a banca o reabriu): precisa ser apurado de novo, mesmo que saia o mesmo resultado.
@@ -86,7 +126,7 @@ final class SiteAposta
                                  comissao_valor, meio_pagamento, data_hora)
              SELECT n.id, n.id, v.area_id, v.coletor_id, v.terminal_id, v.vendedor_id, ?, ?, ?, 0, 'SALDO', statement_timestamp() AT TIME ZONE 'America/Sao_Paulo'
                FROM site.vendedor() v CROSS JOIN (SELECT nextval('public.mov_jb_jb_id_seq') AS id) n WHERE v.area_id = ? RETURNING jb_id",
-            [implode(',', $sorteios), count($sorteios), $total->paraBanco(), $area]
+            [implode(',', $sorteios), count($sorteios), self::somar($preparados)->paraBanco(), $area]
         )->fetchColumn();
         if ($aposta === 0) { // o cadastro SITE mudou de área, ou foi desativado, durante a espera: as regras valiam para a outra
             throw new BusinessException('Este jogo não está disponível no site.');
@@ -104,20 +144,16 @@ final class SiteAposta
                 ]
             );
         }
-        $bicho = array_filter($preparados, fn (array $p) => $p['filtro_banca'] === 1);
-        MilharBrinde::conceder($c, $aposta, $somar($bicho), array_column($bicho, 'sorteio_id'));
-
-        $lancamento = Carteira::lancar($c, $usuarioId, 'aposta', -$total->centavos(), "aposta:{$aposta}");
-        SiteBanco::rodar(
-            $c,
-            'INSERT INTO aposta_usuario (jb_id, usuario_id, chave, pedido, lancamento_id) VALUES (?, ?, ?, ?, ?)',
-            [$aposta, $usuarioId, $chave, $pedido, $lancamento]
-        );
-        SiteAuditoria::registrar($c, $usuarioId, 'apostou', "aposta {$aposta}");
         return $aposta;
     }
 
-    /** Cancela e devolve tudo, só com todos os sorteios ainda abertos. Repetir não devolve de novo. Chamar com a conta travada. */
+    /** @param array<array<string, mixed>> $preparados */
+    private static function somar(array $preparados): Dinheiro
+    {
+        return Dinheiro::soma(array_map(fn (array $p) => Dinheiro::de($p['total_jogo']), $preparados));
+    }
+
+    /** Cancela e devolve tudo, dinheiro ou brinde, só com todos os sorteios ainda abertos. Repetir não devolve de novo. Chamar com a conta travada. */
     public static function cancelar(PDO $c, int $usuarioId, int $aposta): void
     {
         $sorteios = SiteBanco::rodar(
@@ -142,7 +178,11 @@ final class SiteAposta
             [$aposta]
         );
         SiteBanco::rodar($c, 'UPDATE aposta_usuario SET avisado_em = now() WHERE jb_id = ?', [$aposta]);
-        Carteira::devolver($c, $usuarioId, (int) $a['lancamento_id']);
+        if ($a['lancamento_id'] === null) {
+            Brinde::devolver($c, $aposta);
+        } else {
+            Carteira::devolver($c, $usuarioId, (int) $a['lancamento_id']);
+        }
         SiteAuditoria::registrar($c, $usuarioId, 'cancelou_aposta', "aposta {$aposta}");
     }
 

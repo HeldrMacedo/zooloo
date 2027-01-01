@@ -141,7 +141,7 @@ function sj_ambiente(string $senha): array
 }
 
 /**
- * Chamadas simultâneas a SiteApostaRestService. Com $segura, a conexão que prende a trava, $solta() roda quando uma das
+ * Chamadas simultâneas a SiteApostaRestService, ou à classe que vier em cada uma. Com $segura, a conexão que prende a trava, $solta() roda quando uma das
  * chamadas parar nela. @return list<array{int, mixed}>
  */
 function sj_http(int $porta, ScNavegador $n, array $chamadas, ?PDO $segura = null, ?callable $solta = null): array
@@ -149,7 +149,7 @@ function sj_http(int $porta, ScNavegador $n, array $chamadas, ?PDO $segura = nul
     $multi = curl_multi_init();
     $chs = array_map(function (array $dados) use ($porta, $n, $multi) {
         $ch = curl_init("http://127.0.0.1:{$porta}/site.php");
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_POSTFIELDS => json_encode(SJ + $dados), CURLOPT_HTTPHEADER => ["Authorization: Bearer {$n->acesso}"]]);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_POSTFIELDS => json_encode($dados + SJ), CURLOPT_HTTPHEADER => ["Authorization: Bearer {$n->acesso}"]]);
         curl_multi_add_handle($multi, $ch);
         return $ch;
     }, $chamadas);

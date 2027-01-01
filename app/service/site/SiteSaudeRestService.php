@@ -8,6 +8,7 @@ class SiteSaudeRestService
         '/', '/jogar', '/jogar/conferir', '/jogar/:id', '/resultados', '/palpites', '/entrar', '/cadastro', '/confirmar', '/recuperar',
         '/conta', '/conta/avisos', '/conta/seguranca', '/apostas', '/apostas/:id', '/carteira', '/carteira/depositar', '/carteira/sacar',
         '/carteira/deposito/:id', '/carteira/saque/:id', '/suporte', '/suporte/:id', '/termos', '/privacidade',
+        '/palpites/ranking', '/palpites/regras', '/palpites/perfil/:id', '/palpites/publicar', '/palpites/meu', '/palpites/brindes',
     ];
 
     /** Nomes de `regras/falhas.ts` e `apiClient.ts`, no site. Fora da lista, poderia ser texto da pessoa. */

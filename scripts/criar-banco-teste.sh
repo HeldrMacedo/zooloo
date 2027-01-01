@@ -21,4 +21,5 @@ psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2026-12-31_site_car
 psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2026-12-31_site_jogos.sql"
 psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2026-12-31_site_tabelas_da_banca.sql"
 psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2027-01-01_site_painel.sql"
+psql -v ON_ERROR_STOP=1 -q -d teste -f "$raiz/app/migrations/2027-01-02_site_comunidade.sql"
 echo 'banco teste criado'

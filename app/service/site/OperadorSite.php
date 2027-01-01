@@ -13,6 +13,10 @@ class OperadorSite
         'saque_assumido' => 'Assumiu o saque', 'saque_solto' => 'Devolveu o saque à fila', 'saque_pago' => 'Registrou o Pix do saque',
         'saque_recusado' => 'Recusou o saque', 'saque_devolvido' => 'Registrou Pix devolvido', 'estorno' => 'Mudou o estorno do depósito',
         'respondeu_chamado' => 'Respondeu o chamado', 'encerrou_chamado' => 'Encerrou o chamado',
+        'palpite_oculto' => 'Ocultou palpite', 'palpite_visivel' => 'Voltou a mostrar palpite', 'palpiteiro_nome' => 'Trocou o nome de palpiteiro',
+        'palpiteiro_bloqueado' => 'Bloqueou o perfil de palpiteiro', 'palpiteiro_desbloqueado' => 'Desbloqueou o perfil de palpiteiro',
+        'denuncias_encerradas' => 'Encerrou denúncias', 'premio_liberado' => 'Liberou prêmio do ranking', 'premio_negado' => 'Negou prêmio do ranking',
+        'semana_fechada' => 'Fechou a semana sem esperar sorteio',
     ];
 
     /** @return int código do usuário do painel */

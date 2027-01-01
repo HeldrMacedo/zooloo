@@ -102,20 +102,29 @@ Para o site aceitar apostas:
 3. Ligar cada loteria em Site › Parâmetros do site. O Jogo do Bicho não tem parâmetro: só
    aceita aposta com `APP_ENV=test`.
 
-**Tarefas agendadas.** No Docker Compose, o serviço `agendador` roda as duas: `docker compose up -d agendador`, e
+Para abrir a comunidade do site:
+
+1. Agendar `php scripts/fechar-ranking.php` a cada minuto (ver Tarefas agendadas). Ele pontua os palpites, fecha a semana na segunda-feira às 12h, premia e
+   avisa de brinde a vencer. Sai com 1 se algo falhar.
+2. Em Site › Parâmetros, escolher o prêmio de cada posição e ligar Comunidade aberta. Prêmio em créditos vira saldo que pode ser sacado, e só o
+   Master o define. Brinde só pode ser escolhido e usado com `APP_ENV=test`, porque é aposta do
+   Jogo do Bicho. Vale para a semana o que estiver ali na segunda-feira às 12h, mesmo que ela espere resultado.
+3. Toda segunda-feira, olhar Site › Ranking da semana: prêmio de contas iguais espera ali, e a semana com sorteio sem resultado não fecha sozinha.
+
+**Tarefas agendadas.** No Docker Compose, o serviço `agendador` roda as três: `docker compose up -d agendador`, e
 `docker logs applications_agendador` mostra cada execução. Para conferir com os arquivos do aplicativo da InfinitePay,
 `docker compose exec agendador php scripts/conferir-carteira.php estornados.txt recebidos.txt`. Em hospedagem sem Compose, cadastrar as
-duas no agendador dela, com os mesmos intervalos e as mesmas variáveis de ambiente. Nunca nos dois lugares para o mesmo banco.
+três no agendador dela, com os mesmos intervalos e as mesmas variáveis de ambiente. Nunca nos dois lugares para o mesmo banco.
 
 **Publicar uma migration.** Antes de publicar o código, com as variáveis do `psql` do banco de destino e as ferramentas do PostgreSQL na
 mesma versão do servidor ou mais nova:
-`PGDATABASE=<banco> bash scripts/publicar-migration.sh <pasta fora da raiz web> app/migrations/2027-01-01_site_painel.sql`. O script guarda
+`PGDATABASE=<banco> bash scripts/publicar-migration.sh <pasta fora da raiz web> app/migrations/2027-01-02_site_comunidade.sql`. O script guarda
 uma cópia, confere que ela abre e só então aplica; no primeiro erro, para. A cópia tem dados pessoais: apagar quando não precisar mais.
 
 **Contato do suporte.** Preencher e-mail e telefone em Site › Parâmetros: aparecem na tela Suporte, aberta a quem não consegue entrar.
 
-**Saúde.** Site › Saúde mostra as duas tarefas, as diferenças da carteira, os erros por hora (da API e das telas do site) e o tempo das telas, e se renova a cada
-minuto. Apuração parada vira alerta em até 5 minutos; conferência, em 15. O alerta aparece em
+**Saúde.** Site › Saúde mostra as três tarefas, as diferenças da carteira, os erros por hora (da API e das telas do site) e o tempo das telas, e se renova a cada
+minuto. Apuração parada vira alerta em até 5 minutos; conferência e ranking, em 15. O alerta aparece em
 qualquer tela do painel, para Master e Administrador, e cada alerta novo põe um aviso no sino do Master. Fora do painel ninguém é
 chamado. A conferência mostrada é a da última execução da tarefa.
 `conferir-carteira.php` também apaga medições e erros com mais de 30 dias.

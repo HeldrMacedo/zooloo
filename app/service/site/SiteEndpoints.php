@@ -10,6 +10,8 @@ class SiteEndpoints
     /** Dispensa sessão. Qualquer outro valor exige. */
     public const PUBLICO = 'publico';
     public const SESSAO = 'sessao';
+    /** Público, mas mostra o que é da pessoa quando ela manda a sessão. Sessão vencida responde 401. */
+    public const OPCIONAL = 'opcional';
 
     public const MAPA = [
         'SiteStatusRestService' => ['info' => self::PUBLICO],
@@ -52,6 +54,19 @@ class SiteEndpoints
             'repetir' => self::SESSAO,
             'cancelar' => self::SESSAO,
         ],
+        'SitePalpiteRestService' => [
+            'sorteios' => self::OPCIONAL,
+            'feed' => self::OPCIONAL,
+            'perfil' => self::OPCIONAL,
+            'ranking' => self::OPCIONAL,
+            'criarPerfil' => self::SESSAO,
+            'publicar' => self::SESSAO,
+            'excluir' => self::SESSAO,
+            'curtir' => self::SESSAO,
+            'seguir' => self::SESSAO,
+            'denunciar' => self::SESSAO,
+        ],
+        'SiteBrindeRestService' => ['lista' => self::SESSAO, 'usar' => self::SESSAO],
         'SiteNotificacaoRestService' => [
             'preferencias' => self::SESSAO,
             'inscrever' => self::SESSAO,

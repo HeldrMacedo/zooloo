@@ -10,6 +10,7 @@ class SiteSaude
     private const TAREFAS = [
         'apurar-site' => ['Apuração das apostas', 210],
         'conferir-carteira' => ['Conferência da carteira', 900],
+        'fechar-ranking' => ['Comunidade: pontos e ranking', 900],
     ];
     /** Segundos em que uma leitura serve a todos os painéis abertos. */
     public const VALIDADE = 25;
@@ -156,6 +157,9 @@ class SiteSaude
         }
         if (($rodaram['apurar-site']['falhas'] ?? 0) > 0) {
             $alertas['apuracao-falhou'] = "Apuração das apostas: {$rodaram['apurar-site']['falhas']} sorteio(s) com falha na última execução";
+        }
+        if (($rodaram['fechar-ranking']['falhas'] ?? 0) > 0) {
+            $alertas['ranking'] = "Comunidade: {$rodaram['fechar-ranking']['falhas']} falha(s) ou semana(s) esperando resultado há mais de um dia";
         }
         // Só o script lê os arquivos da InfinitePay: a conferência daqui não enxerga essas diferenças.
         foreach (['arquivo-estornados' => 'estornados', 'arquivo-recebidos' => 'recebidos'] as $nome => $rotulo) {

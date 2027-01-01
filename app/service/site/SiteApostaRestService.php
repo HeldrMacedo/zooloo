@@ -10,7 +10,7 @@ class SiteApostaRestService
     /** Uma linha por aposta. Aberta: falta o resultado de pelo menos um sorteio. */
     private const APOSTAS = "
         SELECT a.jb_id AS id, to_char(a.criado_em AT TIME ZONE 'America/Sao_Paulo', '" . self::ISO . "') AS criada_em,
-               round(j.total_bilhete * 100)::bigint AS total_centavos, i.premio AS premio_centavos, i.itens, i.sorteios, i.jogos,
+               round(j.total_bilhete * 100)::bigint AS total_centavos, a.lancamento_id IS NULL AS brinde, i.premio AS premio_centavos, i.itens, i.sorteios, i.jogos,
                CASE WHEN j.cancelado = 'S' THEN 'cancelada' WHEN i.falta THEN 'aberta' WHEN i.premio > 0 THEN 'premiada' ELSE 'nao_premiada' END AS situacao,
                to_char(j.data_cancelamento, '" . self::ISO . "') AS cancelada_em
           FROM aposta_usuario a JOIN mov_jb j USING (jb_id)
@@ -36,7 +36,7 @@ class SiteApostaRestService
     public static function registrar($param): array
     {
         $chave = Carteira::chave($param['chave'] ?? null);
-        return self::aposta(self::usuario($param), SiteBanco::transacao(function (PDO $c) use ($param, $chave): int {
+        return self::ler(self::usuario($param), SiteBanco::transacao(function (PDO $c) use ($param, $chave): int {
             SiteToken::travarSessao($c, $param['_site']);
             return SiteAposta::registrar($c, self::usuario($param), $param['itens'] ?? null, $chave);
         }));
@@ -56,7 +56,7 @@ class SiteApostaRestService
             SiteToken::travarSessao($c, $param['_site']);
             return SiteBanco::linha($c, 'SELECT jb_id FROM aposta_usuario WHERE usuario_id = ? AND chave = ?', [self::usuario($param), $chave])['jb_id'] ?? null;
         });
-        return $id === null ? null : self::aposta(self::usuario($param), $id);
+        return $id === null ? null : self::ler(self::usuario($param), $id);
     }
 
     /**
@@ -98,7 +98,7 @@ class SiteApostaRestService
     public static function detalhe($param): array
     {
         SiteApuracao::rodar(false);
-        return self::aposta(self::usuario($param), self::id($param));
+        return self::ler(self::usuario($param), self::id($param));
     }
 
     /**
@@ -143,11 +143,11 @@ class SiteApostaRestService
             SiteToken::travarSessao($c, $param['_site']);
             SiteAposta::cancelar($c, self::usuario($param), $id);
         });
-        return self::aposta(self::usuario($param), $id);
+        return self::ler(self::usuario($param), $id);
     }
 
     /** Aposta da própria pessoa; de outra, é como se não existisse. @return array<string, mixed> */
-    private static function aposta(int $usuario, int $id): array
+    public static function ler(int $usuario, int $id): array
     {
         return SiteBanco::transacao(function (PDO $c) use ($usuario, $id): array {
             $c->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'); // resumo e itens do mesmo crédito
@@ -181,7 +181,7 @@ class SiteApostaRestService
     {
         return [
             'id' => (int) $a['id'], 'criada_em' => $a['criada_em'], 'situacao' => $a['situacao'], 'total_centavos' => (int) $a['total_centavos'],
-            'premio_centavos' => (int) $a['premio_centavos'], 'cancelada_em' => $a['cancelada_em'], 'quantidade' => (int) $a['itens'], 'sorteios' => (int) $a['sorteios'],
+            'premio_centavos' => (int) $a['premio_centavos'], 'cancelada_em' => $a['cancelada_em'], 'brinde' => (bool) $a['brinde'], 'quantidade' => (int) $a['itens'], 'sorteios' => (int) $a['sorteios'],
             'jogos' => array_map([SiteJogoRestService::class, 'nome'], json_decode($a['jogos'])),
         ];
     }
@@ -200,7 +200,7 @@ class SiteApostaRestService
         return [
             'id' => (int) $i['jb_sorteio_id'], 'jogo' => $jogo, 'modalidade_id' => (int) $i['modalidade_id'], 'modalidade' => $i['apresentacao'], 'palpites' => $palpites,
             'colocacao_inicial' => (int) $i['colocao_inicial'], 'colocacao_final' => (int) $i['colocao_final'], 'rateado' => (bool) $i['rateado'],
-            'total_centavos' => Dinheiro::de($i['total_sorteio'])->centavos(), 'brinde' => MilharBrinde::ehBrinde($i['sigla'], $i['total_sorteio']),
+            'total_centavos' => Dinheiro::de($i['total_sorteio'])->centavos(), 'brinde' => Dinheiro::de($i['total_sorteio'])->ehZero(),
             'previsao_centavos' => Dinheiro::de($i['previsao_premio'])->centavos(), 'premio_centavos' => (int) $i['premio_centavos'],
             'extracao' => $i['extracao'], 'limite' => $i['limite'], 'apurado' => $apurado, 'numeros' => $numeros,
             // Jogo do Bicho: o que ganhou e em qual prêmio. Cartela: dezenas marcadas que saíram, ganhando ou não.
