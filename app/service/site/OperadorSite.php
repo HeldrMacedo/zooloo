@@ -7,7 +7,7 @@ class OperadorSite
 {
     /** O que cada evento da auditoria quer dizer na tela. */
     public const EVENTOS = [
-        'parametro' => 'Mudou parâmetro', 'bloqueou' => 'Bloqueou a conta', 'desbloqueou' => 'Desbloqueou a conta',
+        'parametro' => 'Mudou parâmetro', 'jogo' => 'Mudou jogo gráfico', 'bloqueou' => 'Bloqueou a conta', 'desbloqueou' => 'Desbloqueou a conta',
         'encerrou_sessoes' => 'Encerrou as sessões', 'reenviou_codigo' => 'Reenviou o código',
         'ajuste_pedido' => 'Pediu ajuste de saldo', 'ajuste_aprovado' => 'Aprovou ajuste de saldo', 'ajuste_recusado' => 'Recusou ajuste de saldo',
         'saque_assumido' => 'Assumiu o saque', 'saque_solto' => 'Devolveu o saque à fila', 'saque_pago' => 'Registrou o Pix do saque',

@@ -11,6 +11,7 @@ Sem CORS: site e API ficam na mesma origem.
 |---|---|---|
 | 401 | Sem sessão, sessão encerrada ou chamada de outra origem | Mensagem para a pessoa |
 | 403 | Classe ou método fora de `SiteEndpoints::MAPA` | `Endpoint não permitido` |
+| 409 | `jogar`: as chances do jogo mudaram desde o catálogo mostrado. Nada foi cobrado | Mensagem para a pessoa |
 | 422 | Regra de negócio (`BusinessException`) | Mensagem para a pessoa |
 | 429 | Limite de tentativas | Mensagem para a pessoa |
 | 500 | Erro técnico | `Erro interno. Código: xxxxxxxx`; o detalhe fica no log do PHP, com o mesmo código |
@@ -58,7 +59,7 @@ tempo indeterminado).
 | `atualizar` | Sim | `nome`, `telefone` | Perfil |
 | `trocarSenha` | Sim | `senha` (atual), `nova` | `trocada: true`; encerra as outras sessões |
 | `pausar` | Sim | `periodo`: `1`, `7`, `30`, `90`, `180` ou `indeterminada` (texto) | Perfil. Nunca encurta uma pausa em curso |
-| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `apostas`, `palpiteiro`, `palpites`, `curtidas`, `seguindo`, `denuncias`, `ranking`, `brindes`, `chamados` (uma linha por mensagem), `historico` |
+| `exportar` | Sim | | `conta`, `sessoes`, `avisos_ligados`, `avisos`, `carteira`, `lancamentos`, `depositos`, `saques`, `apostas`, `rodadas` (`resultado` nulo nas abertas), `palpiteiro`, `palpites`, `curtidas`, `seguindo`, `denuncias`, `ranking`, `brindes`, `chamados` (uma linha por mensagem), `historico` |
 | `excluir` | Sim | `senha` | `excluida: true`; apaga os dados pessoais, o perfil de palpiteiro com os palpites e as chaves Pix, e guarda os lançamentos sem nome. Com saldo, saque em andamento, dívida (prêmio corrigido ou depósito estornado) ou aposta esperando resultado (inclusive correção ainda não creditada), 422. Durante uma pausa, o mesmo e-mail não abre outra conta até ela acabar |
 
 Código: 6 dígitos, 15 minutos, 5 tentativas, um por finalidade, reenvio a cada 60 segundos, até 20 tentativas por
@@ -117,6 +118,40 @@ modalidade ativa não entra no `catalogo`. Toda resposta traz `atualizado_em`.
 | `catalogo` | | `jogos`: `jogo`, `nome`, `proximo` (um sorteio, ou nulo) |
 | `sorteios` | `jogo` | `sorteios`: `sorteio_id`, `extracao_id`, `extracao`, `limite`, `premios` (quantos prêmios a extração sorteia) |
 | `modalidades` | `jogo` | `modalidades`: `modalidade_id`, `nome`, `familia`, `sigla`, `digitos`, `qtd_colocacao_premio`, `orientacao`, `dezenas` (`marcar`, `grade`; nulo no Bicho), `multiplicador` (nulo quando muda conforme a extração), `premios` (cartela, por faixa), `max_palpites`, `limite_centavos`, `minimo_aposta_centavos`, `minimo_premio_centavos`, `extracoes_recusadas`, `cotados` (`palpite`, `cotacao` em %, `componente`) |
+
+## Jogos gráficos (`SiteInstantaneoRestService`)
+
+Roleta, Raspadinha, Mega Raspadinha, Jogo das Cartas, Bicho Gráfico, Bicho Minado e Foguetinho. Nascem desligados e são configurados em
+Site › Jogos gráficos. O sorteio inteiro sai no `jogar`, fica gravado e não é refeito. **Rodada** (em "Resposta"):
+`{ id, jogo, situacao, criada_em, versao, entrada, passos, aposta_centavos, premio_centavos, multiplicador, andamento, resultado }`. `situacao` é `aberta`
+ou `encerrada`; `resultado` (o sorteio) é nulo enquanto ela está aberta; `andamento` só existe na aberta: `multiplicador` e,
+no Bicho Minado, `premio_centavos` de quem parar agora e `proximo` (`multiplicador` e `chance` da próxima casa); no Foguetinho,
+`decorrido_ms` e `dobra_ms`, para a tela desenhar a subida entre uma resposta e outra.
+
+| Método | Sessão | Envia | Resposta |
+|---|---|---|---|
+| `catalogo` | Não | | Lista dos jogos ligados: `jogo`, `nome`, `versao`, `frase`, `retorno` (% real da pior opção; na raspadinha, a soma), `minimo_centavos`, `maximo_centavos`, `premio_maximo_centavos`, `regra` e `opcoes` (`id`, `nome`, `chance` em %, `multiplicador`, `retorno` real em %, `maximo_centavos`) |
+| `jogar` | Sim | `jogo`, `entrada`, `aposta_centavos`, `versao` (a do catálogo mostrado), `chave` | Rodada. A mesma `chave` devolve a mesma rodada, sem novo débito. Uma rodada aberta por jogo |
+| `abrir` | Sim | `id`, `casa` (1 a 25), `abertas` | Rodada. Só no Bicho Minado; repetir a casa não muda nada. `abertas` é quantas casas a pessoa via abertas: se já são outras, a rodada volta como está, sem abrir |
+| `parar` | Sim | `id` | Rodada encerrada. No Foguetinho vale a hora em que o pedido chegou ao servidor, mesmo que outra chamada encerre a rodada antes |
+| `atual` | Sim | `jogo`, `id` ou `chave` | A rodada aberta, ou nulo. Com `id`, aquela, mesmo encerrada. Com `chave`, a gravada com ela, ou nulo: diz se a resposta perdida gravou, sem jogar |
+| `historico` | Sim | `jogo`, `depois` (opcional) | `itens` (20 rodadas encerradas, da mais nova) e `proxima` |
+
+| Jogo | `entrada` | `resultado` |
+|---|---|---|
+| `roleta`, `mega`, `grafico` | `bichos` (lista de 1 a 25) | `bichos` que saíram |
+| `cartas` | `modalidade` (`milhar`, `centena`, `dezena`, `grupo`), `palpites` (lista de textos diferentes, até `regra.palpites_max`), `premio_inicial` e `premio_final` (1 a `regra.cartas`) e `rateado` (só registro de como o valor foi informado) | `cartas`, do 1º ao último prêmio: `premio`, `numero` (milhar), `grupo` (1 a 25) e `premiada` |
+| `raspadinha` | vazia; o valor é um dos `regra.valores` | `casas` (9 bichos) e `bicho` premiado ou nulo |
+| `minado` | `bombas` | `bombas` (casas) |
+| `foguetinho` | `parada` automática em centésimos (200 = 2x) ou nulo | `explosao` em centésimos |
+
+- Multiplicador = retorno ÷ chance, para baixo na segunda casa; o prêmio vai para baixo no centavo. Na raspadinha, o retorno ajusta as chances.
+- Cartas: como no instantâneo do app, sai uma milhar por prêmio. `aposta_centavos` é o total e se divide por igual entre cada palpite em cada prêmio; cada acerto paga a sua
+  parte vezes o multiplicador, e o teto vale por carta: o total vai até teto × partes ÷ multiplicador, dentro de `maximo_centavos`. As `opcoes` são de um palpite num prêmio. Não tem a trava da banca.
+- Desligar o jogo, fechar o site ou pausar a conta impede rodada nova e deixa terminar a aberta, com a regra do início.
+- Minado e Foguetinho param sozinhos antes de o prêmio passar do teto. O Foguetinho esquecido é encerrado por `scripts/apurar-site.php`.
+- Quem só consulta o Foguetinho sabe da explosão 300 ms depois dela: uma parada que chegou antes ainda pode estar a caminho.
+- Com um voo aberto na tela, o site chama `atual` com o `id` meio segundo depois de cada resposta, até a rodada encerrar, e também ao voltar à aba. Aba escondida não chama.
 
 ## Resultados (`SiteResultadoRestService`)
 

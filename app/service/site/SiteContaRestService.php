@@ -256,6 +256,11 @@ class SiteContaRestService
                        FROM aposta_usuario a JOIN mov_jb j USING (jb_id) JOIN mov_jb_sorteio js USING (jb_id) JOIN mov_sorteio s USING (sorteio_id)
                        LEFT JOIN aposta_premio p USING (jb_sorteio_id) WHERE a.usuario_id = ? ORDER BY js.jb_sorteio_id'
                 ),
+                // Sem o sorteio das abertas: exportar os dados não pode mostrar onde estão as bombas.
+                'rodadas' => $todas(
+                    'SELECT rodada_id, jogo, versao, entrada, passos, CASE WHEN encerrado_em IS NOT NULL THEN segredo END AS resultado, aposta_centavos, unidades, multiplicador, premio_centavos, criado_em, encerrado_em
+                       FROM rodada WHERE usuario_id = ? ORDER BY rodada_id'
+                ),
                 'palpiteiro' => $todas('SELECT nome, criado_em, bloqueado_em FROM palpiteiro WHERE usuario_id = ?')[0] ?? null,
                 'palpites' => $todas(
                     'SELECT p.palpite_id, p.sorteio_id, p.assinatura AS milhares, p.endereco, p.criado_em, p.excluido_em, p.oculto_em, p.pontos FROM palpite p WHERE p.usuario_id = ? ORDER BY p.palpite_id'
@@ -300,6 +305,9 @@ class SiteContaRestService
             );
             if ($aberta !== null) {
                 throw new BusinessException('Você tem aposta esperando resultado. Exclua a conta depois do sorteio ou cancele a aposta.');
+            }
+            if (SiteBanco::linha($c, 'SELECT 1 FROM rodada WHERE usuario_id = ? AND encerrado_em IS NULL LIMIT 1', [$id]) !== null) {
+                throw new BusinessException('Você tem uma rodada em andamento. Termine o jogo antes de excluir a conta.');
             }
             SiteBanco::rodar($c, 'UPDATE saque SET chave_pix = NULL WHERE usuario_id = ?', [$id]);
             $email = (string) SiteBanco::rodar($c, 'SELECT email FROM usuario WHERE usuario_id = ?', [$id])->fetchColumn();

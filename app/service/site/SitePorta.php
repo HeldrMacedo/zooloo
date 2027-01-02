@@ -32,7 +32,7 @@ class SitePorta
             $dados = call_user_func([$classe, $metodo], $pedido);
             return [200, json_encode(['status' => 'success', 'data' => $dados], JSON_THROW_ON_ERROR)];
         } catch (BusinessException $e) {
-            return self::erro($e->getCode() === 429 || $e->getCode() === 401 ? $e->getCode() : 422, $e->getMessage());
+            return self::erro(in_array($e->getCode(), [401, 409, 429], true) ? $e->getCode() : 422, $e->getMessage());
         } catch (Throwable $e) {
             $referencia = bin2hex(random_bytes(4));
             error_log("site.php {$referencia} {$classe}::{$metodo} " . SiteAuditoria::resumir($e));

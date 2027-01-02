@@ -112,6 +112,10 @@
                 <icon>fas:balance-scale fa-fw</icon>
                 <action>SiteAjusteList</action>
             </menuitem>
+            <menuitem label="Jogos gráficos">
+                <icon>fas:dice fa-fw</icon>
+                <action>SiteJogoList</action>
+            </menuitem>
             <menuitem label="Comunidade">
                 <icon>fas:user-friends fa-fw</icon>
                 <action>SiteComunidadeList</action>

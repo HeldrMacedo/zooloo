@@ -44,6 +44,14 @@ class SiteEndpoints
             'sorteios' => self::PUBLICO,
             'modalidades' => self::PUBLICO,
         ],
+        'SiteInstantaneoRestService' => [
+            'catalogo' => self::PUBLICO,
+            'jogar' => self::SESSAO,
+            'abrir' => self::SESSAO,
+            'parar' => self::SESSAO,
+            'atual' => self::SESSAO,
+            'historico' => self::SESSAO,
+        ],
         'SiteResultadoRestService' => ['recentes' => self::PUBLICO],
         'SiteApostaRestService' => [
             'validar' => self::SESSAO,

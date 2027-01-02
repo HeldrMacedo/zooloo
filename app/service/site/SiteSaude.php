@@ -156,7 +156,7 @@ class SiteSaude
             }
         }
         if (($rodaram['apurar-site']['falhas'] ?? 0) > 0) {
-            $alertas['apuracao-falhou'] = "Apuração das apostas: {$rodaram['apurar-site']['falhas']} sorteio(s) com falha na última execução";
+            $alertas['apuracao-falhou'] = "Apuração das apostas: {$rodaram['apurar-site']['falhas']} sorteio(s) com falha, ou rodada(s) de jogo gráfico, na última execução";
         }
         if (($rodaram['fechar-ranking']['falhas'] ?? 0) > 0) {
             $alertas['ranking'] = "Comunidade: {$rodaram['fechar-ranking']['falhas']} falha(s) ou semana(s) esperando resultado há mais de um dia";

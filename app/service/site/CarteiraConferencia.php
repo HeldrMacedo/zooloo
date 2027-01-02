@@ -52,6 +52,16 @@ class CarteiraConferencia
             SELECT 'lançamento ' || l.lancamento_id FROM carteira_lancamento l LEFT JOIN ranking_semana r ON r.lancamento_id = l.lancamento_id
              WHERE l.tipo = 'premio' AND l.chave LIKE 'ranking:%'
                AND (r.usuario_id, r.premio_centavos, 'ranking:' || r.semana) IS DISTINCT FROM (l.usuario_id, l.valor_centavos, l.chave)",
+        'Rodada sem o débito ou o prêmio certo' => "
+            SELECT 'rodada ' || r.rodada_id FROM rodada r JOIN carteira_lancamento d ON d.lancamento_id = r.lancamento_id
+              LEFT JOIN carteira_lancamento p ON p.lancamento_id = r.premio_lancamento_id
+             WHERE d.usuario_id <> r.usuario_id OR d.tipo <> 'aposta' OR d.valor_centavos <> -r.aposta_centavos OR d.chave <> 'rodada:' || r.chave
+                OR r.premio_centavos <> r.aposta_centavos * r.multiplicador / (100 * r.unidades) OR COALESCE(p.valor_centavos, 0) <> r.premio_centavos
+                OR p.usuario_id <> r.usuario_id OR p.tipo <> 'premio' OR p.chave <> 'rodada-premio:' || r.rodada_id
+                OR EXISTS (SELECT 1 FROM carteira_lancamento e WHERE e.estorna_id IN (r.lancamento_id, r.premio_lancamento_id))",
+        'Lançamento de jogo gráfico sem rodada' => "
+            SELECT 'lançamento ' || l.lancamento_id FROM carteira_lancamento l LEFT JOIN rodada r ON l.lancamento_id IN (r.lancamento_id, r.premio_lancamento_id)
+             WHERE (l.chave LIKE 'rodada:%' OR l.chave LIKE 'rodada-premio:%') AND r.rodada_id IS NULL",
         'Bilhete do site sem dono' => "
             SELECT 'aposta ' || j.jb_id FROM mov_jb j LEFT JOIN aposta_usuario a ON a.jb_id = j.jb_id WHERE a.jb_id IS NULL",
         'Prêmio apurado diferente do creditado' => "

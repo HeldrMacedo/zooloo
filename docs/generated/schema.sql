@@ -5047,8 +5047,8 @@ CREATE TABLE site.auditoria_operador (
     evento character varying(40) NOT NULL,
     usuario_id integer,
     alvo character varying(80),
-    antes character varying(300),
-    depois character varying(300),
+    antes text,
+    depois text,
     motivo character varying(300),
     criado_em timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -5341,6 +5341,27 @@ CREATE TABLE site.erro_hora (
 
 
 --
+-- Name: jogo; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.jogo (
+    jogo character varying(12) NOT NULL,
+    ordem smallint NOT NULL,
+    ativo boolean DEFAULT false NOT NULL,
+    retorno integer DEFAULT 9500 NOT NULL,
+    minimo_centavos bigint NOT NULL,
+    maximo_centavos bigint NOT NULL,
+    premio_maximo_centavos bigint DEFAULT 1000000 NOT NULL,
+    regra jsonb DEFAULT '{}'::jsonb NOT NULL,
+    versao integer DEFAULT 1 NOT NULL,
+    CONSTRAINT jogo_check CHECK ((maximo_centavos >= minimo_centavos)),
+    CONSTRAINT jogo_minimo_centavos_check CHECK ((minimo_centavos > 0)),
+    CONSTRAINT jogo_premio_maximo_centavos_check CHECK ((premio_maximo_centavos > 0)),
+    CONSTRAINT jogo_retorno_check CHECK (((retorno >= 5000) AND (retorno <= 9900)))
+);
+
+
+--
 -- Name: medicao; Type: TABLE; Schema: site; Owner: -
 --
 
@@ -5576,6 +5597,62 @@ CREATE TABLE site.ranking_semana (
 
 ALTER TABLE site.ranking_semana ALTER COLUMN ranking_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME site.ranking_semana_ranking_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: rodada; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.rodada (
+    rodada_id bigint NOT NULL,
+    usuario_id integer NOT NULL,
+    jogo character varying(12) NOT NULL,
+    versao integer NOT NULL,
+    regra jsonb NOT NULL,
+    chave character varying(64) NOT NULL,
+    pedido character(64) NOT NULL,
+    entrada jsonb NOT NULL,
+    segredo jsonb NOT NULL,
+    passos jsonb DEFAULT '{}'::jsonb NOT NULL,
+    aposta_centavos bigint NOT NULL,
+    multiplicador bigint DEFAULT 0 NOT NULL,
+    premio_centavos bigint DEFAULT 0 NOT NULL,
+    lancamento_id bigint NOT NULL,
+    premio_lancamento_id bigint,
+    criado_em timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    encerrado_em timestamp with time zone,
+    unidades integer DEFAULT 1 NOT NULL,
+    CONSTRAINT ck_site_rodada_aberta CHECK (((encerrado_em IS NOT NULL) OR ((premio_centavos = 0) AND (multiplicador = 0)))),
+    CONSTRAINT ck_site_rodada_premio CHECK (((premio_lancamento_id IS NOT NULL) = (premio_centavos > 0))),
+    CONSTRAINT rodada_aposta_centavos_check CHECK ((aposta_centavos > 0)),
+    CONSTRAINT rodada_multiplicador_check CHECK ((multiplicador >= 0)),
+    CONSTRAINT rodada_premio_centavos_check CHECK ((premio_centavos >= 0)),
+    CONSTRAINT rodada_unidades_check CHECK ((unidades > 0))
+);
+
+
+--
+-- Name: rodada_parada; Type: TABLE; Schema: site; Owner: -
+--
+
+CREATE TABLE site.rodada_parada (
+    rodada_id bigint NOT NULL,
+    chegou_em timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+
+
+--
+-- Name: rodada_rodada_id_seq; Type: SEQUENCE; Schema: site; Owner: -
+--
+
+ALTER TABLE site.rodada ALTER COLUMN rodada_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME site.rodada_rodada_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -6866,6 +6943,14 @@ ALTER TABLE ONLY site.erro_hora
 
 
 --
+-- Name: jogo jogo_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.jogo
+    ADD CONSTRAINT jogo_pkey PRIMARY KEY (jogo);
+
+
+--
 -- Name: medicao medicao_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -7002,6 +7087,38 @@ ALTER TABLE ONLY site.ranking_semana
 
 
 --
+-- Name: rodada rodada_lancamento_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada
+    ADD CONSTRAINT rodada_lancamento_id_key UNIQUE (lancamento_id);
+
+
+--
+-- Name: rodada_parada rodada_parada_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada_parada
+    ADD CONSTRAINT rodada_parada_pkey PRIMARY KEY (rodada_id);
+
+
+--
+-- Name: rodada rodada_pkey; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada
+    ADD CONSTRAINT rodada_pkey PRIMARY KEY (rodada_id);
+
+
+--
+-- Name: rodada rodada_premio_lancamento_id_key; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada
+    ADD CONSTRAINT rodada_premio_lancamento_id_key UNIQUE (premio_lancamento_id);
+
+
+--
 -- Name: saque saque_pkey; Type: CONSTRAINT; Schema: site; Owner: -
 --
 
@@ -7095,6 +7212,14 @@ ALTER TABLE ONLY site.carteira_lancamento
 
 ALTER TABLE ONLY site.deposito_pagamento
     ADD CONSTRAINT uq_site_pagamento_aviso UNIQUE (deposito_id, transaction_nsu);
+
+
+--
+-- Name: rodada uq_site_rodada_chave; Type: CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada
+    ADD CONSTRAINT uq_site_rodada_chave UNIQUE (usuario_id, chave);
 
 
 --
@@ -8136,6 +8261,27 @@ CREATE INDEX idx_site_ranking_usuario ON site.ranking_semana USING btree (usuari
 
 
 --
+-- Name: idx_site_rodada_aberta; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_rodada_aberta ON site.rodada USING btree (jogo) WHERE (encerrado_em IS NULL);
+
+
+--
+-- Name: idx_site_rodada_historico; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_rodada_historico ON site.rodada USING btree (usuario_id, jogo, rodada_id);
+
+
+--
+-- Name: idx_site_rodada_jogo; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE INDEX idx_site_rodada_jogo ON site.rodada USING btree (jogo, versao);
+
+
+--
 -- Name: idx_site_saque_situacao; Type: INDEX; Schema: site; Owner: -
 --
 
@@ -8189,6 +8335,13 @@ CREATE UNIQUE INDEX uq_site_pagamento_transacao ON site.deposito_pagamento USING
 --
 
 CREATE UNIQUE INDEX uq_site_palpite_sorteio ON site.palpite USING btree (usuario_id, sorteio_id) WHERE (excluido_em IS NULL);
+
+
+--
+-- Name: uq_site_rodada_aberta; Type: INDEX; Schema: site; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_site_rodada_aberta ON site.rodada USING btree (usuario_id, jogo) WHERE (encerrado_em IS NULL);
 
 
 --
@@ -8336,6 +8489,13 @@ CREATE TRIGGER trg_ajuste_so_painel BEFORE INSERT ON site.carteira_lancamento FO
 --
 
 CREATE TRIGGER trg_auditoria_operador_fixa BEFORE DELETE OR UPDATE OR TRUNCATE ON site.auditoria_operador FOR EACH STATEMENT EXECUTE FUNCTION site.recusar_mudanca();
+
+
+--
+-- Name: rodada trg_rodada_encerrada; Type: TRIGGER; Schema: site; Owner: -
+--
+
+CREATE TRIGGER trg_rodada_encerrada BEFORE UPDATE ON site.rodada FOR EACH ROW WHEN ((old.encerrado_em IS NOT NULL)) EXECUTE FUNCTION site.recusar_mudanca('rodada encerrada não muda');
 
 
 --
@@ -9344,6 +9504,38 @@ ALTER TABLE ONLY site.ranking_semana
 
 ALTER TABLE ONLY site.ranking_semana
     ADD CONSTRAINT ranking_semana_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
+
+
+--
+-- Name: rodada rodada_jogo_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada
+    ADD CONSTRAINT rodada_jogo_fkey FOREIGN KEY (jogo) REFERENCES site.jogo(jogo);
+
+
+--
+-- Name: rodada rodada_lancamento_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada
+    ADD CONSTRAINT rodada_lancamento_id_fkey FOREIGN KEY (lancamento_id) REFERENCES site.carteira_lancamento(lancamento_id);
+
+
+--
+-- Name: rodada rodada_premio_lancamento_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada
+    ADD CONSTRAINT rodada_premio_lancamento_id_fkey FOREIGN KEY (premio_lancamento_id) REFERENCES site.carteira_lancamento(lancamento_id);
+
+
+--
+-- Name: rodada rodada_usuario_id_fkey; Type: FK CONSTRAINT; Schema: site; Owner: -
+--
+
+ALTER TABLE ONLY site.rodada
+    ADD CONSTRAINT rodada_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES site.usuario(usuario_id);
 
 
 --

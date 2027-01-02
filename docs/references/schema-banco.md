@@ -477,6 +477,11 @@ vêm vazios. É retrato: migration nova não entra nele sozinha. Faltam nele, no
   sorteio futuro com palpite do site. Ele continua aberto no dia antigo até o painel mudar a data em Vendas por Sorteio, e as apostas e os
   palpites acompanham. Rodar depois da anterior. Idempotente; aplicada em `applications` e `teste` em 2026-12-31. **Reverter:** rodar de
   novo só o `CREATE OR REPLACE` dessa função em `2026-11-15_sorteios_abertos.sql`.
+- `app/migrations/2027-01-04_site_jogos_graficos.sql` — jogos gráficos do site: `site.jogo` (ligado, retorno, limites, teto, regra e versão de cada um; nascem
+  desligados), `site.rodada` (entrada, sorteio, passos, prêmio e a regra com que foi jogada), `site.rodada_parada` (hora do pedido de parar o Foguetinho) e dois programas do menu Site, grupos 1 e 6. O papel do site
+  não muda a configuração nem o sorteio, e uma trigger recusa mudança em rodada encerrada. `antes` e `depois` de `site.auditoria_operador` viram `text`. Rodar depois da anterior e publicar **antes** do código.
+  Idempotente; aplicada em `applications` e `teste` em 2027-01-01. **Reverter:** `UPDATE site.jogo SET ativo = false` impede rodada nova e mantém os dados.
+  Com rodada jogada, não apagar `site.rodada`: a conferência da carteira acusaria os lançamentos.
 
 **`mov_caixa.anterior` não é saldo acumulado.** `func_trg_ai1_mov_caixa_lancamentos` só procura o caixa anterior quando
 não achou caixa do vendedor **na mesma data**, então nunca encontra e grava sempre 0 (igual ao legado, onde a tabela
